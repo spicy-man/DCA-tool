@@ -2,73 +2,73 @@
   "version": 1,
   "source": "东方财富 / 天天基金",
   "quoteSource": "东方财富",
-  "checkedAt": "2026-11-30T20:20:06.156Z",
-  "lastAttemptAt": "2026-11-30T20:20:06.156Z",
+  "checkedAt": "2026-12-01T03:57:29.819Z",
+  "lastAttemptAt": "2026-12-01T03:57:29.819Z",
   "ok": true,
   "rows": [
     {
       "code": "513500",
       "manager": "博时",
-      "price": 2.558,
-      "change": 0.59,
-      "iopv": 2.3139,
-      "premium": 10.549289079044044,
-      "amount": 278060455,
+      "price": 2.565,
+      "change": 0.27,
+      "iopv": 2.3294,
+      "premium": 10.114192495921692,
+      "amount": 91045302,
       "shares": 10684638720,
-      "quoteDate": "2026-11-30",
-      "quoteTime": "2026-11-30T08:11:47.000Z",
+      "quoteDate": "2026-12-01",
+      "quoteTime": "2026-12-01T03:57:01.000Z",
       "netAssets": 25181000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.8,
-      "profileCheckedAt": "2026-11-30T20:20:06.156Z"
+      "profileCheckedAt": "2026-12-01T03:57:29.819Z"
     },
     {
       "code": "513650",
       "manager": "南方",
-      "price": 1.92,
-      "change": 0.63,
-      "iopv": 1.7637,
-      "premium": 8.862051369280488,
-      "amount": 480792169,
-      "shares": 5361733888,
-      "quoteDate": "2026-11-30",
-      "quoteTime": "2026-11-30T08:11:54.000Z",
+      "price": 1.921,
+      "change": 0.05,
+      "iopv": 1.7752,
+      "premium": 8.213159080666976,
+      "amount": 241213092,
+      "shares": 5371734016,
+      "quoteDate": "2026-12-01",
+      "quoteTime": "2026-12-01T03:57:05.000Z",
       "netAssets": 8711000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-11-30T20:20:06.156Z"
+      "profileCheckedAt": "2026-12-01T03:57:29.819Z"
     },
     {
       "code": "159612",
       "manager": "国泰",
-      "price": 1.994,
-      "change": 0.4,
-      "iopv": 1.8149,
-      "premium": 9.868312303708194,
-      "amount": 29835206.606,
+      "price": 1.997,
+      "change": 0.15,
+      "iopv": 1.8271,
+      "premium": 9.298888949701723,
+      "amount": 10563319.5,
       "shares": 510898656,
-      "quoteDate": "2026-11-30",
-      "quoteTime": "2026-11-30T07:34:42.000Z",
+      "quoteDate": "2026-12-01",
+      "quoteTime": "2026-12-01T03:56:45.000Z",
       "netAssets": 977999999.9999999,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-11-30T20:20:06.156Z"
+      "profileCheckedAt": "2026-12-01T03:57:29.819Z"
     },
     {
       "code": "159655",
       "manager": "华夏",
       "price": 1.929,
-      "change": 0.16,
-      "iopv": 1.7684,
-      "premium": 9.08165573399684,
-      "amount": 240407072.2,
-      "shares": 2303143040,
-      "quoteDate": "2026-11-30",
-      "quoteTime": "2026-11-30T07:34:12.000Z",
+      "change": 0,
+      "iopv": 1.7797,
+      "premium": 8.389054335000278,
+      "amount": 74910614.198,
+      "shares": 2304143040,
+      "quoteDate": "2026-12-01",
+      "quoteTime": "2026-12-01T03:57:03.000Z",
       "netAssets": 4171000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-11-30T20:20:06.156Z"
+      "profileCheckedAt": "2026-12-01T03:57:29.819Z"
     }
   ],
   "performance": {
@@ -76,36 +76,36 @@
     "ok": true,
     "complete": true,
     "endDate": "2026-11-27",
-    "checkedAt": "2026-11-30T20:20:06.156Z",
-    "lastAttemptAt": "2026-11-30T20:20:06.156Z",
+    "checkedAt": "2026-12-01T03:57:29.819Z",
+    "lastAttemptAt": "2026-12-01T03:57:29.819Z",
     "source": "Yahoo Finance",
     "currency": "native",
     "benchmark": {
       "code": "SPY",
       "currency": "USD",
-      "price": 728.32,
-      "quoteDate": "2026-11-27",
+      "price": 732.9199829101562,
+      "quoteDate": "2026-11-30",
       "periods": {
         "1": {
           "status": "ok",
           "years": 1,
           "startDate": "2025-11-26",
           "endDate": "2026-11-27",
-          "return": 8.312374518007104
+          "return": 8.312375607230948
         },
         "3": {
           "status": "ok",
           "years": 3,
           "startDate": "2023-11-27",
           "endDate": "2026-11-27",
-          "return": 66.16875128505187
+          "return": 66.16872981646415
         },
         "5": {
           "status": "ok",
           "years": 5,
           "startDate": "2021-11-26",
           "endDate": "2026-11-27",
-          "return": 69.66250443962355
+          "return": 69.66249408435313
         }
       }
     },
