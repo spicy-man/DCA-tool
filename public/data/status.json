@@ -1,9 +1,14 @@
 {
   "version": 1,
-  "checkedAt": "2026-12-01T05:47:00.873Z",
+  "checkedAt": "2026-12-01T09:54:42.276Z",
   "expectedDate": "2026-11-30",
   "requestedSources": [
-    "Fear & Greed"
+    "Fear & Greed",
+    "SPY",
+    "QQQ",
+    "VGT",
+    "SMH",
+    "BRK-B"
   ],
   "requestedComplete": true,
   "complete": true,
@@ -16,8 +21,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-11-30",
-      "checkedAt": "2026-12-01T05:47:00.873Z",
-      "lastSuccessAt": "2026-12-01T05:47:00.873Z"
+      "checkedAt": "2026-12-01T09:54:42.276Z",
+      "lastSuccessAt": "2026-12-01T09:54:42.276Z"
     },
     {
       "symbol": "SPY",
@@ -27,8 +32,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-11-30",
-      "checkedAt": "2026-12-01T03:57:11.929Z",
-      "lastSuccessAt": "2026-12-01T03:57:11.929Z"
+      "checkedAt": "2026-12-01T09:54:42.276Z",
+      "lastSuccessAt": "2026-12-01T09:54:42.276Z"
     },
     {
       "symbol": "QQQ",
@@ -38,8 +43,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-11-30",
-      "checkedAt": "2026-12-01T03:57:11.929Z",
-      "lastSuccessAt": "2026-12-01T03:57:11.929Z"
+      "checkedAt": "2026-12-01T09:54:42.276Z",
+      "lastSuccessAt": "2026-12-01T09:54:42.276Z"
     },
     {
       "symbol": "VGT",
@@ -49,8 +54,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-11-30",
-      "checkedAt": "2026-12-01T03:57:11.929Z",
-      "lastSuccessAt": "2026-12-01T03:57:11.929Z"
+      "checkedAt": "2026-12-01T09:54:42.276Z",
+      "lastSuccessAt": "2026-12-01T09:54:42.276Z"
     },
     {
       "symbol": "SMH",
@@ -60,8 +65,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-11-30",
-      "checkedAt": "2026-12-01T03:57:11.929Z",
-      "lastSuccessAt": "2026-12-01T03:57:11.929Z"
+      "checkedAt": "2026-12-01T09:54:42.276Z",
+      "lastSuccessAt": "2026-12-01T09:54:42.276Z"
     },
     {
       "symbol": "BRK-B",
@@ -71,8 +76,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-11-30",
-      "checkedAt": "2026-12-01T03:57:11.929Z",
-      "lastSuccessAt": "2026-12-01T03:57:11.929Z"
+      "checkedAt": "2026-12-01T09:54:42.276Z",
+      "lastSuccessAt": "2026-12-01T09:54:42.276Z"
     }
   ]
 }
