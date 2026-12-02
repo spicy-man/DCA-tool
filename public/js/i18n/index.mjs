@@ -53,12 +53,9 @@ export function detectLocale({ search, storage, languages, language } = {}) {
   const fromStorage = normalizeLocale(stored);
   if (fromStorage) return fromStorage;
 
-  const navLanguages = languages !== undefined
-    ? languages
-    : (typeof globalThis.navigator !== 'undefined' ? globalThis.navigator.languages : null);
-  const navLanguage = language !== undefined
-    ? language
-    : (typeof globalThis.navigator !== 'undefined' ? globalThis.navigator.language : '');
+  const browserNav = typeof globalThis.window !== 'undefined' ? globalThis.window.navigator : undefined;
+  const navLanguages = languages !== undefined ? languages : browserNav?.languages ?? null;
+  const navLanguage = language !== undefined ? language : browserNav?.language ?? '';
 
   const primary = Array.isArray(navLanguages) && navLanguages.length
     ? navLanguages.find(item => typeof item === 'string' && item.trim())

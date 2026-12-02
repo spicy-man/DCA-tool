@@ -36,6 +36,33 @@ test('detectLocale applies 3-tier priority: ?lang= > localStorage > navigator.la
   assert.equal(detectLocale({ search: '?lang=invalid', storage: 'en', languages: ['zh-CN'] }), 'en');
 });
 
+test('detectLocale ignores Node global navigator and partial mock windows, reading window.navigator only', tCtx => {
+  const prevWin = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const prevNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  tCtx.after(() => {
+    if (prevWin) Object.defineProperty(globalThis, 'window', prevWin);
+    else delete globalThis.window;
+    if (prevNav) Object.defineProperty(globalThis, 'navigator', prevNav);
+    else delete globalThis.navigator;
+  });
+
+  delete globalThis.window;
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { language: 'en-US', languages: ['en-US'] }
+  });
+  assert.equal(detectLocale(), 'zh');
+
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { devicePixelRatio: 1 } });
+  assert.equal(detectLocale(), 'zh');
+
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { navigator: { language: 'en-US', languages: ['en-US'] } }
+  });
+  assert.equal(detectLocale(), 'en');
+});
+
 test('every data-i18n and data-i18n-attr key in HTML exists in EN_MESSAGES without stray CJK', async () => {
   const htmlFiles = ['public/index.html', 'public/channel.html', 'public/diagram.html'];
   const keys = new Set();
