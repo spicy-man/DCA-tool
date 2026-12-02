@@ -154,8 +154,9 @@ export function initFundComparison() {
     const lowest = sortFunds(known)[0];
     $('fund-lowest').textContent = lowest ? percent(lowest.premium) : '—';
     $('fund-lowest-name').textContent = lowest ? lowest.manager + ' · ' + lowest.code : '暂无有效参考净值';
-    const total = rows.reduce((sum, row) => sum + (row.amount || 0), 0);
-    $('fund-turnover').textContent = rows.length ? decimal(total / 1e8) + ' 亿' : '—';
+    const knownAmounts = rows.filter(row => Number.isFinite(row.amount));
+    const total = knownAmounts.reduce((sum, row) => sum + row.amount, 0);
+    $('fund-turnover').textContent = knownAmounts.length ? decimal(total / 1e8) + ' 亿' : '—';
     const dates = [...new Set(rows.map(row => row.quoteDate))].sort();
     $('fund-date').textContent = dates.length > 1 ? dates[0] + ' 至 ' + dates.at(-1) : dates[0] || '—';
     $('fund-coverage').textContent = known.length + ' / ' + group.funds.length + ' 只参考溢价可用';

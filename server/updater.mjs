@@ -52,6 +52,7 @@ async function updateFunds(options) {
   for (const group of groups) snapshots.push(await updateFundGroup(options, group));
   return { ...snapshots[0], complete: snapshots.every(s => s.ok && s.performance?.ok && s.performance?.complete),
     groups: snapshots.map(s => ({ groupId: s.groupId, ok: s.ok, count: s.rows.length,
+      checkedAt: s.checkedAt ?? null,
       performanceDate: s.performance?.endDate, performanceOk: s.performance?.ok ?? null,
       performanceComplete: s.performance?.complete,
       error: s.error || s.performance?.error })) };
@@ -84,10 +85,18 @@ export function parseCNN(payload, now = Date.now()) {
   for (const entry of entries) {
     if (!Number.isFinite(entry?.x) || !Number.isFinite(entry?.y) ||
         !Number.isFinite(new Date(entry.x).getTime())) throw Error('CNN 日期或分数无效');
+    if (entry.y < 0 || entry.y > 100) throw Error('CNN 日期或分数无效');
     const date = new Date(entry.x).toISOString().slice(0, 10);
     if (date > today) throw Error('指数数据包含未来日期');
-    const [row] = parseCSV('Date,Fear Greed,Rating\n' +
-      [date, entry.y, entry.rating || rating(entry.y)].join(','));
+    const rawLabel = typeof entry.rating === 'string'
+      ? entry.rating.replace(/[\r\n,]+/g, ' ').replace(/\s+/g, ' ').trim()
+      : '';
+    const row = {
+      date,
+      score: entry.y,
+      label: rawLabel || rating(entry.y),
+      source: SOURCE_CNN
+    };
     if (date >= OFFICIAL_START) byDate.set(date, row);
   }
   const rows = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -469,21 +478,32 @@ async function run({
     requestedComplete: results.filter(r => sources.includes(r.symbol))
       .every(r => isSourceHealthy(r, expectedDate)),
     complete: isStatusComplete(results, expectedDate, customSymbols),
-    results
+    results,
+    ...(old?.funds ? { funds: old.funds } : {})
   };
   await atomicWrite(path.join(dataDir, 'status.json'), JSON.stringify(status, null, 2) + '\n');
   if (includeFunds) {
     const funds = await updateFunds({ dataDir, baseDataDir, fetchText, now });
     const fundErrors = funds.groups.map(g => g.error).filter(Boolean);
+    const latestFundCheckedAt = funds.groups
+      .map(g => g.checkedAt)
+      .filter(v => typeof v === 'string' && v)
+      .sort()
+      .at(-1) ?? null;
+    const latestFundPerfDate = funds.groups
+      .map(g => g.performanceDate)
+      .filter(v => typeof v === 'string' && v)
+      .sort()
+      .at(-1) ?? null;
     status.funds = {
       ok: funds.groups.every(g => g.ok !== false),
       complete: funds.complete !== false,
-      checkedAt: funds.checkedAt || checkedAt,
+      checkedAt: latestFundCheckedAt,
       lastAttemptAt: checkedAt,
       performance: {
         ok: funds.groups.every(g => g.performanceOk !== false),
         complete: funds.groups.every(g => g.performanceComplete !== false),
-        endDate: funds.performance?.endDate ?? null
+        endDate: latestFundPerfDate
       },
       ...(fundErrors.length ? { error: fundErrors.join('；') } : {}),
       groups: funds.groups

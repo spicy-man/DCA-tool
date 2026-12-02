@@ -10,9 +10,15 @@ try {
   const error = snapshot.groups
     ? snapshot.groups.map(g => g.error).filter(Boolean).join('；') || undefined
     : (snapshot.error || snapshot.performance?.error);
-  console.log(JSON.stringify({ ok, checkedAt: snapshot.checkedAt,
+  const checkedAt = snapshot.groups
+    ? snapshot.groups.map(g => g.checkedAt).filter(v => typeof v === 'string' && v).sort().at(-1) ?? null
+    : snapshot.checkedAt;
+  const performanceDate = snapshot.groups
+    ? snapshot.groups.map(g => g.performanceDate).filter(v => typeof v === 'string' && v).sort().at(-1) ?? null
+    : snapshot.performance?.endDate;
+  console.log(JSON.stringify({ ok, checkedAt,
     count: snapshot.groups ? snapshot.groups.reduce((sum, g) => sum + g.count, 0) : snapshot.rows.length,
-    performanceDate: snapshot.performance?.endDate,
+    performanceDate,
     performanceComplete,
     groups: snapshot.groups,
     error }));

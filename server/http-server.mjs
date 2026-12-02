@@ -94,12 +94,17 @@ export function createServer({
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store'
       });
-      res.end(JSON.stringify(value));
+      res.end(req.method === 'HEAD' ? undefined : JSON.stringify(value));
     };
 
     try {
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/deployment.json') {
+        if (!['GET', 'HEAD'].includes(req.method)) {
+          res.setHeader('Allow', 'GET, HEAD');
+          send(405, { error: '不支持的方法' });
+          return;
+        }
         send(200, appVersion ? { mode: 'local', version: appVersion } : { mode: 'local' });
         return;
       }
@@ -119,14 +124,20 @@ export function createServer({
           send(403, { error: '不允许跨站修改标的' });
           return;
         }
-        let body = '';
+        const chunks = [];
+        let totalBytes = 0;
         for await (const chunk of req) {
-          body += chunk;
-          if (Buffer.byteLength(body) > 1024) {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          totalBytes += buf.length;
+          if (totalBytes > 1024) {
+            res.setHeader('Connection', 'close');
+            res.once('finish', () => req.destroy());
             send(413, { error: '请求内容过长' });
             return;
           }
+          chunks.push(buf);
         }
+        const body = Buffer.concat(chunks).toString('utf8');
         let value;
         try { value = JSON.parse(body); } catch {
           send(400, { error: '请求格式无效' });
@@ -205,7 +216,8 @@ export function createServer({
           : pathname.slice(1);
       const file = path.resolve(base, relative);
 
-      if (!file.startsWith(base + path.sep) || path.basename(file).startsWith('.')) {
+      const hasHiddenSegment = path.relative(base, file).split(path.sep).some(part => part.startsWith('.'));
+      if (!file.startsWith(base + path.sep) || hasHiddenSegment) {
         send(403, { error: '禁止访问' });
         return;
       }

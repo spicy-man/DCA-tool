@@ -66,9 +66,7 @@ async function isStaleLock(file, { now, staleMs }) {
   try {
     const meta = JSON.parse(text);
     if (meta && Number.isInteger(meta.pid)) {
-      if (!isProcessAlive(meta.pid)) return true;
-      const startedAt = Date.parse(meta.startedAt);
-      return Number.isFinite(startedAt) && now - startedAt > staleMs;
+      return !isProcessAlive(meta.pid);
     }
   } catch {
     // Non-JSON or empty lock file (e.g. concurrent open before write or test sentinel)
@@ -76,9 +74,39 @@ async function isStaleLock(file, { now, staleMs }) {
   return now - stats.mtimeMs > staleMs;
 }
 
+async function tryReclaimStaleLock(file, { now, staleMs }) {
+  const reclaimFile = file + '.reclaim';
+  let reclaimHandle;
+  try {
+    reclaimHandle = await open(reclaimFile, 'wx');
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    const reclaimStats = await stat(reclaimFile).catch(() => null);
+    if (reclaimStats && now - reclaimStats.mtimeMs > Math.min(staleMs, 60000)) {
+      await unlink(reclaimFile).catch(err => {
+        if (err.code !== 'ENOENT') throw err;
+      });
+    }
+    return false;
+  }
+  try {
+    if (!await isStaleLock(file, { now, staleMs })) return false;
+    await unlink(file).catch(err => {
+      if (err.code !== 'ENOENT') throw err;
+    });
+    return true;
+  } finally {
+    await reclaimHandle.close().catch(() => {});
+    await unlink(reclaimFile).catch(err => {
+      if (err.code !== 'ENOENT') throw err;
+    });
+  }
+}
+
 export async function withDataLock(dataDir, task, { staleMs = DEFAULT_STALE_LOCK_MS, now = Date.now() } = {}) {
   await mkdir(dataDir, { recursive: true });
   const file = path.join(dataDir, '.refresh.lock');
+  const token = randomUUID();
   let handle;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -86,10 +114,7 @@ export async function withDataLock(dataDir, task, { staleMs = DEFAULT_STALE_LOCK
       break;
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
-      if (attempt === 0 && await isStaleLock(file, { now, staleMs })) {
-        await unlink(file).catch(err => {
-          if (err.code !== 'ENOENT') throw err;
-        });
+      if (attempt === 0 && await tryReclaimStaleLock(file, { now, staleMs })) {
         continue;
       }
       const lockError = Error('已有数据更新任务运行；若上次进程异常退出，请确认无任务运行后移除 .refresh.lock');
@@ -97,13 +122,18 @@ export async function withDataLock(dataDir, task, { staleMs = DEFAULT_STALE_LOCK
       throw lockError;
     }
   }
+  let written = false;
   try {
-    await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }));
+    await handle.writeFile(JSON.stringify({ pid: process.pid, token, startedAt: new Date().toISOString() }));
+    written = true;
     return await task();
   } finally {
     await handle.close().catch(() => {});
-    await unlink(file).catch(error => {
-      if (error.code !== 'ENOENT') throw error;
-    });
+    const current = written ? await readJsonOptional(file).catch(() => null) : null;
+    if (!written || current?.token === token) {
+      await unlink(file).catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+      });
+    }
   }
 }

@@ -2,7 +2,7 @@ import { getDeploymentInfo } from '../services/data-client.mjs';
 import { appEvents, events } from '../services/events.mjs';
 import { SYMBOLS } from '../domain/market.mjs';
 import { invalidateSymbolCache } from '../features/market/chart.mjs';
-import { bindDialogExitFallback } from './dialog-utils.mjs';
+import { bindDialogExitFallback, enableDialogLightDismiss } from './dialog-utils.mjs';
 import { isEn } from '../i18n/index.mjs';
 
 export async function initSymbolDialog({ deploymentInfo } = {}) {
@@ -102,6 +102,7 @@ export async function initSymbolDialog({ deploymentInfo } = {}) {
     message.textContent = isEn() ? 'Failed to load custom tickers; refresh and try again.' : '自定义标的列表读取失败，请刷新页面后重试。';
   }
   $('add-symbol').addEventListener('click', () => dialog.showModal());
+  enableDialogLightDismiss(dialog);
   bindDialogExitFallback(dialog);
   $('symbol-form').addEventListener('submit', async event => {
     event.preventDefault();

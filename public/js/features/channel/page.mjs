@@ -1391,7 +1391,7 @@ export function initLogChannelPage() {
         if (errEl) {
           errEl.hidden = false;
           errEl.textContent = isEn()
-            ? `${err.message}. Keeping current factor ${kdOptions.tierFactor}.`
+            ? `Weighted K Factor must be between 1 and 3. Keeping current factor ${kdOptions.tierFactor}.`
             : `${err.message}。仍沿用当前有效系数 ${kdOptions.tierFactor}。`;
         }
       }
@@ -2104,12 +2104,15 @@ export function initLogChannelPage() {
     return result;
   }
 
+  let snapshotLoadId = 0;
+
   async function removeCustomSymbol(sym) {
     if (customBusy) return;
     setCustomBusy(true);
     if (symbolMessage) symbolMessage.textContent = isEn() ? `Removing ${sym}…` : `正在删除 ${sym}…`;
     try {
       const result = await requestCustomSymbols('DELETE', sym, isEn() ? 'Failed to remove ticker. Please try again later.' : '删除失败，请稍后重试');
+      snapshotLoadId += 1;
       rawSnapshots.delete(sym);
       datasets.delete(sym);
       kdSeriesMap.delete(sym);
@@ -2126,13 +2129,21 @@ export function initLogChannelPage() {
     }
   }
 
-  async function loadCustomSymbolsList() {
+  async function loadCustomSymbolsList(loadId) {
     try {
       const response = await fetch('./data/custom-symbols.json', { cache: 'no-store' });
-      if (response.ok) syncCustomSymbols(await response.json());
-      else if (response.status === 404) syncCustomSymbols([]);
-      else throw Error(isEn() ? 'Unable to load ticker list' : '无法读取标的列表');
+      if (loadId !== undefined && loadId !== snapshotLoadId) return;
+      if (response.ok) {
+        const list = await response.json();
+        if (loadId !== undefined && loadId !== snapshotLoadId) return;
+        syncCustomSymbols(list);
+      } else if (response.status === 404) {
+        syncCustomSymbols([]);
+      } else {
+        throw Error(isEn() ? 'Unable to load ticker list' : '无法读取标的列表');
+      }
     } catch {
+      if (loadId !== undefined && loadId !== snapshotLoadId) return;
       customSymbolsReady = true;
       pendingInitialSymbol = null;
       if (!getAllSymbols().includes(state.activeTab)) {
@@ -2181,6 +2192,7 @@ export function initLogChannelPage() {
         if (symbolMessage) symbolMessage.textContent = isEn() ? `Fetching full history for ${sym}, please wait…` : `正在获取 ${sym} 完整历史行情，请稍候…`;
         try {
           const result = await requestCustomSymbols('POST', sym, isEn() ? 'Failed to add ticker. Please try again later.' : '添加失败，请稍后重试');
+          snapshotLoadId += 1;
           syncCustomSymbols(result.symbols);
           try {
             const snap = await loadMarketSnapshot(result.symbol);
@@ -2241,8 +2253,8 @@ export function initLogChannelPage() {
       }
       if (refreshError) throw refreshError;
       const health = await loadHealth();
-      if (refreshResult?.errors?.length && !health?.funds && statusEl) {
-        statusEl.textContent += '\n' + refreshResult.errors.join(isEn() ? '; ' : '；');
+      if (refreshResult?.errors?.length && !health?.funds && statusEl && !isEn()) {
+        statusEl.textContent += '\n' + refreshResult.errors.join('；');
       }
     } catch (error) {
       if (statusEl) {
@@ -2255,9 +2267,12 @@ export function initLogChannelPage() {
   });
 
   async function loadAllSnapshots() {
+    const loadId = ++snapshotLoadId;
     const { mode } = await deploymentReady;
+    if (loadId !== snapshotLoadId) return;
     if (mode === 'local') {
-      await loadCustomSymbolsList();
+      await loadCustomSymbolsList(loadId);
+      if (loadId !== snapshotLoadId) return;
     } else if (!customSymbolsReady) {
       customSymbolsReady = true;
       pendingInitialSymbol = null;
@@ -2275,6 +2290,7 @@ export function initLogChannelPage() {
         return { sym, snapshot };
       })
     );
+    if (loadId !== snapshotLoadId) return;
     results.forEach((result, idx) => {
       const sym = allSyms[idx];
       if (result.status === 'fulfilled') {

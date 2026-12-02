@@ -222,6 +222,11 @@ export function drawPrice(crossDate) {
   const bottom = 32;
   const pw = w - left - right;
   const ph = h - top - bottom;
+  if (pw <= 0 || ph <= 0) {
+    $('signal-layer').replaceChildren();
+    $('signal-layer').dataset.layout = '';
+    return;
+  }
   const start = Date.parse(viewRange.start);
   const end = Date.parse(viewRange.end);
 

@@ -39,3 +39,10 @@ test('回测累计盈亏对称对数坐标兼容零与负亏损，对大额正�
   const rounded = createProfitAxis([-1255, 0, 1260], 20, 220, true, 2000);
   assert.ok(rounded.ticks.every(t => rounded.y(t) >= 20 - 1e-9 && rounded.y(t) <= 220 + 1e-9));
 });
+
+test('createTradingScale 在零宽度或负宽度下不产生负步距', () => {
+  const zero = createTradingScale(['2025-01-02', '2025-01-03'], 'daily', 0, 0);
+  assert.equal(zero.spacing, 0);
+  const neg = createTradingScale(['2025-01-02', '2025-01-03'], 'daily', 0, -40);
+  assert.equal(neg.spacing, 0);
+});

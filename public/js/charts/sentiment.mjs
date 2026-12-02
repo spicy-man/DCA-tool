@@ -22,6 +22,7 @@ export function drawSentiment(canvas, { visible, windowRange, hover = -1, crossD
   const bottom = 32;
   const pw = w - left - right;
   const ph = h - top - bottom;
+  if (pw <= 0 || ph <= 0) return null;
   const start = Date.parse(windowRange.start);
   const end = Date.parse(windowRange.end);
   const scale = createTradingScale(windowRange.calendar, windowRange.frequency, left, pw);

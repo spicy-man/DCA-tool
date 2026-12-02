@@ -14,9 +14,15 @@ export const MIN_CHANNEL_VIEW_SPAN = 30 / 365.25;
 export const CHANNEL_SYMBOLS = [...SYMBOLS];
 export const CUSTOM_SYMBOL_RE = /^[A-Z0-9][A-Z0-9.-]{0,14}$/;
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const RESERVED_CHANNEL_TABS = new Set(['COMPARE']);
 
 export function isValidChannelSymbol(symbol) {
-  return typeof symbol === 'string' && !UNSAFE_KEYS.has(symbol) && CUSTOM_SYMBOL_RE.test(symbol);
+  return (
+    typeof symbol === 'string' &&
+    !UNSAFE_KEYS.has(symbol) &&
+    !RESERVED_CHANNEL_TABS.has(symbol) &&
+    CUSTOM_SYMBOL_RE.test(symbol)
+  );
 }
 
 export function getChannelAssetMeta(symbol) {

@@ -23,7 +23,7 @@ export function createTradingScale(calendar, frequency, left, width, rightOffset
   const keys = [...periods.keys()].sort();
   const dates = keys.map(key => periods.get(key));
   const positions = new Map(keys.map((key, i) => [key, i]));
-  const spacing = width / Math.max(1, keys.length + rightOffset);
+  const spacing = Math.max(0, width) / Math.max(1, keys.length + rightOffset);
   const spanDays = (Date.parse(dates.at(-1)) - Date.parse(dates[0])) / 86400000;
   const shortTicks = frequency !== 'monthly' && spanDays < 180;
 

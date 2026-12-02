@@ -180,9 +180,10 @@ export function loadStrategySettings() {
             ? saved.fearThreshold
             : 10
       };
+      const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
       if (saved.bySymbol && typeof saved.bySymbol === 'object') {
         for (const [symbol, entry] of Object.entries(saved.bySymbol)) {
-          if (!entry || !validBaseAmount(entry.baseAmount)) continue;
+          if (unsafeKeys.has(symbol) || !entry || !validBaseAmount(entry.baseAmount)) continue;
           const hasEntryFearCount = validFearBuyCount(entry.fearBuyCount, entry.baseAmount);
           bySymbol[symbol] = {
             baseAmount: entry.baseAmount,
@@ -202,13 +203,13 @@ export function loadStrategySettings() {
         const weights = {};
         if (saved.allocation.weights && typeof saved.allocation.weights === 'object') {
           for (const [symbol, weight] of Object.entries(saved.allocation.weights)) {
-            if (validWeight(weight)) weights[symbol] = weight;
+            if (!unsafeKeys.has(symbol) && validWeight(weight)) weights[symbol] = weight;
           }
         }
         const fearEnabled = {};
         if (saved.allocation.fearEnabled && typeof saved.allocation.fearEnabled === 'object') {
           for (const [symbol, enabled] of Object.entries(saved.allocation.fearEnabled)) {
-            if (typeof enabled === 'boolean') fearEnabled[symbol] = enabled;
+            if (!unsafeKeys.has(symbol) && typeof enabled === 'boolean') fearEnabled[symbol] = enabled;
           }
         }
         allocation = {

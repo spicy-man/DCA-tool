@@ -134,8 +134,11 @@ export function hasSubstantiveFundChange(previousText, nextText) {
 
 function normalizeStatusFunds(funds) {
   if (!funds) return undefined;
-  const { checkedAt, lastAttemptAt, ...rest } = funds;
-  return rest;
+  const { checkedAt, lastAttemptAt, groups, ...rest } = funds;
+  return {
+    ...rest,
+    ...(Array.isArray(groups) ? { groups: groups.map(({ checkedAt: _c, ...group }) => group) } : {})
+  };
 }
 
 function normalizeStatusSnapshot(status) {

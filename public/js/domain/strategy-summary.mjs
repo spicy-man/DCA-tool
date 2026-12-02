@@ -135,7 +135,9 @@ export function summarizeFunding(signals, rows, { start, end }) {
   const pyramidExtraAmount = monthlyAmount - regularAmount;
   const total = monthlyAmount + fearAmount;
   const peak = Math.max(0, ...monthly.values());
-  const peakMonths = [...monthly].filter(([, amount]) => amount === peak).map(([month]) => month).sort();
+  const peakMonths = peak > 0
+    ? [...monthly].filter(([, amount]) => Math.abs(amount - peak) < 1e-9).map(([month]) => month).sort()
+    : [];
   return { start, end, months, count, total, monthlyAmount, regularAmount, pyramidExtraAmount, monthlyCount, pyramidCount, fearAmount, fearCount, average: total / months, peak, peakMonths, ...summarizeAnnualPeak(monthly) };
 }
 

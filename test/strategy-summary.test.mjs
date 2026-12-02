@@ -80,6 +80,12 @@ test('覆盖范围裁剪、空行情、零信号和并列最高月份', () => {
     { date: '2026-02-05', type: 'fear', amount: 100 }
   ], rows, { start: '2026-01-01', end: '2026-02-28' });
   assert.deepEqual(result.peakMonths, ['2026-01', '2026-02']);
+  const floatTie = summarizeFunding([
+    { date: '2026-01-05', type: 'monthly', amount: 0.1 },
+    { date: '2026-01-12', type: 'fear', amount: 0.2 },
+    { date: '2026-02-05', type: 'monthly', amount: 0.3 }
+  ], rows, { start: '2026-01-01', end: '2026-02-28' });
+  assert.deepEqual(floatTie.peakMonths, ['2026-01', '2026-02']);
 });
 
 test('历史资金需求在选区内按信号的自然年加总，保留并列年份', () => {

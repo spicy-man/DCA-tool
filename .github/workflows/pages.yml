@@ -113,7 +113,18 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
             ARGS="$ARGS --catch-up"
           fi
+          BEFORE_STAT=$(stat -c '%.Y:%i' public/data/status.json 2>/dev/null || echo '')
+          set +e
           node scripts/update-data.mjs $ARGS
+          RC=$?
+          set -e
+          AFTER_STAT=$(stat -c '%.Y:%i' public/data/status.json 2>/dev/null || echo '')
+          if [ "$RC" -ne 0 ] && [ "$BEFORE_STAT" = "$AFTER_STAT" ]; then
+            echo 'status_written=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'status_written=true' >> "$GITHUB_OUTPUT"
+          fi
+          exit "$RC"
       - name: Update domestic ETF snapshots
         id: funds
         if: needs.schedule.outputs.funds == 'true'
@@ -160,8 +171,12 @@ jobs:
         env:
           COMMITTED: ${{ steps.save.outputs.committed }}
           PAGES_OUT_OF_SYNC: ${{ steps.sync_probe.outputs.pages_out_of_sync }}
+          UPDATE_OUTCOME: ${{ steps.update.outcome }}
+          STATUS_WRITTEN: ${{ steps.update.outputs.status_written }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" != "schedule" ] || [ "$COMMITTED" = "true" ] || [ "$PAGES_OUT_OF_SYNC" = "true" ]; then
+          if [ "$UPDATE_OUTCOME" = "failure" ] && [ "$STATUS_WRITTEN" = "false" ]; then
+            echo 'should_deploy=false' >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" != "schedule" ] || [ "$COMMITTED" = "true" ] || [ "$PAGES_OUT_OF_SYNC" = "true" ]; then
             echo 'should_deploy=true' >> "$GITHUB_OUTPUT"
           else
             echo 'should_deploy=false' >> "$GITHUB_OUTPUT"

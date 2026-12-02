@@ -161,18 +161,23 @@ function fundingPeak(deposits) {
   return deposits ? monthlyPeak([...deposits].map(([date, amount]) => ({ date, amount }))) : null;
 }
 
+function validateMarketRows(rows, { allowFallbackOpen = false } = {}) {
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const open = allowFallbackOpen ? (row.open ?? row.close) : row.open;
+    if ((i && row.date <= rows[i - 1].date) || !Number.isFinite(Date.parse(row.date)) ||
+        !Number.isFinite(open) || open <= 0 || !Number.isFinite(row.close) || row.close <= 0) {
+      throw Error('回测需要日期递增且价格有效的完整日线');
+    }
+  }
+}
+
 // Signals are computed on full history; only fills inside the selected window enter
 // this fresh account. Monthly close-based decisions fill at the following open.
 export function compareStrategies({ rows, monthlySignals, fearSignals, kdSignals = null, range, baseAmount, mode = 'actual' }) {
   if (!['actual', 'equal'].includes(mode)) throw Error('回测供资口径无效');
   if (!Number.isFinite(baseAmount) || (baseAmount !== 0 && baseAmount < 0.01)) throw Error('回测定投金额无效');
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    if ((i && row.date <= rows[i - 1].date) || !Number.isFinite(Date.parse(row.date)) ||
-        !Number.isFinite(row.open) || row.open <= 0 || !Number.isFinite(row.close) || row.close <= 0) {
-      throw Error('回测需要日期递增且价格有效的完整日线');
-    }
-  }
+  validateMarketRows(rows);
   const daily = rows.filter(row => row.date >= range.start && row.date <= range.end);
   if (!daily.length) return null;
   const start = daily[0].date;
@@ -251,6 +256,7 @@ export function comparePortfolioStrategies({ items, startDate, mode = 'equal', t
   for (const item of items) {
     const { symbol, rows, monthlySignals = [], fearSignals = [], kdSignals = null, baseAmount } = item;
     if (!rows?.length || !Number.isFinite(baseAmount) || baseAmount < 0.01) continue;
+    validateMarketRows(rows, { allowFallbackOpen: true });
     const daily = rows.filter(row => row.date >= startDate);
     if (!daily.length) continue;
     const start = daily[0].date;

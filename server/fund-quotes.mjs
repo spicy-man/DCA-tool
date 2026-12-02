@@ -80,12 +80,17 @@ export async function fetchFundSnapshot({ fetchText, now, previous, funds = NASD
     };
     try {
       const next = parseFundProfile(await fetchText(fundProfileURL(row.code)));
+      let profileUpdated = false;
       if (next.netAssets !== null && next.scaleDate <= row.quoteDate && (!profile.scaleDate || next.scaleDate >= profile.scaleDate)) {
         profile.netAssets = next.netAssets;
         profile.scaleDate = next.scaleDate;
+        profileUpdated = true;
       }
-      if (next.annualFee !== null) profile.annualFee = next.annualFee;
-      if (next.netAssets !== null && next.annualFee !== null) profile.profileCheckedAt = checkedAt;
+      if (next.annualFee !== null) {
+        profile.annualFee = next.annualFee;
+        profileUpdated = true;
+      }
+      if (profileUpdated) profile.profileCheckedAt = checkedAt;
     } catch { /* Quote updates remain usable when profile pages are unavailable. */ }
     return { ...row, ...profile };
   }));

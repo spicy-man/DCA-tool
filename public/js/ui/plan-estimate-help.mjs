@@ -13,10 +13,32 @@ export function initPlanEstimateHelp() {
 
   function position() {
     const rect = button.getBoundingClientRect();
-    const left = rect.right + 8;
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = document.documentElement.clientHeight;
+    const margin = 12;
+    const gap = 8;
+    const rightLeft = rect.right + gap;
+    const rightSpace = viewportWidth - rightLeft - margin;
+
+    if (rightSpace >= 200) {
+      note.style.left = rightLeft + 'px';
+      note.style.maxWidth = rightSpace + 'px';
+      note.style.top = Math.max(gap, Math.min(rect.top + rect.height / 2 - note.offsetHeight / 2, viewportHeight - note.offsetHeight - gap)) + 'px';
+      return;
+    }
+
+    const maxWidth = Math.max(0, viewportWidth - margin * 2);
+    note.style.maxWidth = maxWidth + 'px';
+    const noteWidth = Math.min(note.offsetWidth, maxWidth);
+    const left = Math.max(margin, Math.min(rect.left, viewportWidth - noteWidth - margin));
     note.style.left = left + 'px';
-    note.style.maxWidth = Math.max(0, document.documentElement.clientWidth - left - 12) + 'px';
-    note.style.top = Math.max(8, Math.min(rect.top + rect.height / 2 - note.offsetHeight / 2, document.documentElement.clientHeight - note.offsetHeight - 8)) + 'px';
+
+    const belowTop = rect.bottom + gap;
+    const aboveTop = rect.top - note.offsetHeight - gap;
+    const top = belowTop + note.offsetHeight <= viewportHeight - gap || aboveTop < gap
+      ? Math.max(gap, Math.min(belowTop, viewportHeight - note.offsetHeight - gap))
+      : aboveTop;
+    note.style.top = top + 'px';
   }
 
   function update() {

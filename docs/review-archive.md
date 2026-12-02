@@ -4,6 +4,29 @@
 
 ---
 
+## 全量代码审查与台账 `#9 / #14–#22 / #24` 清零闭环（2026-12-02）
+
+- **全量双人独立审查新发现修复（9 项）**：
+  1. **基金状态局部刷新保留与跨分组聚合**（[updater.mjs](../server/updater.mjs#L49-L58)、[updater.mjs](../server/updater.mjs#L475-L508)、[update-funds.mjs](../scripts/update-funds.mjs#L13-L23)、[snapshot-changes.mjs](../server/snapshot-changes.mjs#L135-L142)、[backend.test.mjs](../test/backend.test.mjs#L776-L800)、[snapshot-changes.test.mjs](../test/snapshot-changes.test.mjs#L116-L136)）：`refreshAll({ includeFunds: false })` 保留已有 `old?.funds`；在 `groups[*]` 记录每组 `checkedAt`，并在 `status.funds` 与 `update-funds.mjs` 中跨全部分组聚合最新有效 `checkedAt` 与 `performanceDate`；同步在 `normalizeStatusFunds()` 剥离 `groups[*].checkedAt` 轮询时间戳。
+  2. **本地 HTTP 静态路径隐藏目录拦截**（[http-server.mjs](../server/http-server.mjs#L215-L219)、[backend.test.mjs](../test/backend.test.mjs#L801-L810)）：改为逐段检查相对路径，拦截任意深度的点号隐藏目录及文件。
+  3. **对数通道页并发加载竞态、保留字与英文报错修复**（[channel/page.mjs](../public/js/features/channel/page.mjs#L1391-L1397)、[channel/page.mjs](../public/js/features/channel/page.mjs#L2107-L2305)、[log-channel.mjs](../public/js/domain/log-channel.mjs#L16-L26)、[log-channel.test.mjs](../test/log-channel.test.mjs#L580-L587)）：为 `loadAllSnapshots` 与 `loadCustomSymbolsList` 引入单调递增 `snapshotLoadId` 代际保护并在自定义标的增删成功后作废在途加载；`isValidChannelSymbol` 排除保留字 `'COMPARE'`；修复英文模式加权 K 系数报错混杂中文与手动刷新错误漏加 `!isEn()`。
+  4. **下一笔月度计划 `?` 浮层窄屏翻转与主页 `#symbol-dialog` 遮罩关闭**（[plan-estimate-help.mjs](../public/js/ui/plan-estimate-help.mjs#L14-L40)、[index.html](../public/index.html#L666)、[symbol-dialog.mjs](../public/js/ui/symbol-dialog.mjs#L5-L106)）：右侧可用宽度 `< 200px` 时浮层切换至按钮下方/上方并按视口边界钳位；为主页 `#symbol-dialog` 补齐 `closedby="any"` 与 `enableDialogLightDismiss`。
+- **历史台账清零项（`#9 / #14–#22 / #24`，共 11 项）**：
+  1. `#24` **数据锁归属校验与并发安全回收**（[storage.mjs](../server/storage.mjs#L57-L139)、[backend.test.mjs](../test/backend.test.mjs#L230-L246)、[backend.test.mjs](../test/backend.test.mjs#L828-L842)）：存活 PID 锁不再因超时被误判过期；通过 `.reclaim` 锁串行化过期锁回收；锁写入唯一 `token` 且释放前校验归属（`handle.writeFile` 异常时主动清理本进程刚创建的空锁）。
+  2. `#14` **HTTP 方法限制、`HEAD` 无响应体与 `/api/symbols` 流安全解码**（[http-server.mjs](../server/http-server.mjs#L91-L143)、[backend.test.mjs](../test/backend.test.mjs#L812-L819)）：`send()` 对 `HEAD` 仅写响应头；`/deployment.json` 限制 `GET`/`HEAD`；`/api/symbols` 收集 `Buffer` 统一 UTF-8 解码，超限 `413` 设置 `Connection: close` 并在 `res.once('finish', ...)` 销毁请求流。
+  3. `#9` **CI `update` 写状态前崩溃跳过部署**（[pages.yml](../.github/workflows/pages.yml#L116-L185)）：通过 `stat -c '%.Y:%i'` 比对 `status.json` 纳秒级 mtime 与 inode，若 `update-data.mjs` 非零退出且未写出新 `status.json`，输出 `status_written=false` 并置 `should_deploy=false`。
+  4. `#15` **场内基金成交额全空显示 `—`**（[comparison.mjs](../public/js/features/funds/comparison.mjs#L157-L159)）：先过滤 `Number.isFinite(row.amount)` 再求和，无有效值时显示 `—`。
+  5. `#16` **单标的峰值月份并列浮点容差**（[strategy-summary.mjs](../public/js/domain/strategy-summary.mjs#L137-L140)、[strategy-summary.test.mjs](../test/strategy-summary.test.mjs#L83-L88)）：`summarizeFunding` 统一采用 `peak > 0` 与 `Math.abs(amount - peak) < 1e-9`。
+  6. `#17` **组合回测前置行情校验**（[backtest.mjs](../public/js/domain/backtest.mjs#L164-L174)、[backtest.mjs](../public/js/domain/backtest.mjs#L259)、[backtest.test.mjs](../test/backtest.test.mjs#L241-L262)）：抽取 `validateMarketRows` 供单标的与组合回测复用，拒绝乱序或非正价格日线。
+  7. `#18` **零/负宽度画布防负间距**（[geometry.mjs](../public/js/charts/geometry.mjs#L26)、[sentiment.mjs](../public/js/charts/sentiment.mjs#L25)、[market/chart.mjs](../public/js/features/market/chart.mjs#L225-L229)、[geometry.test.mjs](../test/geometry.test.mjs#L43-L48)）：`createTradingScale` 使用 `Math.max(0, width)`，绘图入口在 `pw <= 0 || ph <= 0` 时提前返回。
+  8. `#19` **`parseCNN` 直接构造并校验对象**（[updater.mjs](../server/updater.mjs#L85-L98)、[backend.test.mjs](../test/backend.test.mjs#L168)、[backend.test.mjs](../test/backend.test.mjs#L821-L826)）：不再拼 CSV 字符串中转，清洗 `entry.rating` 中的逗号与换行并校验 `0 <= y <= 100`。
+  9. `#20` **仅更新年费时同步刷新 `profileCheckedAt`**（[fund-quotes.mjs](../server/fund-quotes.mjs#L81-L94)）：`netAssets` 或 `annualFee` 任一字段更新即刷新 `profileCheckedAt`。
+  10. `#21` **`localStorage` 反序列化过滤原型键**（[settings.mjs](../public/js/features/strategy/settings.mjs#L183-L216)）：还原 `bySymbol`、`weights`、`fearEnabled` 时跳过 `__proto__`、`constructor`、`prototype`。
+  11. `#22` **`requestSourceRefresh` 兜底非 JSON 错误响应**（[data-client.mjs](../public/js/services/data-client.mjs#L54-L71)）：捕获 JSON 解析异常并抛出本地化可读失败提示。
+- **范围、轮次与验证**：第一阶段全量双人独立审查前两方均未预读 `docs/code-review.md`、`docs/tech-debt.md` 与 `docs/review-archive.md`，历时 3 轮复审通过（第 2 轮捕获 `snapshot-changes.mjs` 联动回归）；第二阶段清零 11 项台账历时 2 轮复审通过（第 1 轮捕获 `pages.yml` GNU `stat` 格式符、`http-server.mjs` `413` 断连时机与 `storage.mjs` 空锁清理 3 处细节，修复后第 2 轮两方对同一份最终代码均未发现未解决的有效问题）。`npm test` **272 / 272 全部通过**，`git diff --check` 无异常（剩余限制：真实浏览器视口交互与 GitHub Actions `ubuntu-latest` 实际调度未在远端真机运行）。
+
+---
+
 ## 代码审查台账 `#25 / #29 / #31` 核实与修复闭环（2026-12-02）
 
 - **已修复台账项**：

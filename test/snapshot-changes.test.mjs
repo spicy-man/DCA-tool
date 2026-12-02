@@ -112,6 +112,28 @@ test('hasSubstantiveStatusChange 忽略纯时间戳与调度子集变化，保�
     )
   });
   assert.equal(hasSubstantiveStatusChange(base, sourceSwitched, false), true);
+
+  const fundsBase = makeStatus({
+    funds: {
+      ok: true,
+      complete: true,
+      checkedAt: '2026-11-14T10:00:00.000Z',
+      lastAttemptAt: '2026-11-14T10:00:00.000Z',
+      performance: { ok: true, complete: true, endDate: '2026-11-13' },
+      groups: [{ groupId: 'nasdaq100', ok: true, count: 12, checkedAt: '2026-11-14T10:00:00.000Z', performanceDate: '2026-11-13' }]
+    }
+  });
+  const fundsTimestampOnly = makeStatus({
+    funds: {
+      ok: true,
+      complete: true,
+      checkedAt: '2026-11-14T12:00:00.000Z',
+      lastAttemptAt: '2026-11-14T12:00:00.000Z',
+      performance: { ok: true, complete: true, endDate: '2026-11-13' },
+      groups: [{ groupId: 'nasdaq100', ok: true, count: 12, checkedAt: '2026-11-14T12:00:00.000Z', performanceDate: '2026-11-13' }]
+    }
+  });
+  assert.equal(hasSubstantiveStatusChange(fundsBase, fundsTimestampOnly, false), false);
 });
 
 test('hasSubstantiveFundChange 忽略时间戳与同日停盘份额抖动，保留收益推进及行情更新', () => {

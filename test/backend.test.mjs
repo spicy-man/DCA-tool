@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {once} from 'node:events';
@@ -165,7 +165,7 @@ test('CNN 响应或历史校验失败不回退、不重试、不覆盖本地，�
   ['<html>private-secret</html>','响应不是有效 JSON'],
   [JSON.stringify({}),'CNN 缺少历史数据'],
   [JSON.stringify({fear_and_greed_historical:{data:[{x:Date.parse(dates[0]),y:null}]}}),'CNN 日期或分数无效'],
-  [JSON.stringify({fear_and_greed_historical:{data:[{x:Date.parse(dates[0]),y:101}]}}),'CSV 数据无效或日期重复'],
+  [JSON.stringify({fear_and_greed_historical:{data:[{x:Date.parse(dates[0]),y:101}]}}),'CNN 日期或分数无效'],
   [JSON.stringify(cnn([dates[0],dates[2]])),'上游缺失已有历史日期']
  ];
  for(const [payload,reason] of cases){
@@ -237,7 +237,8 @@ test('进程内合并并发；跨进程锁阻止第二个写入者，结束释�
  await writeFile(lockFile,JSON.stringify({pid:999999,startedAt:new Date().toISOString()}));
  await withDataLock(d,async()=>{assert.equal(JSON.parse(await readFile(lockFile,'utf8')).pid,process.pid);});
  await writeFile(lockFile,JSON.stringify({pid:process.pid,startedAt:new Date(Date.now()-20*60*1000).toISOString()}));
- await withDataLock(d,async()=>{});
+ await assert.rejects(withDataLock(d,async()=>{}),{code:'ELOCKED'});
+ await rm(lockFile);
  await writeFile(lockFile,'busy');
  await assert.rejects(withDataLock(d,async()=>{}),{code:'ELOCKED'});
  await withDataLock(d,async()=>{},{staleMs:100,now:Date.now()+1000});
@@ -770,4 +771,72 @@ test('情绪备用存档写入并持久化 Fallback archive 渠道，后续 CNN 
   assert.ok(csvAfterCnn.startsWith('Date,Fear Greed,Rating\n'));
   const parsedCnn = parseCSV(csvAfterCnn);
   assert.equal(parsedCnn.find(r => r.date === dates[2]).source, SOURCE_CNN);
+});
+
+test('局部刷新保留已有 status.funds，本地 HTTP 拦截隐藏子目录、限制 deployment.json 方法且 HEAD 无响应体', async t => {
+  const d = await dir(t);
+  await seed(d);
+  const existingFunds = {
+    ok: true,
+    complete: true,
+    checkedAt: '2025-01-06T08:00:00.000Z',
+    lastAttemptAt: '2025-01-06T08:00:00.000Z',
+    performance: { ok: true, complete: true, endDate: '2025-01-06' },
+    groups: [{ groupId: 'nasdaq100', ok: true, count: 12, checkedAt: '2025-01-06T08:00:00.000Z', performanceDate: '2025-01-06' }]
+  };
+  await writeFile(path.join(d, 'status.json'), JSON.stringify({
+    version: 1,
+    checkedAt: '2025-01-06T08:00:00.000Z',
+    expectedDate: '2025-01-06',
+    complete: true,
+    results: [],
+    funds: existingFunds
+  }));
+  const partial = await refreshAll({ ...opts(d), includeFunds: false, sources: ['Fear & Greed'], fetchText: async url => source(url) });
+  assert.deepEqual(partial.funds, existingFunds);
+  const savedStatus = JSON.parse(await readFile(path.join(d, 'status.json'), 'utf8'));
+  assert.deepEqual(savedStatus.funds, existingFunds);
+
+  await mkdir(path.join(d, '.hidden'), { recursive: true });
+  await writeFile(path.join(d, '.hidden', 'secret.txt'), 'nope');
+  const s = createServer({ publicDir: d, dataDir: d, appVersion: '3.2.3' });
+  await new Promise(resolve => s.listen(0, '127.0.0.1', resolve));
+  t.after(() => s.close());
+  const base = `http://127.0.0.1:${s.address().port}`;
+
+  const hiddenRes = await fetch(`${base}/.hidden/secret.txt`);
+  assert.equal(hiddenRes.status, 403);
+  const hiddenDataRes = await fetch(`${base}/data/.hidden/secret.txt`);
+  assert.equal(hiddenDataRes.status, 403);
+
+  const postDeploy = await fetch(`${base}/deployment.json`, { method: 'POST' });
+  assert.equal(postDeploy.status, 405);
+  assert.equal(postDeploy.headers.get('allow'), 'GET, HEAD');
+
+  const headCustom = await fetch(`${base}/data/custom-symbols.json`, { method: 'HEAD' });
+  assert.equal(headCustom.status, 200);
+  assert.equal(await headCustom.text(), '');
+
+  // #19: parseCNN handles ratings containing commas without splitting columns
+  const commaRows = parseCNN({
+    fear_and_greed_historical: { data: [{ x: Date.parse('2025-01-06T00:00:00Z'), y: 42, rating: 'Fear, Low' }] }
+  }, now);
+  assert.equal(commaRows.length, 1);
+  assert.equal(commaRows[0].score, 42);
+  assert.equal(commaRows[0].label, 'Fear Low');
+
+  // #24: concurrent stale lock reclaim keeps mutual exclusion and ownership-checked release
+  const lockDir = await dir(t);
+  const lockFile = path.join(lockDir, '.refresh.lock');
+  await writeFile(lockFile, JSON.stringify({ pid: 999999, token: 'dead', startedAt: new Date(0).toISOString() }));
+  let active = 0;
+  let maxActive = 0;
+  const results = await Promise.allSettled([1, 2, 3].map(() => withDataLock(lockDir, async () => {
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    await new Promise(resolve => setTimeout(resolve, 30));
+    active -= 1;
+  })));
+  assert.equal(maxActive, 1);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
 });

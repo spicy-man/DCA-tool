@@ -237,3 +237,26 @@ test('单标的 trades 保留两位小数，组合回测数值溢出抛出明确
     /超出可计算范围/
   );
 });
+
+test('组合回测拒绝乱序或非正价格日线', () => {
+  assert.throws(() => comparePortfolioStrategies({
+    items: [{
+      symbol: 'SPY',
+      baseAmount: 1000,
+      rows: [
+        { date: '2025-01-03', open: 100, close: 100 },
+        { date: '2025-01-02', open: 100, close: 100 }
+      ]
+    }],
+    startDate: '2025-01-02'
+  }), /回测需要日期递增且价格有效的完整日线/);
+
+  assert.throws(() => comparePortfolioStrategies({
+    items: [{
+      symbol: 'SPY',
+      baseAmount: 1000,
+      rows: [{ date: '2025-01-02', open: 0, close: 100 }]
+    }],
+    startDate: '2025-01-02'
+  }), /回测需要日期递增且价格有效的完整日线/);
+});

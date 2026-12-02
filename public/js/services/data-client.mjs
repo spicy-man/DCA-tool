@@ -53,7 +53,22 @@ export async function loadSourceHealth() {
 
 export async function requestSourceRefresh() {
   const response = await fetch('./api/refresh', { method: 'POST' });
-  const result = await response.json();
-  if (!response.ok) throw Error(result.error || (isEn() ? 'Refresh failed; local data preserved' : '更新失败，已保留本地数据'));
+  const fallbackError = isEn() ? 'Refresh failed; local data preserved' : '更新失败，已保留本地数据';
+  let result = null;
+  if (typeof response.json === 'function') {
+    try {
+      result = await response.json();
+    } catch {
+      throw Error(fallbackError);
+    }
+  } else if (typeof response.text === 'function') {
+    const text = await response.text();
+    try {
+      result = text ? JSON.parse(text) : null;
+    } catch {
+      throw Error(fallbackError);
+    }
+  }
+  if (!response.ok) throw Error(result?.error || fallbackError);
   return result;
 }

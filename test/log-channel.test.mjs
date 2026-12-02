@@ -18,6 +18,7 @@ import {
   evaluateChannelModel,
   getFullChannelViewBounds,
   interpolateLnPrice,
+  isValidChannelSymbol,
   panChannelView,
   parseIsoDateUtc,
   solveEndpointChannel,
@@ -576,6 +577,14 @@ test('图表缩放与平移视口数学：锚点保真、边界裁剪与自动�
   const reloadedCustom = loadChannelState(customMem).state;
   assert.equal(reloadedCustom.activeTab, 'AAPL');
   assert.equal(reloadedCustom.symbols.AAPL.slopePct, 14.5);
+
+  // Reserved tab 'COMPARE' must not be treated as a valid custom ticker or persisted under state.symbols
+  assert.equal(isValidChannelSymbol('COMPARE'), false);
+  const legacyCompare = parseChannelState(JSON.stringify({
+    activeTab: 'COMPARE',
+    symbols: { COMPARE: { slopePct: 12 }, SPY: { slopePct: 11 } }
+  }));
+  assert.equal(Object.hasOwn(legacyCompare.symbols, 'COMPARE'), false);
 });
 
 test('主图命中测试仅在中枢线与可见端点触发通道调整，空白区及越界区仅返回 body', () => {
