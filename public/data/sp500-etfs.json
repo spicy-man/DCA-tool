@@ -2,8 +2,8 @@
   "version": 1,
   "source": "东方财富 / 天天基金",
   "quoteSource": "东方财富",
-  "checkedAt": "2026-12-02T11:52:52.648Z",
-  "lastAttemptAt": "2026-12-02T11:52:52.648Z",
+  "checkedAt": "2026-12-02T22:41:03.299Z",
+  "lastAttemptAt": "2026-12-02T22:41:03.299Z",
   "ok": true,
   "rows": [
     {
@@ -20,7 +20,7 @@
       "netAssets": 25181000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.8,
-      "profileCheckedAt": "2026-12-02T11:52:52.648Z"
+      "profileCheckedAt": "2026-12-02T22:41:03.299Z"
     },
     {
       "code": "513650",
@@ -36,7 +36,7 @@
       "netAssets": 8711000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-02T05:04:49.443Z"
+      "profileCheckedAt": "2026-12-02T22:41:03.299Z"
     },
     {
       "code": "159612",
@@ -52,7 +52,7 @@
       "netAssets": 977999999.9999999,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-02T11:52:52.648Z"
+      "profileCheckedAt": "2026-12-02T22:41:03.299Z"
     },
     {
       "code": "159655",
@@ -68,7 +68,7 @@
       "netAssets": 4171000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-02T11:52:52.648Z"
+      "profileCheckedAt": "2026-12-02T22:41:03.299Z"
     }
   ],
   "performance": {
@@ -76,36 +76,36 @@
     "ok": true,
     "complete": true,
     "endDate": "2026-12-01",
-    "checkedAt": "2026-12-02T11:52:52.648Z",
-    "lastAttemptAt": "2026-12-02T11:52:52.648Z",
+    "checkedAt": "2026-12-02T22:41:03.299Z",
+    "lastAttemptAt": "2026-12-02T22:41:03.299Z",
     "source": "Yahoo Finance",
     "currency": "native",
     "benchmark": {
       "code": "SPY",
       "currency": "USD",
-      "price": 738.9500122070312,
-      "quoteDate": "2026-12-01",
+      "price": 738.8599853515625,
+      "quoteDate": "2026-12-02",
       "periods": {
         "1": {
           "status": "ok",
           "years": 1,
           "startDate": "2025-12-01",
           "endDate": "2026-12-01",
-          "return": 9.797923762587878
+          "return": 9.812778775216003
         },
         "3": {
           "status": "ok",
           "years": 3,
           "startDate": "2023-12-01",
           "endDate": "2026-12-01",
-          "return": 66.89741334971757
+          "return": 66.9199935871023
         },
         "5": {
           "status": "ok",
           "years": 5,
           "startDate": "2021-12-01",
           "endDate": "2026-12-01",
-          "return": 75.37517775504202
+          "return": 75.39894309512498
         }
       }
     },
