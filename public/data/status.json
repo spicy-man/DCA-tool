@@ -1,9 +1,14 @@
 {
   "version": 1,
-  "checkedAt": "2026-12-02T13:06:56.328Z",
+  "checkedAt": "2026-12-02T13:24:47.092Z",
   "expectedDate": "2026-12-01",
   "requestedSources": [
-    "Fear & Greed"
+    "Fear & Greed",
+    "SPY",
+    "QQQ",
+    "VGT",
+    "SMH",
+    "BRK-B"
   ],
   "requestedComplete": true,
   "complete": true,
@@ -16,8 +21,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-12-01",
-      "checkedAt": "2026-12-02T13:06:56.328Z",
-      "lastSuccessAt": "2026-12-02T13:06:56.328Z"
+      "checkedAt": "2026-12-02T13:24:47.092Z",
+      "lastSuccessAt": "2026-12-02T13:24:47.092Z"
     },
     {
       "symbol": "SPY",
