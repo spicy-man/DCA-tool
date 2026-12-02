@@ -215,6 +215,10 @@ export function initLogChannelPage() {
   const kdSeriesMap = new Map();
   const loadErrors = new Map();
   let customSymbols = [];
+  let customSymbolsReady = false;
+  let pendingInitialSymbol = !CHANNEL_SYMBOLS.includes(state.activeTab) && isValidChannelSymbol(state.activeTab)
+    ? state.activeTab
+    : null;
   const getAllSymbols = () => [...CHANNEL_SYMBOLS, ...customSymbols];
   let kdOptions = loadChannelKDOptions();
   let hoverDate = null;
@@ -417,14 +421,82 @@ export function initLogChannelPage() {
     });
   }
 
+  function clearCanvas(canvas) {
+    if (!canvas?.getContext) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.save?.();
+    ctx.setTransform?.(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width || 0, canvas.height || 0);
+    ctx.restore?.();
+  }
+
+  function clearSingleView(sym) {
+    lastGeom = null;
+    dragState = null;
+    panState = null;
+    pinchState = null;
+    activeTouches.clear();
+    cancelPendingWheel();
+    clearScheduledHover();
+    hoverHandle = null;
+    viewRange = null;
+    state.hoverT = null;
+    hoverDate = null;
+    for (const c of chartCanvases) {
+      c.classList.remove('is-handle-hover', 'is-dragging', 'is-panning', 'is-pannable');
+    }
+    if (tooltipEl) tooltipEl.hidden = true;
+    updateZoomUI();
+
+    clearCanvas(upperCanvas);
+    clearCanvas(lowerCanvas);
+    clearCanvas(kdCanvas);
+
+    if (priceCloseEl) priceCloseEl.textContent = '$—';
+    if (priceSubEl) priceSubEl.textContent = '—';
+    if ($('kpi2-fit')) $('kpi2-fit').textContent = '—';
+    if ($('kpi2-foot')) $('kpi2-foot').textContent = '—';
+    const kpi3Dev = $('kpi3-dev');
+    if (kpi3Dev) {
+      kpi3Dev.textContent = '—';
+      kpi3Dev.className = '';
+    }
+    if ($('kpi3-foot')) $('kpi3-foot').textContent = '—';
+    if ($('kpi4-buy')) $('kpi4-buy').textContent = '—';
+    if ($('kpi4-foot')) $('kpi4-foot').textContent = '—';
+
+    if ($('channel-chart-title')) {
+      $('channel-chart-title').textContent = isEn() ? `${sym} Price Channel` : `${sym} 价格通道`;
+    }
+    if (slopeBadge) slopeBadge.textContent = '—';
+    if (presetRow) presetRow.replaceChildren();
+    if (btnSymbolReset) btnSymbolReset.hidden = true;
+    if (offsetVal) offsetVal.textContent = '—';
+    if (offsetPill) offsetPill.hidden = true;
+    if (anchorNote) anchorNote.textContent = '';
+
+    if (kdTiersEl) kdTiersEl.replaceChildren();
+    if ($('channel-table-subtitle')) $('channel-table-subtitle').textContent = '—';
+    if ($('th-now-date')) $('th-now-date').textContent = isEn() ? 'Current Ref' : '当下参考价';
+    if ($('th-6m-date')) $('th-6m-date').textContent = isEn() ? 'In 6 Months' : '6 个月后';
+    if ($('th-12m-date')) $('th-12m-date').textContent = isEn() ? 'In 12 Months' : '12 个月后';
+    if ($('channel-entry-tbody')) $('channel-entry-tbody').replaceChildren();
+    if ($('channel-method-summary')) $('channel-method-summary').textContent = '—';
+    if ($('channel-method-stats')) $('channel-method-stats').textContent = '';
+  }
+
   function syncSharedControls() {
     windowSelect.value = state.windowId;
     compWindowSelect.value = state.windowId;
     const allSyms = getAllSymbols();
-    if (!allSyms.includes(state.activeTab)) {
+    const awaitingPendingCustom = !customSymbolsReady && pendingInitialSymbol && state.activeTab === pendingInitialSymbol;
+    if (!allSyms.includes(state.activeTab) && !awaitingPendingCustom) {
       state.activeTab = CHANNEL_SYMBOLS[0];
     }
-    symbolSelect.value = state.activeTab;
+    if (allSyms.includes(state.activeTab)) {
+      symbolSelect.value = state.activeTab;
+    }
     const statSymbols = allSyms.filter(sym => {
       const cfg = state.symbols[sym] || (state.symbols[sym] = createDefaultSymbolConfig(sym));
       return cfg.customAnchor === null && Math.abs(cfg.offsetPct) < 0.05;
@@ -435,6 +507,10 @@ export function initLogChannelPage() {
     const hasLoadedActive = datasets.has(state.activeTab);
     slopeSlider.disabled = !hasLoadedActive;
     offsetSlider.disabled = !hasLoadedActive;
+    if (btnAnchorRecent) btnAnchorRecent.disabled = !hasLoadedActive;
+    if (btnAnchorFull) btnAnchorFull.disabled = !hasLoadedActive;
+    const btnOffsetResetDrawer = $('btn-offset-reset-drawer');
+    if (btnOffsetResetDrawer) btnOffsetResetDrawer.disabled = !hasLoadedActive;
   }
 
   function updateLoadStatus() {
@@ -461,8 +537,7 @@ export function initLogChannelPage() {
   function renderSingleView(sym, { lockedYBounds = null } = {}) {
     const m = evaluateSymbol(sym);
     if (!m) {
-      if (priceCloseEl) priceCloseEl.textContent = '$—';
-      if (priceSubEl) priceSubEl.textContent = '—';
+      clearSingleView(sym);
       return;
     }
 
@@ -755,7 +830,14 @@ export function initLogChannelPage() {
   }
 
   function renderDualCharts(model, { lockedYBounds = null } = {}) {
-    if (!model) return;
+    if (!model) {
+      lastGeom = null;
+      clearCanvas(upperCanvas);
+      clearCanvas(lowerCanvas);
+      clearCanvas(kdCanvas);
+      updateZoomUI();
+      return;
+    }
     updateZoomUI(model.dataset);
     const dragSide = dragState?.mode === 'left' || dragState?.mode === 'right' ? dragState.mode : null;
     lastGeom = drawLogChannelUpper(upperCanvas, model, {
@@ -791,7 +873,11 @@ export function initLogChannelPage() {
   function renderCompareView() {
     const models = getAllSymbols().map(evaluateSymbol).filter(Boolean);
     if (!models.length) {
-      $('channel-comp-tbody').replaceChildren();
+      $('channel-comp-tbody')?.replaceChildren();
+      $('comp-best-summary')?.replaceChildren(
+        document.createTextNode(isEn() ? 'No available channel models for comparison.' : '暂无可用于横向对比的标的模型。')
+      );
+      clearCanvas(thermoCanvas);
       return;
     }
 
@@ -806,10 +892,11 @@ export function initLogChannelPage() {
         bestKD = { symbol: m.symbol, latest };
       }
     }
+    const anyCustomized = models.some(m => isSymbolCustomized(m.symbol));
     const bestClass = classifyChannelZ(bestM.zEnd);
     const bestLabel = localizeZLabel(bestClass.label);
     const summaryNodes = [
-      document.createTextNode(isEn() ? 'Highest margin of safety: ' : '当前安全边际最高：'),
+      document.createTextNode(isEn() ? 'Lowest channel deviation: ' : '相对各自通道偏离最低：'),
       el('strong', { textContent: bestM.symbol }),
       document.createTextNode(
         isEn()
@@ -817,6 +904,11 @@ export function initLogChannelPage() {
           : `（z = ${fmtSigned(bestM.zEnd, 2)} · ${bestLabel}）`
       )
     ];
+    if (anyCustomized) {
+      summaryNodes.push(
+        document.createTextNode(isEn() ? ' · Includes manual adjustments' : ' · 含手调参数')
+      );
+    }
     if (bestKD) {
       summaryNodes.push(
         document.createTextNode(isEn() ? ' | Lowest weighted K: ' : ' ｜ 加权K最低：'),
@@ -837,7 +929,9 @@ export function initLogChannelPage() {
       const stLabel = localizeZLabel(st.label);
       const sp10 = m.priceM10 / m.latestPrice - 1;
       const isBest = m.symbol === bestM.symbol;
+      const isBuyHighlight = isBest && m.zEnd <= -0.75;
       const hasCustomPos = m.isCustomAnchored || Math.abs(m.offsetPct) >= 0.05;
+      const hasCustomSlope = !isHistFollowActive(m.symbol) && Math.abs(m.slopePct - m.dataset.orig.slopePct) >= 0.05;
 
       const tickerBtnChildren = [
         el('span', { className: 'channel-tier-dot', style: `background:${st.dotColor}` }),
@@ -845,7 +939,10 @@ export function initLogChannelPage() {
           el('div', { className: 'channel-tier-name' }, [
             document.createTextNode(`${m.symbol} ↗`),
             isBest
-              ? el('span', { className: 'channel-badge badge-buy-zone', textContent: isEn() ? 'Cheapest' : '相对便宜' })
+              ? el('span', {
+                  className: `channel-badge ${isBuyHighlight ? 'badge-buy-zone' : 'badge-fair'}`,
+                  textContent: isEn() ? 'Lowest z' : '偏离最低'
+                })
               : null
           ].filter(Boolean)),
           el('div', { className: 'channel-tier-desc', textContent: localizeShortName(m.symbol, m.dataset.shortName) })
@@ -898,6 +995,11 @@ export function initLogChannelPage() {
             ? `Custom ${fmtSigned(m.offsetPct, 1)}%`
             : `手调 ${fmtSigned(m.offsetPct, 1)}%`
         }));
+      } else if (m.anchorMode === ANCHOR_MODES.recent7y) {
+        fitCellChildren.push(el('div', {
+          className: 'channel-hist-note',
+          textContent: isEn() ? '7Y anchor' : '近7年锚点'
+        }));
       }
 
       const kdLatest = kdSeriesMap.get(m.symbol)?.latest || null;
@@ -914,7 +1016,7 @@ export function initLogChannelPage() {
         ]
         : [el('span', { className: 'channel-sub-delta', textContent: '—' })];
 
-      return el('tr', { className: isBest ? 'row-buy' : null }, [
+      return el('tr', { className: isBuyHighlight ? 'row-buy' : null }, [
         el('th', { scope: 'row' }, [tickerBtn]),
         el('td', { className: 'is-center' }, [
           el('div', { className: 'channel-inline-slope' }, [
@@ -925,8 +1027,8 @@ export function initLogChannelPage() {
           el('div', {
             className: 'channel-hist-note',
             textContent: isEn()
-              ? `Hist. ${m.dataset.orig.slopePct.toFixed(1)}%`
-              : `历史 ${m.dataset.orig.slopePct.toFixed(1)}%`
+              ? `${hasCustomSlope ? 'Custom · ' : ''}Hist. ${m.dataset.orig.slopePct.toFixed(1)}%`
+              : `${hasCustomSlope ? '手调 · ' : ''}历史 ${m.dataset.orig.slopePct.toFixed(1)}%`
           })
         ]),
         el('td', { className: 'is-strong', textContent: fmtPrice(m.latestPrice) }),
@@ -961,6 +1063,7 @@ export function initLogChannelPage() {
 
   function selectSymbol(sym) {
     if (!getAllSymbols().includes(sym)) return;
+    pendingInitialSymbol = null;
     if (!state.symbols[sym]) state.symbols[sym] = createDefaultSymbolConfig(sym);
     const needsDragFlush = Boolean(dragState?.moved);
     dragState = null;
@@ -970,6 +1073,7 @@ export function initLogChannelPage() {
     cancelPendingWheel();
     clearScheduledHover();
     hoverHandle = null;
+    lastGeom = null;
     viewRange = null;
     clearResetConfirm();
     state.activeTab = sym;
@@ -1964,7 +2068,12 @@ export function initLogChannelPage() {
       }));
     }
 
-    if (!getAllSymbols().includes(state.activeTab)) {
+    customSymbolsReady = true;
+    const requestedInitial = pendingInitialSymbol;
+    pendingInitialSymbol = null;
+    if (requestedInitial && getAllSymbols().includes(requestedInitial) && state.activeTab === requestedInitial) {
+      symbolSelect.value = state.activeTab;
+    } else if (!getAllSymbols().includes(state.activeTab)) {
       selectSymbol(CHANNEL_SYMBOLS[0]);
     } else {
       symbolSelect.value = state.activeTab;
@@ -2024,6 +2133,11 @@ export function initLogChannelPage() {
       else if (response.status === 404) syncCustomSymbols([]);
       else throw Error(isEn() ? 'Unable to load ticker list' : '无法读取标的列表');
     } catch {
+      customSymbolsReady = true;
+      pendingInitialSymbol = null;
+      if (!getAllSymbols().includes(state.activeTab)) {
+        selectSymbol(CHANNEL_SYMBOLS[0]);
+      }
       if (symbolMessage) {
         symbolMessage.textContent = isEn()
           ? 'Failed to load custom ticker list. Please refresh the page.'
@@ -2144,6 +2258,15 @@ export function initLogChannelPage() {
     const { mode } = await deploymentReady;
     if (mode === 'local') {
       await loadCustomSymbolsList();
+    } else if (!customSymbolsReady) {
+      customSymbolsReady = true;
+      pendingInitialSymbol = null;
+      if (!getAllSymbols().includes(state.activeTab)) {
+        state.activeTab = CHANNEL_SYMBOLS[0];
+        symbolSelect.value = state.activeTab;
+        syncQuerySymbol(state.activeTab);
+        persistState();
+      }
     }
     const allSyms = getAllSymbols();
     const results = await Promise.allSettled(

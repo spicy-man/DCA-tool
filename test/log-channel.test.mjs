@@ -645,3 +645,390 @@ test('主图命中测试仅在中枢线与可见端点触发通道调整，空�
   const outT = tLineEnd + 0.5;
   assert.equal(hitTestChannelHandle(mockCanvas, geom, xOf(outT), yOfLn(model.lnFit(outT)), model), 'body');
 });
+
+function createChannelPageHarness({ search = '', storageSeed = {}, deploymentMode = 'local', customSymbols = [], snapshots = {} } = {}) {
+  const elements = new Map();
+  const clearCalls = [];
+
+  function makeClassList(initial = '') {
+    const set = new Set(String(initial).split(/\s+/).filter(Boolean));
+    return {
+      add: (...cls) => cls.forEach(c => set.add(c)),
+      remove: (...cls) => cls.forEach(c => set.delete(c)),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (set.has(c)) { set.delete(c); return false; }
+          set.add(c); return true;
+        }
+        if (force) set.add(c); else set.delete(c);
+        return Boolean(force);
+      },
+      contains: c => set.has(c),
+      toString: () => [...set].join(' ')
+    };
+  }
+
+  function makeNode(tag, id = '') {
+    const listeners = new Map();
+    const attrs = new Map();
+    const node = {
+      tagName: String(tag || 'DIV').toUpperCase(),
+      id,
+      hidden: false,
+      disabled: false,
+      checked: false,
+      open: false,
+      value: '',
+      min: '',
+      max: '',
+      step: '',
+      textContent: '',
+      className: '',
+      dataset: {},
+      style: {},
+      children: [],
+      options: [],
+      width: 600,
+      height: 300,
+      clientWidth: 600,
+      clientHeight: 300,
+      classList: makeClassList(),
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      dispatchEvent(ev) {
+        const event = ev.target ? ev : { ...ev, target: node };
+        for (const fn of listeners.get(ev.type) || []) fn(event);
+      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      removeAttribute(k) { attrs.delete(k); },
+      replaceChildren(...nodes) {
+        this.children = nodes.flat();
+        this.textContent = this.children.map(c => (typeof c === 'string' ? c : c?.textContent ?? '')).join('');
+      },
+      append(...nodes) {
+        for (const child of nodes.flat()) {
+          if (child === null || child === undefined) continue;
+          this.children.push(child);
+          this.textContent += typeof child === 'string' ? child : (child?.textContent ?? '');
+        }
+      },
+      appendChild(child) {
+        this.children.push(child);
+        return child;
+      },
+      add(opt) {
+        this.options.push(opt);
+      },
+      showModal() { this.open = true; },
+      close() { this.open = false; },
+      getBoundingClientRect() { return { left: 0, top: 0, width: 600, height: 300 }; },
+      getContext() {
+        return {
+          save() {},
+          restore() {},
+          setTransform() {},
+          scale() {},
+          clearRect(x, y, w, h) { clearCalls.push({ id, x, y, w, h }); },
+          fillRect() {},
+          strokeRect() {},
+          beginPath() {},
+          moveTo() {},
+          lineTo() {},
+          quadraticCurveTo() {},
+          arc() {},
+          closePath() {},
+          fill() {},
+          stroke() {},
+          setLineDash() {},
+          clip() {},
+          rect() {},
+          roundRect() {},
+          createLinearGradient() { return { addColorStop() {} }; },
+          measureText(t) { return { width: String(t || '').length * 7 }; },
+          fillText() {}
+        };
+      }
+    };
+    if (id) elements.set(id, node);
+    return node;
+  }
+
+  const ids = [
+    'channel-symbol', 'add-symbol', 'add-symbol-hint', 'symbol-dialog', 'symbol-form',
+    'custom-symbol', 'custom-symbol-list', 'symbol-message', 'symbol-submit',
+    'btn-compare-open', 'channel-compare-dialog', 'status', 'refresh', 'refresh-hint',
+    'channel-asof', 'channel-price-close', 'channel-price-sub', 'channel-storage-badge',
+    'btn-symbol-reset', 'btn-reset-slopes', 'channel-tooltip', 'channel-chart-card',
+    'channel-upper-canvas', 'channel-lower-canvas', 'channel-kd-canvas', 'channel-thermo-canvas',
+    'channel-slope-slider', 'channel-slope-badge', 'channel-preset-row', 'channel-window-select',
+    'btn-more-settings', 'channel-more-settings', 'btn-anchor-recent', 'btn-anchor-full',
+    'channel-anchor-note', 'channel-offset-slider', 'channel-offset-val', 'channel-offset-pill',
+    'channel-offset-pill-text', 'chk-show-orig-line', 'chk-show-pivot', 'chk-show-proj',
+    'btn-residual-toggle', 'channel-residual-wrap', 'btn-kd-toggle', 'channel-kd-wrap',
+    'channel-kd-tiers', 'channel-kd-factor', 'channel-kd-factor-error', 'btn-zoom-reset',
+    'channel-zoom-range', 'comp-window-select', 'comp-anchor-select', 'comp-kd-factor',
+    'comp-kd-factor-error', 'lg-orig-wrap', 'lg-pivot-wrap', 'kpi2-fit', 'kpi2-foot',
+    'kpi3-dev', 'kpi3-foot', 'kpi4-buy', 'kpi4-foot', 'channel-chart-title',
+    'channel-table-subtitle', 'th-now-date', 'th-6m-date', 'th-12m-date',
+    'channel-entry-tbody', 'channel-method-summary', 'channel-method-stats',
+    'channel-comp-tbody', 'comp-best-summary', 'btn-offset-reset', 'btn-offset-reset-drawer'
+  ];
+  for (const id of ids) makeNode('div', id);
+
+  const selectEl = elements.get('channel-symbol');
+  for (const sym of CHANNEL_SYMBOLS) {
+    selectEl.options.push({ value: sym, text: sym, remove() { selectEl.options = selectEl.options.filter(o => o !== this); } });
+  }
+  selectEl.value = CHANNEL_SYMBOLS[0];
+
+  const storageMap = new Map(Object.entries(storageSeed));
+  const localStorageMock = {
+    getItem: k => (storageMap.has(k) ? storageMap.get(k) : null),
+    setItem: (k, v) => storageMap.set(k, String(v)),
+    removeItem: k => storageMap.delete(k)
+  };
+
+  let currentUrl = `http://127.0.0.1:4173/channel.html${search}`;
+  const docMock = {
+    documentElement: { lang: 'zh-CN', setAttribute() {} },
+    body: makeNode('body'),
+    visibilityState: 'visible',
+    getElementById: id => elements.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    createElement: tag => makeNode(tag),
+    createTextNode: text => ({ textContent: String(text ?? '') }),
+    addEventListener() {}
+  };
+
+  const prev = {
+    document: Object.getOwnPropertyDescriptor(globalThis, 'document'),
+    window: Object.getOwnPropertyDescriptor(globalThis, 'window'),
+    location: Object.getOwnPropertyDescriptor(globalThis, 'location'),
+    history: Object.getOwnPropertyDescriptor(globalThis, 'history'),
+    localStorage: Object.getOwnPropertyDescriptor(globalThis, 'localStorage'),
+    fetch: Object.getOwnPropertyDescriptor(globalThis, 'fetch'),
+    Option: Object.getOwnPropertyDescriptor(globalThis, 'Option'),
+    innerWidth: Object.getOwnPropertyDescriptor(globalThis, 'innerWidth'),
+    devicePixelRatio: Object.getOwnPropertyDescriptor(globalThis, 'devicePixelRatio')
+  };
+
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: docMock });
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      devicePixelRatio: 1,
+      innerWidth: 1200,
+      navigator: { language: 'zh-CN', languages: ['zh-CN'] },
+      addEventListener() {},
+      removeEventListener() {}
+    }
+  });
+  Object.defineProperty(globalThis, 'innerWidth', { configurable: true, value: 1200 });
+  Object.defineProperty(globalThis, 'devicePixelRatio', { configurable: true, value: 1 });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: localStorageMock });
+  Object.defineProperty(globalThis, 'Option', {
+    configurable: true,
+    value: class MockOption {
+      constructor(text, value) {
+        this.text = text;
+        this.value = value;
+      }
+      remove() {
+        selectEl.options = selectEl.options.filter(o => o !== this);
+      }
+    }
+  });
+  Object.defineProperty(globalThis, 'location', {
+    configurable: true,
+    value: {
+      get href() { return currentUrl; },
+      get search() { return new URL(currentUrl).search; },
+      get pathname() { return new URL(currentUrl).pathname; },
+      get hash() { return new URL(currentUrl).hash; }
+    }
+  });
+  Object.defineProperty(globalThis, 'history', {
+    configurable: true,
+    value: {
+      replaceState(_s, _t, nextPath) {
+        currentUrl = new URL(nextPath, 'http://127.0.0.1:4173').href;
+      }
+    }
+  });
+  Object.defineProperty(globalThis, 'fetch', {
+    configurable: true,
+    value: async url => {
+      const s = String(url);
+      if (s.includes('deployment.json')) {
+        return { ok: true, status: 200, json: async () => ({ mode: deploymentMode }) };
+      }
+      if (s.includes('custom-symbols.json')) {
+        return { ok: true, status: 200, json: async () => customSymbols };
+      }
+      if (s.includes('status.json')) {
+        return { ok: true, status: 200, json: async () => ({ results: [] }) };
+      }
+      const m = s.match(/\/data\/([a-z0-9-]+)\.json/i);
+      if (m) {
+        const sym = m[1].toUpperCase();
+        if (snapshots[sym]) {
+          return { ok: true, status: 200, json: async () => snapshots[sym] };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    }
+  });
+
+  return {
+    elements,
+    clearCalls,
+    getUrl: () => currentUrl,
+    restore() {
+      for (const [k, desc] of Object.entries(prev)) {
+        if (desc) Object.defineProperty(globalThis, k, desc);
+        else delete globalThis[k];
+      }
+    }
+  };
+}
+
+async function flushAsync(turns = 12) {
+  for (let i = 0; i < turns; i++) {
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+}
+
+test('#32 切至读取失败标的后清空上一标的图表、摘要与参考价，切回正常标的可恢复', async t => {
+  const spyRows = makeSyntheticSeries({ startYear: 2012, years: 14, basePrice: 120, annualGrowth: 0.12 });
+  const harness = createChannelPageHarness({
+    deploymentMode: 'static',
+    snapshots: { SPY: { symbol: 'SPY', rows: spyRows } }
+  });
+  t.after(() => harness.restore());
+
+  const { initLogChannelPage } = await import('../public/js/features/channel/page.mjs');
+  initLogChannelPage();
+  await flushAsync();
+
+  const { elements, clearCalls } = harness;
+  assert.notEqual(elements.get('channel-price-close').textContent, '$—');
+  assert.ok(elements.get('channel-entry-tbody').children.length > 0);
+  assert.ok(elements.get('channel-preset-row').children.length > 0);
+
+  // Switch to QQQ (404 failed snapshot)
+  clearCalls.length = 0;
+  const selectEl = elements.get('channel-symbol');
+  selectEl.value = 'QQQ';
+  selectEl.dispatchEvent({ type: 'change' });
+
+  assert.equal(elements.get('channel-price-close').textContent, '$—');
+  assert.equal(elements.get('kpi2-fit').textContent, '—');
+  assert.equal(elements.get('kpi3-dev').textContent, '—');
+  assert.equal(elements.get('kpi4-buy').textContent, '—');
+  assert.equal(elements.get('channel-entry-tbody').children.length, 0);
+  assert.equal(elements.get('channel-preset-row').children.length, 0);
+  assert.equal(elements.get('channel-kd-tiers').children.length, 0);
+  assert.equal(elements.get('channel-method-summary').textContent, '—');
+  assert.equal(elements.get('btn-anchor-recent').disabled, true);
+  assert.equal(elements.get('btn-anchor-full').disabled, true);
+  assert.ok(clearCalls.some(c => c.id === 'channel-upper-canvas'));
+  assert.ok(clearCalls.some(c => c.id === 'channel-lower-canvas'));
+  assert.ok(clearCalls.some(c => c.id === 'channel-kd-canvas'));
+
+  // Switch back to SPY -> restored
+  selectEl.value = 'SPY';
+  selectEl.dispatchEvent({ type: 'change' });
+  assert.notEqual(elements.get('channel-price-close').textContent, '$—');
+  assert.ok(elements.get('channel-entry-tbody').children.length > 0);
+  assert.equal(elements.get('btn-anchor-recent').disabled, false);
+});
+
+test('#33 本地模式首载带 ?symbol=AAPL 或缓存自定义标的时不回退到 SPY', async t => {
+  const spyRows = makeSyntheticSeries({ startYear: 2012, years: 14, basePrice: 120, annualGrowth: 0.12 });
+  const aaplRows = makeSyntheticSeries({ startYear: 2012, years: 14, basePrice: 80, annualGrowth: 0.18 });
+  const harness = createChannelPageHarness({
+    search: '?symbol=AAPL',
+    deploymentMode: 'local',
+    customSymbols: ['AAPL'],
+    snapshots: {
+      SPY: { symbol: 'SPY', rows: spyRows },
+      AAPL: { symbol: 'AAPL', rows: aaplRows }
+    }
+  });
+  t.after(() => harness.restore());
+
+  const { initLogChannelPage } = await import('../public/js/features/channel/page.mjs');
+  initLogChannelPage();
+  await flushAsync();
+
+  const { elements } = harness;
+  assert.equal(elements.get('channel-symbol').value, 'AAPL');
+  assert.match(elements.get('channel-chart-title').textContent, /^AAPL\b/);
+  assert.notEqual(elements.get('channel-price-close').textContent, '$—');
+});
+
+test('#33 静态模式或未登记的自定义标的在清单就绪后回退到 SPY', async t => {
+  const spyRows = makeSyntheticSeries({ startYear: 2012, years: 14, basePrice: 120, annualGrowth: 0.12 });
+  const harness = createChannelPageHarness({
+    search: '?symbol=AAPL',
+    deploymentMode: 'static',
+    snapshots: { SPY: { symbol: 'SPY', rows: spyRows } }
+  });
+  t.after(() => harness.restore());
+
+  const { initLogChannelPage } = await import('../public/js/features/channel/page.mjs');
+  initLogChannelPage();
+  await flushAsync();
+
+  assert.equal(harness.elements.get('channel-symbol').value, 'SPY');
+  assert.match(harness.getUrl(), /symbol=SPY/);
+});
+
+test('#34 横向对比不将正偏离标的标为安全边际最高或相对便宜，且标注手调状态', async t => {
+  const makeOverheatedRows = (base, growth) => {
+    const rows = makeSyntheticSeries({ startYear: 2012, years: 14, basePrice: base, annualGrowth: growth });
+    // Push latest close well above trendline so zEnd > 0 for all symbols
+    const last = rows[rows.length - 1];
+    rows[rows.length - 1] = { ...last, sourceClose: last.sourceClose * 1.4, close: last.close * 1.4 };
+    return rows;
+  };
+  const customState = createDefaultChannelState();
+  customState.symbols.QQQ.followHistSlope = false;
+  customState.symbols.QQQ.slopePct = 18.0;
+
+  const harness = createChannelPageHarness({
+    deploymentMode: 'static',
+    storageSeed: { [STORAGE_KEY]: JSON.stringify(customState) },
+    snapshots: {
+      SPY: { symbol: 'SPY', rows: makeOverheatedRows(100, 0.11) },
+      QQQ: { symbol: 'QQQ', rows: makeOverheatedRows(100, 0.15) }
+    }
+  });
+  t.after(() => harness.restore());
+
+  const { initLogChannelPage } = await import('../public/js/features/channel/page.mjs');
+  initLogChannelPage();
+  await flushAsync();
+
+  harness.elements.get('btn-compare-open').dispatchEvent({ type: 'click' });
+
+  const summaryText = harness.elements.get('comp-best-summary').textContent;
+  assert.match(summaryText, /相对各自通道偏离最低/);
+  assert.doesNotMatch(summaryText, /安全边际最高/);
+  assert.match(summaryText, /含手调参数/);
+
+  const tbody = harness.elements.get('channel-comp-tbody');
+  assert.equal(tbody.children.length, 2);
+  const allRowText = tbody.children.map(r => r.textContent).join('\n');
+  assert.match(allRowText, /偏离最低/);
+  assert.doesNotMatch(allRowText, /相对便宜/);
+  assert.match(allRowText, /手调/);
+  for (const row of tbody.children) {
+    assert.notEqual(row.className, 'row-buy');
+  }
+});

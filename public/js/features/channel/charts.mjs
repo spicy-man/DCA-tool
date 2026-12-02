@@ -969,7 +969,7 @@ export function drawValuationThermometer(canvas, models) {
   const cssH = padTop + models.length * rowH + padBottom;
   const { ctx, width, height } = setupHiDPI(canvas, cssH);
 
-  const padLeft = isMobile ? 86 : 124;
+  const padLeft = isMobile ? 96 : 136;
   const padRight = isMobile ? 14 : 24;
   const plotW = Math.max(140, width - padLeft - padRight);
   const zMin = -2.5;
@@ -1058,11 +1058,21 @@ export function drawValuationThermometer(canvas, models) {
       ctx.stroke();
     }
 
+    const isManual = Boolean(
+      m.isCustomAnchored ||
+      Math.abs(m.offsetPct) >= 0.05 ||
+      Math.abs(m.slopePct - m.dataset.orig.slopePct) >= 0.05 ||
+      m.anchorMode !== 'fullPivot'
+    );
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#19374a';
     ctx.font = `700 13px ${FONT_STACK}`;
-    ctx.fillText(m.symbol, padLeft - 12, cy - 8);
+    ctx.fillText(
+      isManual ? `${m.symbol}${en ? ' (adj)' : ' ·手调'}` : m.symbol,
+      padLeft - 12,
+      cy - 8
+    );
 
     ctx.fillStyle = '#607487';
     ctx.font = `500 10.5px ${FONT_STACK}`;

@@ -495,7 +495,7 @@ export const EN_MESSAGES = Object.freeze({
   'comp.kdFactor': 'K Factor',
   'comp.kdFactorAria': 'Cross-comparison Weighted K tier factor',
   'comp.thermoTitle': 'Valuation Thermometer',
-  'comp.thermoSub': 'Ranked by deviation from each asset\'s configured growth line & shift; further left = wider margin of safety.',
+  'comp.thermoSub': 'Ranked by deviation from each asset\'s configured growth line & anchor; further left = lower relative channel deviation (manual edits affect ranking).',
   'comp.thermoAria': 'Five-asset valuation thermometer',
   'comp.badgeDeep': '≤−1.5σ Deep Value',
   'comp.badgeBuy': '−1.5 to −0.75σ Buy Zone',

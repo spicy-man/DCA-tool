@@ -9,7 +9,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="定投助手">
-  <meta name="app-version" content="3.2.2">
+  <meta name="app-version" content="3.2.3">
   <script src="./js/i18n/boot.mjs"></script>
   <meta name="description" content="查看 SPY / QQQ / VGT / SMH / BRK-B 长期价格通道、偏离走势、估值水位与分档入场参考价位。">
   <title>对数回归通道 · 定投助手</title>
@@ -21,7 +21,7 @@
     html { color-scheme: light; color-scheme: only light; background-color: #f5f6fa; color: #20333f; }
     body { margin: 0; background-color: #f5f6fa; color: #20333f; }
   </style>
-  <link rel="stylesheet" href="./style.css?v=3.2.2">
+  <link rel="stylesheet" href="./style.css?v=3.2.3">
 </head>
 <body class="channel-page">
   <div class="shell">
@@ -314,7 +314,7 @@
       <section class="channel-section" aria-labelledby="channel-thermo-title">
         <div class="channel-section-head">
           <h2 class="channel-section-title" id="channel-thermo-title" data-i18n="comp.thermoTitle">五标的估值水位对比</h2>
-          <p class="channel-section-sub" data-i18n="comp.thermoSub">按各自设定的预期增速与平移位置换算，越靠左代表安全边际越高。</p>
+          <p class="channel-section-sub" data-i18n="comp.thermoSub">按各自设定的预期增速与中枢位置换算，越靠左代表相对自身通道的偏离越低（手调参数会改变排名）。</p>
         </div>
         <div class="channel-canvas-wrap">
           <canvas id="channel-thermo-canvas" class="channel-canvas channel-thermo-canvas" aria-label="五标的估值水位温度计" role="img" data-i18n-attr="aria-label:comp.thermoAria"></canvas>
