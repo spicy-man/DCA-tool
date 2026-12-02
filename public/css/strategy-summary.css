@@ -46,6 +46,11 @@
   .funding-grid strong { font-size: 21px; }
 }
 
+@media (max-width: 520px) {
+  .strategy-status-heading > .strategy-status-switch { margin-left: 0; width: 100%; }
+  .strategy-status-heading > .strategy-status-switch button { flex: 1; text-align: center; }
+}
+
 #funding-split { white-space: pre-line; line-height: 1.9; }
 
 #fear-state-note, #allocation-recent-detail, #allocation-next-detail, #allocation-fear-detail { white-space: pre-line; }

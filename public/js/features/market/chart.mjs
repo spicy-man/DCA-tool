@@ -147,10 +147,12 @@ export function renderMarket(nextRange, { syncBacktest = true } = {}) {
 
   const last = shown.at(-1);
   const previous = shown.at(-2);
+  const pct = last && previous ? (last.close / previous.close - 1) * 100 : null;
+  const roundedPct = pct !== null ? Number(pct.toFixed(2)) : null;
   $('price-close').textContent = last ? last.close.toFixed(2) : '—';
   $('price-change').textContent = last
-    ? previous
-      ? `${((last.close / previous.close - 1) * 100).toFixed(2)}%`
+    ? roundedPct !== null
+      ? `${roundedPct > 0 ? '+' : ''}${(roundedPct === 0 ? 0 : pct).toFixed(2)}%`
       : '—'
     : (en ? 'No data in range' : '当前区间无行情');
   $('price-observations').textContent = en

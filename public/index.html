@@ -9,7 +9,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="定投助手">
-  <meta name="app-version" content="3.2.1">
+  <meta name="app-version" content="3.2.2">
   <script src="./js/i18n/boot.mjs"></script>
   <meta name="description" content="查看 SPY / QQQ / VGT / SMH / BRK-B 前复权行情、恐慌与贪婪指数及月跌幅金字塔定投信号。">
   <title>定投助手</title>
@@ -22,7 +22,7 @@
     html { color-scheme: light; color-scheme: only light; background-color: #f5f6fa; color: #20333f; }
     body { margin: 0; background-color: #f5f6fa; color: #20333f; }
   </style>
-  <link rel="stylesheet" href="./style.css?v=3.2.1">
+  <link rel="stylesheet" href="./style.css?v=3.2.2">
 </head>
 <body>
   <div class="shell">
@@ -31,18 +31,18 @@
         <a href="./" class="brand" aria-label="定投助手首页" data-i18n-attr="aria-label:nav.homeAria">
           <span class="mark"><img src="./logo.svg?v=2.2.10" alt="" width="28" height="28"></span><span data-i18n="app.name">定投助手</span>
         </a>
-        <span class="version-badge" aria-label="版本 3.2.1">v3.2.1</span>
+        <span class="version-badge" aria-label="版本 3.2.2">v3.2.2</span>
       </div>
       <span class="brand-divider" aria-hidden="true"></span>
       <button id="welcome-help" class="welcome-help" type="button" aria-haspopup="dialog" aria-controls="welcome-dialog" data-i18n="nav.philosophy">理念与规则</button>
       <a id="channel-entry" class="channel-nav-link" href="./channel.html" data-i18n="nav.channel">对数通道</a>
       <div class="header-actions">
-        <button type="button" id="lang-toggle" class="lang-toggle" lang="en" aria-label="Switch to English">EN</button>
         <a class="updated" href="https://github.com/spicy-man/DCA-tool" target="_blank" rel="noopener noreferrer"><strong data-i18n="nav.sourceCode">开源代码 ↗</strong></a>
+        <button type="button" id="lang-toggle" class="lang-toggle" lang="en" aria-label="Switch to English">EN</button>
         <label class="header-layout">
           <select id="layout" aria-label="布局" data-i18n-attr="aria-label:layout.aria">
-            <option value="standard" data-i18n="layout.standard">紧凑</option>
-            <option value="expanded" selected data-i18n="layout.expanded">展开</option>
+            <option value="standard" selected data-i18n="layout.standard">紧凑</option>
+            <option value="expanded" data-i18n="layout.expanded">展开</option>
           </select>
         </label>
       </div>
@@ -56,7 +56,10 @@
           <span id="refresh-hint" title="仅本地部署可更新数据" tabindex="0" data-i18n-attr="title:refresh.localOnly">
             <button id="refresh" class="primary" type="button" title="仅本地部署可更新数据" disabled data-i18n-attr="title:refresh.localOnly">
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M20 12a8 8 0 1 0-2.34 5.66M20 5v7h-7"/>
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                <path d="M16 16h5v5"/>
               </svg>
               <span class="sr-only" data-i18n="refresh.buttonLabel">更新数据</span>
             </button>
@@ -159,8 +162,8 @@
           <div class="summary-heading strategy-status-heading">
             <h3 id="strategy-status-heading" data-i18n="status.heading">当前策略状态</h3>
             <div class="strategy-status-switch" role="group" aria-label="当前策略状态：选择策略" data-i18n-attr="aria-label:status.switchAria">
-              <button id="status-strategy-kdFear" type="button" aria-pressed="true" data-i18n="status.kdFear">加权K定投</button>
-              <button id="status-strategy-combined" type="button" aria-pressed="false" data-i18n="status.combined">月跌幅金字塔</button>
+              <button id="status-strategy-kdFear" type="button" aria-pressed="true" data-i18n="status.switchKd">加权K</button>
+              <button id="status-strategy-combined" type="button" aria-pressed="false" data-i18n="status.switchPyramid">月跌幅金字塔</button>
             </div>
           </div>
           <div class="summary-grid status-grid">
@@ -170,7 +173,7 @@
           </div>
         </section>
 
-        <div class="chart-wrap price-wrap expanded is-concealed" id="price-wrap">
+        <div class="chart-wrap price-wrap is-concealed" id="price-wrap">
           <div class="toolbar chart-toolbar" aria-label="两图共用的显示设置" data-i18n-attr="aria-label:chart.toolbarAria">
             <label><span data-i18n="chart.range">范围</span>
               <select id="range">
@@ -287,7 +290,7 @@
 
         <div class="sentiment-chart-collapse" id="kd-chart-collapse">
           <div class="sentiment-chart-collapse-inner">
-            <div class="chart-wrap expanded" id="kd-wrap">
+            <div class="chart-wrap" id="kd-wrap">
               <canvas id="kd-plot" aria-label="已收盘周线计算的月周期K、季度周期K与加权K曲线" role="img" data-i18n-attr="aria-label:kd.canvasAria"></canvas>
               <div id="kd-tooltip" class="tooltip" hidden></div>
             </div>
@@ -341,7 +344,7 @@
 
         <div class="sentiment-chart-collapse" id="sentiment-chart-collapse" hidden>
           <div class="sentiment-chart-collapse-inner">
-            <div class="chart-wrap expanded" id="chart-wrap" hidden>
+            <div class="chart-wrap" id="chart-wrap" hidden>
               <canvas id="chart" aria-label="恐慌与贪婪指数历史折线图" role="img" data-i18n-attr="aria-label:sentiment.canvasAria"></canvas>
               <div id="tooltip" class="tooltip" hidden></div>
             </div>
@@ -556,8 +559,8 @@
       <div class="allocation-heading">
         <h2 id="allocation-dialog-title" tabindex="-1" autofocus data-i18n="alloc.dialogTitle">组合定投与回测</h2>
         <div class="strategy-status-switch" role="group" aria-label="组合定投方案" data-i18n-attr="aria-label:alloc.planAria">
-          <button id="allocation-plan-kdFear" type="button" aria-pressed="true" data-i18n="status.kdFear">加权K定投</button>
-          <button id="allocation-plan-pyramidFear" type="button" aria-pressed="false" data-i18n="status.combined">月跌幅金字塔</button>
+          <button id="allocation-plan-kdFear" type="button" aria-pressed="true" data-i18n="status.switchKd">加权K</button>
+          <button id="allocation-plan-pyramidFear" type="button" aria-pressed="false" data-i18n="status.switchPyramid">月跌幅金字塔</button>
         </div>
       </div>
       <p class="allocation-intro" data-i18n="alloc.intro">按每期总金额和标的配比，自动计算各标的的定投金额。配比为 0% 时，该标的的 1N 为 0.00。</p>
