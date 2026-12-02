@@ -3,6 +3,7 @@ import { compareStrategies, findLatestPeakRecovery } from '../../domain/backtest
 import { appEvents, events } from '../../services/events.mjs';
 import { formatMoney } from '../../ui/format.mjs';
 import { STRATEGY_COLORS, drawBacktestChart, renderBacktestTable } from './backtest-view.mjs';
+import { isEn, strategyName } from '../../i18n/index.mjs';
 
 const backtestScaleStorageKey = 'seeker.backtestScale.v1';
 const backtestSeriesStorageKey = 'seeker.backtestSeries.v1';
@@ -47,14 +48,20 @@ function drawProfitChart(result) {
       const focus = focusIndex >= 0 ? result.results[focusIndex] : null;
       const recovery = replay && focus && findLatestPeakRecovery(focus.curve, seriesMode);
       if (recovery) {
+        const en = isEn();
         const x1 = x(recovery.start);
         const x2 = x(recovery.end);
         const py = y(recovery.value);
-        const label = recovery.recovered ? '前高修复 · ' + recovery.days + ' 天' : '未修复 · 已 ' + recovery.days + ' 天';
+        const label = en
+          ? (recovery.recovered ? `Recovery · ${recovery.days}d` : `Unrecovered · ${recovery.days}d`)
+          : (recovery.recovered ? '前高修复 · ' + recovery.days + ' 天' : '未修复 · 已 ' + recovery.days + ' 天');
+        const metricLabel = en ? (showEquity ? ' total equity' : ' cumulative P&L') : (showEquity ? '累计资产' : '累计盈亏');
         add('line', {
           x1, x2, y1: py, y2: py, stroke: STRATEGY_COLORS[focusIndex], 'stroke-width': 1.5,
           'stroke-dasharray': '6 4', 'data-recovery-line': '',
-          'aria-label': focus.name + (showEquity ? '累计资产' : '累计盈亏') + '前高 ' + formatMoney(recovery.value) + '，' + recovery.start + ' 至 ' + recovery.end + '，' + label
+          'aria-label': en
+            ? `${strategyName(focus.id, focus.name)}${metricLabel} peak ${formatMoney(recovery.value)}, ${recovery.start} to ${recovery.end}, ${label}`
+            : focus.name + metricLabel + '前高 ' + formatMoney(recovery.value) + '，' + recovery.start + ' 至 ' + recovery.end + '，' + label
         });
         for (const px of [x1, x2]) add('circle', { cx: px, cy: py, r: 3, fill: '#fff', stroke: STRATEGY_COLORS[focusIndex], 'stroke-width': 1.5 });
         const halfLabel = label.length * 5.5 + 4;
@@ -84,9 +91,10 @@ function render() {
   shownResult = null;
   $('backtest-results').replaceChildren();
   $('backtest-plot').replaceChildren();
+  const en = isEn();
   if (!context) {
     renderKDReview(null,null);
-    $('backtest-period').textContent = '暂无可用行情，请先读取数据';
+    $('backtest-period').textContent = en ? 'No market data available yet' : '暂无可用行情，请先读取数据';
     $('backtest-note').textContent = '';
     return;
   }
@@ -104,19 +112,35 @@ function render() {
     const result = compareStrategies({ ...context, range, mode });
     if (!result) {
       renderKDReview(null,null);
-      $('backtest-period').textContent = '当前区间无行情，无法回测';
+      $('backtest-period').textContent = en ? 'No market bars in selected range' : '当前区间无行情，无法回测';
       $('backtest-note').textContent = '';
       return;
     }
     renderKDReview({ ...context, range: replayWindow || range }, result);
-    $('backtest-period').textContent = context.symbol + ' · ' + result.start + ' — ' + result.end + ' · ' + ((Date.parse(result.end) - Date.parse(result.start)) / (365.25 * 86400000)).toFixed(1) + '年 · 区间开始时持仓为零';
+    const years = ((Date.parse(result.end) - Date.parse(result.start)) / (365.25 * 86400000)).toFixed(1);
+    $('backtest-period').textContent = en
+      ? `${context.symbol} · ${result.start} — ${result.end} · ${years}Y · Zero initial shares`
+      : context.symbol + ' · ' + result.start + ' — ' + result.end + ' · ' + years + '年 · 区间开始时持仓为零';
     renderBacktestTable($('backtest-results'), result.results);
     const sentiment = context.sentiment;
-    const coverage = sentiment.length ? '指数记录覆盖 ' + sentiment[0].date + ' — ' + sentiment.at(-1).date + '，缺失日期不补造；指数覆盖前的区间不触发恐慌加投。' : '暂无指数数据，恐慌加投未参与。';
-    const funding = mode === 'equal'
-      ? '五组按每日各策略所需金额的最大值获得相同资金；未使用资金按 3% 年化、实际天数／365 复利计息（含周末休市），利息计入资产与收益。'
-      : '各策略投入金额不同，期末资产更高不代表收益率更高。';
-    $('backtest-note').textContent = funding + ' 买入 N 数＝累计买入金额 ÷ 定投金额 N，包含该策略实际买入；加权K定投不叠加恐慌，加权K定投＋恐慌加投则在加权K月度买入之外独立叠加恐慌买入。' + ' ' + (result.deferredMonthly ? result.deferredMonthly + ' 笔区间内月度信号尚未在本区间成交。' : '') + ' ' + coverage;
+    const coverage = en
+      ? (sentiment.length
+          ? `F&G coverage: ${sentiment[0].date} — ${sentiment.at(-1).date} (missing days skipped; no Fear triggers prior to coverage).`
+          : 'F&G data unavailable; Fear overlay inactive.')
+      : (sentiment.length ? '指数记录覆盖 ' + sentiment[0].date + ' — ' + sentiment.at(-1).date + '，缺失日期不补造；指数覆盖前的区间不触发恐慌加投。' : '暂无指数数据，恐慌加投未参与。');
+    const funding = en
+      ? (mode === 'equal'
+          ? 'All 5 strategies receive the same daily max required cash; idle cash earns 3% APY compounded over actual days / 365 (including weekends/holidays).'
+          : 'Each strategy deploys different capital; higher ending equity does not imply higher rate of return.')
+      : (mode === 'equal'
+          ? '五组按每日各策略所需金额的最大值获得相同资金；未使用资金按 3% 年化、实际天数／365 复利计息（含周末休市），利息计入资产与收益。'
+          : '各策略投入金额不同，期末资产更高不代表收益率更高。');
+    const deferredNote = result.deferredMonthly
+      ? (en ? ` ${result.deferredMonthly} monthly signal(s) unexecuted by range end.` : ` ${result.deferredMonthly} 笔区间内月度信号尚未在本区间成交。`)
+      : '';
+    $('backtest-note').textContent = en
+      ? `${funding} Bought (N) = total capital bought ÷ base N.${deferredNote} ${coverage}`
+      : funding + ' 买入 N 数＝累计买入金额 ÷ 定投金额 N，包含该策略实际买入；加权K定投不叠加恐慌，加权K定投＋恐慌加投则在加权K月度买入之外独立叠加恐慌买入。' + deferredNote + ' ' + coverage;
     shownResult = result;
     drawProfitChart(result);
     if (replayWindow) {
@@ -126,7 +150,7 @@ function render() {
     renderKDReview(null,null);
     $('backtest-results').replaceChildren();
     $('backtest-plot').replaceChildren();
-    $('backtest-period').textContent = '无法计算回测';
+    $('backtest-period').textContent = en ? 'Unable to compute backtest' : '无法计算回测';
     $('backtest-note').textContent = error.message;
   }
 }
@@ -201,11 +225,16 @@ function syncReplayControls() {
   $('backtest-replay-random').disabled = !dates.length;
   const selected = dates.some(date => date >= input.value) && input.value >= input.min && input.value <= input.max;
   $('backtest-replay-play').disabled = !selected;
-  $('backtest-replay-play').textContent = replayTimer !== null ? '暂停' : replay && replay.index === replay.dates.length - 1 ? '重新播放' : '播放';
+  const en = isEn();
+  $('backtest-replay-play').textContent = en
+    ? (replayTimer !== null ? 'Pause' : replay && replay.index === replay.dates.length - 1 ? 'Replay' : 'Play')
+    : (replayTimer !== null ? '暂停' : replay && replay.index === replay.dates.length - 1 ? '重新播放' : '播放');
   $('backtest-replay-reset').disabled = !replay;
   $('backtest-replay-status').textContent = replay
-    ? '复盘至 ' + replay.dates[replay.index] + (replayTimer !== null ? ' · 播放中' : replay.index === replay.dates.length - 1 ? ' · 已结束' : ' · 已暂停')
-    : '选择起始日并播放后展示前高修复';
+    ? (en
+        ? `Replaying ${replay.dates[replay.index]}${replayTimer !== null ? ' · Playing' : replay.index === replay.dates.length - 1 ? ' · Finished' : ' · Paused'}`
+        : '复盘至 ' + replay.dates[replay.index] + (replayTimer !== null ? ' · 播放中' : replay.index === replay.dates.length - 1 ? ' · 已结束' : ' · 已暂停'))
+    : (en ? 'Pick a start date and play to visualize high-water-mark recovery' : '选择起始日并播放后展示前高修复');
 }
 
 function resetReplay() {

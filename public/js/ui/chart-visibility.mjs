@@ -1,4 +1,5 @@
 import { appEvents, events } from '../services/events.mjs';
+import { isEn } from '../i18n/index.mjs';
 
 const storageKey = 'seeker.priceChartRevealed.v1';
 
@@ -38,7 +39,9 @@ export function initChartVisibility() {
     }
     $('price-tooltip').hidden = true;
     button.setAttribute('aria-pressed', String(revealed));
-    const label = revealed ? '隐藏主图' : '显示主图';
+    const label = isEn()
+      ? (revealed ? 'Hide Market Chart' : 'Show Market Chart')
+      : (revealed ? '隐藏主图' : '显示主图');
     button.setAttribute('aria-label', label);
     button.title = label;
     appEvents.dispatchEvent(new Event(events.chartVisibility));

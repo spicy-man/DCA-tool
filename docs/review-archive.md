@@ -4,6 +4,16 @@
 
 ---
 
+## 代码审查台账 `#25 / #29 / #31` 核实与修复闭环（2026-12-02）
+
+- **已修复台账项**：
+  1. `#25` **全触发路径强制执行应用测试门禁**（[pages.yml](../.github/workflows/pages.yml#L97-L98)、[deployment.md](../docs/deployment.md#L51)、[pages-sync.test.mjs](../test/pages-sync.test.mjs#L138-L149)）：移除 `.github/workflows/pages.yml` 中 `Test application` 步骤的 `if: github.event_name == 'push'` 条件，确保 `push`、`schedule` 与 `workflow_dispatch` 触发 `build` 时均先通过全量 `node --test test/*.test.mjs` 再执行数据更新、提交、构建与部署；同步更新 `docs/deployment.md` 并在 `test/pages-sync.test.mjs` 增加回归校验。
+  2. `#29` **情绪备用存档可追溯来源保留与展示**（[sentiment.mjs](../public/js/domain/sentiment.mjs#L1-L57)、[updater.mjs](../server/updater.mjs#L65-L96)、[labels.mjs](../public/js/ui/labels.mjs#L11-L25)、[sentiment.mjs 附图](../public/js/charts/sentiment.mjs#L74-L92)、[data.test.mjs](../test/data.test.mjs#L21-L32)、[backend.test.mjs](../test/backend.test.mjs#L746-L773)）：在情绪 CSV 中向后兼容支持 3 列与第 4 列 `Source`（白名单校验 `CNN official` / `Historical archive` / `Fallback archive`）；当仅部分行使用备用存档补齐 `2021-02-01` 之后日期时写出 4 列 `Source`，待 CNN 官方接口恢复且数值一致时自动回归 3 列精简格式；前端标签与 F&G 图表分割线如实展示备用存档状态，补充解析、回退与恢复测试。
+  3. `#31` **组合 0 倍恐慌加投支持完整可用历史且不阻塞于缺失情绪数据**（[strategy-summary.mjs](../public/js/domain/strategy-summary.mjs#L142-L201)、[allocation-dialog.mjs](../public/js/features/strategy/allocation-dialog.mjs#L337-L395)、[index.html](../public/index.html#L595-L619)、[strategy-summary.test.mjs](../test/strategy-summary.test.mjs#L266-L312)、[frontend-regressions.test.mjs](../test/frontend-regressions.test.mjs#L1286-L1347)）：`summarizePortfolioFunding` 按 `activeItems.some(item => (item.fearBuyCount ?? 1) > 0)` 判定是否受 F&G 约束，全 `0` 倍恐慌时不要求 `sentiment.length > 0` 且不强制截断至 `2011-01-03`（透传完整历史起点至 `comparePortfolioStrategies` 并返回 `constrainedByFear`），混配及开启恐慌时仍严格对齐 F&G 起点与缺数拦截；同步更新组合弹窗中文静态默认文案、`aria-label` 与动态标签重置时机并补充单测及前端回归测试。
+- **范围、轮次与验证**：共经历三轮双人独立只读复审闭环（两方审查前均未预读 `docs/code-review.md`、`docs/tech-debt.md` 与 `docs/review-archive.md`；第 1 轮两方均确认 `#25` 与 `#29` 无问题并检出 `public/index.html` 中文默认文案与 `allocation-dialog.mjs` 早退分支标签重置遗漏；第 2 轮 Reviewer B 通过、Reviewer A 检出新增前端测试在单独过滤运行时的状态隔离问题；第 3 轮修复后，两方对同一份最终代码与测试均回报 `NO_ISSUES_FOUND`）。关联定向验证全部通过（`pages-sync.test.mjs`、`data.test.mjs`、`backend.test.mjs`、`strategy-summary.test.mjs`、`frontend-regressions.test.mjs`、`i18n.test.mjs`）；全量运行 `npm test` 时因 Windows 工作区 LF/CRLF 换行差异存在既有 `test/refresh-schedule.test.mjs` 单项失败（`0 !== 11`，与本次修改无关），其余全部通过；真实 GitHub Actions `schedule` 运行未在本地直接触发。
+
+---
+
 ## 代码审查台账 `#23 / #26 / #27 / #28 / #30` 核实与修复闭环（2026-11-16）
 
 - **已修复台账项**：

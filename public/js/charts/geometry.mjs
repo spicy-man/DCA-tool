@@ -1,4 +1,5 @@
 import { periodKey } from '../domain/trading-calendar.mjs';
+import { isEn } from '../i18n/index.mjs';
 
 export { periodKey };
 
@@ -57,7 +58,7 @@ export function createTradingScale(calendar, frequency, left, width, rightOffset
         .filter(i => dates[i])
         .map(i => {
           const date = dates[i];
-          const label = new Date(date + 'T00:00:00Z').toLocaleDateString('zh-CN', dateFormat);
+          const label = new Date(date + 'T00:00:00Z').toLocaleDateString(isEn() ? 'en-US' : 'zh-CN', dateFormat);
           return { date, x: left + (i + 0.5) * spacing, label };
         });
     }

@@ -52,10 +52,11 @@ export function describeFundsIssues(funds, { useGroupTitles = true, incompleteTe
   return issues;
 }
 
-export function formatNewYorkTime(value) {
-  if (value == null || value === '') return '尚未检查';
+export function formatNewYorkTime(value, { locale = 'zh' } = {}) {
+  const emptyText = locale === 'en' ? 'Not checked' : '尚未检查';
+  if (value == null || value === '') return emptyText;
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return '尚未检查';
+  if (!Number.isFinite(date.getTime())) return emptyText;
   const p = Object.fromEntries(timeFormat.formatToParts(date).map(part => [part.type, part.value]));
   return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute + ':' + p.second + ' ' + p.timeZoneName;
 }
@@ -68,32 +69,52 @@ export function isStatusComplete(results, expectedDate, extraSymbols = []) {
     results.every(result => isSourceHealthy(result, expectedDate));
 }
 
-export function healthSummary(status, now = Date.now()) {
+export function healthSummary(status, now = Date.now(), { locale = 'zh' } = {}) {
+  const en = locale === 'en';
   const expected = latestClosedSession(now);
   if (!status?.results?.length) {
-    return '尚无自动更新记录；应有数据截至 ' + expected + '。';
+    return en
+      ? `No automatic update record yet; expected data through ${expected}.`
+      : '尚无自动更新记录；应有数据截至 ' + expected + '。';
   }
+  const translateDiagnostic = text => {
+    if (!en || typeof text !== 'string') return text;
+    if (text.includes('第三方备用存档') || text.includes('GitHub 存档')) return 'Fallback GitHub archive used';
+    if (text.includes('缺失交易日')) return 'Missing trading session(s)';
+    if (text.includes('价格或复权价格缺失')) return 'Incomplete OHLC or adjusted close';
+    if (text.includes('已保留上次有效数据')) return 'Preserved last valid snapshot';
+    if (text.includes('尚无检查记录')) return 'Not checked yet; refresh data';
+    return 'Data check warning';
+  };
   const description = r => {
     const fresh = !!r.date && r.date >= expected && r.fresh !== false && !r.missingDates?.length;
-    const state = !r.ok ? '最近更新失败' : !fresh
-      ? (r.date && r.date >= expected ? '数据不完整' : r.expectedDate === expected && r.message ? '来源数据未到齐，等待更新' : '等待更新') : '';
-    const issue = (r.ok ? r.warning : r.error)
+    const state = !r.ok
+      ? (en ? 'Last update failed' : '最近更新失败')
+      : !fresh
+        ? (r.date && r.date >= expected
+            ? (en ? 'Incomplete data' : '数据不完整')
+            : r.expectedDate === expected && r.message
+              ? (en ? 'Upstream incomplete, awaiting update' : '来源数据未到齐，等待更新')
+              : (en ? 'Pending update' : '等待更新'))
+        : '';
+    const issueRaw = (r.ok ? r.warning : r.error)
       ?.replace('，已保留原数据；已保留上次有效数据', '，已保留上次有效数据');
+    const issue = translateDiagnostic(issueRaw);
     const rawSource = !fresh || !r.ok || r.source === 'whit3rabbit/fear-greed-data'
-      ? (r.source === 'whit3rabbit/fear-greed-data' ? '第三方备用存档' : r.source) : '';
+      ? (r.source === 'whit3rabbit/fear-greed-data' ? (en ? 'Fallback GitHub archive' : '第三方备用存档') : r.source) : '';
     const source = rawSource && !issue?.includes(rawSource) ? rawSource : '';
-    const detail = [state, source, issue].filter(Boolean).join('；');
-    const suffix = detail ? '（' + detail + '）' : '';
-    return (r.date || '无数据') + suffix;
+    const detail = [state, source, issue].filter(Boolean).join(en ? '; ' : '；');
+    const suffix = detail ? (en ? ` (${detail})` : '（' + detail + '）') : '';
+    return (r.date || (en ? 'No data' : '无数据')) + suffix;
   };
   const results = [...status.results];
   for (const symbol of ['Fear & Greed', ...SYMBOLS]) {
     if (!results.some(r => r.symbol === symbol)) {
-      results.push({ symbol, ok: false, date: null, checkedAt: null, error: '尚无检查记录，请更新数据' });
+      results.push({ symbol, ok: false, date: null, checkedAt: null, error: en ? 'Not checked yet; refresh data' : '尚无检查记录，请更新数据' });
     }
   }
   const lines = results.filter(r => r.symbol === 'Fear & Greed')
-    .map(r => '恐慌与贪婪指数：' + description(r) + '；检查：' + formatNewYorkTime(r.checkedAt));
+    .map(r => (en ? 'Fear & Greed: ' : '恐慌与贪婪指数：') + description(r) + (en ? '; checked: ' : '；检查：') + formatNewYorkTime(r.checkedAt, { locale }));
   // Healthy tickers share a date even when checked in different batches.
   // Tickers with identical diagnostics and the same valid check time also group together.
   const tickerGroups = new Map();
@@ -103,24 +124,24 @@ export function healthSummary(status, now = Date.now()) {
     const key = healthy
       ? JSON.stringify(['healthy', r.date, r.source])
       : validTime
-        ? JSON.stringify(['issue', description(r), formatNewYorkTime(r.checkedAt)])
+        ? JSON.stringify(['issue', description(r), formatNewYorkTime(r.checkedAt, { locale })])
         : r.symbol;
     if (!tickerGroups.has(key)) tickerGroups.set(key, []);
     tickerGroups.get(key).push(r);
   }
   if (tickerGroups.size) {
     lines.push(...[...tickerGroups.values()].map(group => {
-      let checked = formatNewYorkTime(group[0].checkedAt);
+      let checked = formatNewYorkTime(group[0].checkedAt, { locale });
       if (group.length > 1) {
         const times = group.map(r => Date.parse(r.checkedAt));
-        const first = formatNewYorkTime(Math.min(...times));
-        const last = formatNewYorkTime(Math.max(...times));
-        checked = first === last ? first : first + ' ～ ' + last;
+        const first = formatNewYorkTime(Math.min(...times), { locale });
+        const last = formatNewYorkTime(Math.max(...times), { locale });
+        checked = first === last ? first : first + (en ? ' – ' : ' ～ ') + last;
       }
-      return group.map(r => r.symbol).join(' / ') + '：' + description(group[0]) + '；检查：' + checked;
+      return group.map(r => r.symbol).join(' / ') + (en ? ': ' : '：') + description(group[0]) + (en ? '; checked: ' : '；检查：') + checked;
     }));
   }
-  const fundsIssues = describeFundsIssues(status.funds);
+  const fundsIssues = en ? [] : describeFundsIssues(status.funds);
   if (fundsIssues.length) {
     lines.push('场内基金：' + fundsIssues.join('；'));
   }
@@ -130,15 +151,23 @@ export function healthSummary(status, now = Date.now()) {
     !!r.date && r.date >= expected && r.fresh !== false && !r.missingDates?.length);
   const fundsOk = !fundsIssues.length;
   const complete = allFresh && status.results.every(r => r.ok) && fundsOk;
-  const overall = complete
-    ? '已到齐'
-    : allFresh
-      ? (fundsOk
-          ? '已到齐（最近更新失败，继续使用已保存数据）'
-          : '美股与情绪指数已到齐（场内基金部分更新失败或未到齐）')
-      : '未全部到齐';
-  return lines.join('。\n') + '。\n整体数据：' + overall +
-    '；应有数据截至 ' + expected + '；时间均为纽约时间。';
+  const overall = en
+    ? (complete
+        ? 'All current'
+        : allFresh
+          ? 'All current (last refresh failed; using saved snapshots)'
+          : 'Incomplete')
+    : (complete
+        ? '已到齐'
+        : allFresh
+          ? (fundsOk
+              ? '已到齐（最近更新失败，继续使用已保存数据）'
+              : '美股与情绪指数已到齐（场内基金部分更新失败或未到齐）')
+          : '未全部到齐');
+  return en
+    ? lines.join('.\n') + '.\nOverall status: ' + overall + '; expected through ' + expected + ' (all times ET).'
+    : lines.join('。\n') + '。\n整体数据：' + overall +
+      '；应有数据截至 ' + expected + '；时间均为纽约时间。';
 }
 
 export function hasBlockingDataGap(status, now = Date.now(), graceMinutes = 120) {

@@ -4,6 +4,7 @@ import { appEvents, events } from '../../services/events.mjs';
 import { downloadCSV, formatCSV } from '../../ui/download.mjs';
 import { formatMoney as money } from '../../ui/format.mjs';
 import { tooltipContent, positionTooltip } from '../../ui/tooltip.mjs';
+import { isEn } from '../../i18n/index.mjs';
 
 const $ = id => document.getElementById(id);
 const storageKey = 'seeker.kd.v1';
@@ -31,8 +32,9 @@ export function readKDTierFactor(value) {
 }
 
 function renderTiers() {
+  const en = isEn();
   const header = document.createElement('th');
-  header.textContent = '投入金额';
+  header.textContent = en ? 'Buy Size' : '投入金额';
   const tiers = Array.from({ length: 10 }, (_, level) => {
     const cell = document.createElement('td');
     cell.textContent = multiple(kdMultiple(90 - level * 10, options.tierFactor));
@@ -41,9 +43,13 @@ function renderTiers() {
   $('kd-tier-row').replaceChildren(header, ...tiers);
   const highest = kdMultiple(0, options.tierFactor);
   const base = review?.baseAmount;
-  const cash = base == null ? '' : '；按当前N计算为 $' + money(base * highest);
-  $('kd-risk').textContent = '当前系数 ' + options.tierFactor + '，单笔最高 ' + multiple(highest) + cash +
-    '。若多个计划顺延至同月，单月需求可能更高。';
+  const cash = base == null
+    ? ''
+    : (en ? ` ($${money(base * highest)} at current N)` : '；按当前N计算为 $' + money(base * highest));
+  $('kd-risk').textContent = en
+    ? `At factor ${options.tierFactor}, max single buy is ${multiple(highest)}${cash}. Two rolled-over monthly orders in one month may total higher.`
+    : '当前系数 ' + options.tierFactor + '，单笔最高 ' + multiple(highest) + cash +
+      '。若多个计划顺延至同月，单月需求可能更高。';
 }
 
 function syncFactorControl(preserveInput = false) {
@@ -135,14 +141,21 @@ function countKDObservations(states, { start, end, frequency = 'daily' }) {
 }
 
 function updateChartMeta(states, range) {
+  const en = isEn();
   const frequency = range?.frequency || 'daily';
-  const freqLabel = frequency === 'daily' ? '日线视图' : frequency === 'weekly' ? '周线视图' : '月线视图';
+  const freqLabel = en
+    ? (frequency === 'daily' ? 'Daily view' : frequency === 'weekly' ? 'Weekly view' : 'Monthly view')
+    : (frequency === 'daily' ? '日线视图' : frequency === 'weekly' ? '周线视图' : '月线视图');
   const observationCount = countKDObservations(states, { start: range.start, end: range.end, frequency });
   if ($('kd-sample-note')) {
-    $('kd-sample-note').textContent = '按已收盘周线更新 · ' + freqLabel + ' · 月K ' + options.monthWeight + '% / 季度K ' + options.quarterWeight + '%';
+    $('kd-sample-note').textContent = en
+      ? `Updated on completed weekly bars · ${freqLabel} · Monthly K ${options.monthWeight}% / Quarterly K ${options.quarterWeight}%`
+      : '按已收盘周线更新 · ' + freqLabel + ' · 月K ' + options.monthWeight + '% / 季度K ' + options.quarterWeight + '%';
   }
   if ($('kd-observations')) {
-    $('kd-observations').textContent = observationCount.toLocaleString() + ' 条记录';
+    $('kd-observations').textContent = en
+      ? `${observationCount.toLocaleString('en-US')} records`
+      : observationCount.toLocaleString() + ' 条记录';
   }
 }
 
@@ -438,25 +451,34 @@ export function setKDHover(date, pointer = null) {
   }
   const point = matchedPoint(plotFrame, date);
   if (tip) {
+    const en = isEn();
     if (point) {
       const level = kdTierLevel(point.weightedK);
       const bandLow = (9 - level) * 10;
       const mult = kdMultiple(point.weightedK, options.tierFactor);
       tooltipContent(tip, {
         title: point.date,
-        rows: [
-          ['加权K', number(point.weightedK)],
-          ['月K', number(point.monthK)],
-          ['季度K', number(point.quarterK)],
-          ['分档倍率', multiple(mult) + `（${bandLow}–${bandLow + 10}）`],
-          ['周收盘', point.signalDate]
-        ],
-        footer: point.full ? undefined : '处于指标预热期'
+        rows: en
+          ? [
+              ['Weighted K', number(point.weightedK)],
+              ['Monthly K', number(point.monthK)],
+              ['Quarterly K', number(point.quarterK)],
+              ['Tier Multiplier', `${multiple(mult)} (${bandLow}–${bandLow + 10})`],
+              ['Weekly Bar', point.signalDate]
+            ]
+          : [
+              ['加权K', number(point.weightedK)],
+              ['月K', number(point.monthK)],
+              ['季度K', number(point.quarterK)],
+              ['分档倍率', multiple(mult) + `（${bandLow}–${bandLow + 10}）`],
+              ['周收盘', point.signalDate]
+            ],
+        footer: point.full ? undefined : (en ? 'Indicator warmup period' : '处于指标预热期')
       });
     } else {
       tooltipContent(tip, {
         title: date,
-        rows: [['加权K', '该日期无可用周线指标']]
+        rows: [[en ? 'Weighted K' : '加权K', en ? 'No weekly K data for this date' : '该日期无可用周线指标']]
       });
     }
     const tipX = pointer?.x ?? plotFrame.x(point ? point.date : date);
@@ -496,7 +518,9 @@ export function initKDControls() {
       } catch (error) {
         factorInput.setAttribute('aria-invalid', 'true');
         if ($('main-kd-factor-error')) {
-          $('main-kd-factor-error').textContent = error.message + '。仍显示上一次有效参数的结果。';
+          $('main-kd-factor-error').textContent = isEn()
+            ? 'Weighted K Factor must be between 1 and 3. Showing last valid factor.'
+            : error.message + '。仍显示上一次有效参数的结果。';
         }
       }
     });
@@ -551,25 +575,42 @@ export function initKDControls() {
 function exportOrders() {
   if (!review) return;
   const { symbol, start, end, baseAmount, orders } = review;
-  const rows = [
-    ['加权K定投', symbol], ['回测起始', start], ['回测结束', end],
-    ['月K权重', options.monthWeight], ['季度K权重', options.quarterWeight],
-    ['Period', options.period], ['Signal', options.signal], ['分档系数', options.tierFactor],
-    ['口径', '周线K使用Yahoo源High/Low/Close；账户使用前复权价格；月度信号收盘确认，下一交易日开盘成交'],
-    ['投入公式', 'N × round(系数^档位, 1位小数)，档位0至9'],
-    [],
-    ['信号日', '计划所属月', '使用的周收盘', '月K', '季度K', '加权K', '倍率', '加权K金额', '普通1N', '成交日', '状态'],
-    ...orders.map(order => [
-      order.date, order.scheduledMonth, order.signalWeek, order.monthK, order.quarterK,
-      order.weightedK, order.multiple, order.amount, baseAmount, order.fillDate,
-      order.fillDate ? '已成交' : '待成交（区间外不执行）'
-    ])
-  ];
+  const en = isEn();
+  const rows = en
+    ? [
+        ['Weighted K DCA', symbol], ['Backtest Start', start], ['Backtest End', end],
+        ['Monthly K Weight', options.monthWeight], ['Quarterly K Weight', options.quarterWeight],
+        ['Period', options.period], ['Signal', options.signal], ['Tier Factor', options.tierFactor],
+        ['Basis', 'Weekly K uses Yahoo High/Low/Close; account uses dividend-adjusted prices; monthly signals confirm at close and fill next open'],
+        ['Formula', 'N * round(factor^tier, 1 decimal), tiers 0-9'],
+        [],
+        ['SignalDate', 'PlanMonth', 'WeeklyBar', 'MonthlyK', 'QuarterlyK', 'WeightedK', 'Multiple', 'WeightedK_USD', 'Regular_1N', 'FillDate', 'Status'],
+        ...orders.map(order => [
+          order.date, order.scheduledMonth, order.signalWeek, order.monthK, order.quarterK,
+          order.weightedK, order.multiple, order.amount, baseAmount, order.fillDate,
+          order.fillDate ? 'Filled' : 'Pending (outside range)'
+        ])
+      ]
+    : [
+        ['加权K定投', symbol], ['回测起始', start], ['回测结束', end],
+        ['月K权重', options.monthWeight], ['季度K权重', options.quarterWeight],
+        ['Period', options.period], ['Signal', options.signal], ['分档系数', options.tierFactor],
+        ['口径', '周线K使用Yahoo源High/Low/Close；账户使用前复权价格；月度信号收盘确认，下一交易日开盘成交'],
+        ['投入公式', 'N × round(系数^档位, 1位小数)，档位0至9'],
+        [],
+        ['信号日', '计划所属月', '使用的周收盘', '月K', '季度K', '加权K', '倍率', '加权K金额', '普通1N', '成交日', '状态'],
+        ...orders.map(order => [
+          order.date, order.scheduledMonth, order.signalWeek, order.monthK, order.quarterK,
+          order.weightedK, order.multiple, order.amount, baseAmount, order.fillDate,
+          order.fillDate ? '已成交' : '待成交（区间外不执行）'
+        ])
+      ];
   downloadCSV('KD_' + symbol + '_' + start + '_' + end + '.csv', formatCSV(rows));
 }
 
 export function renderKDReview(context, result) {
   if (!$('kd-panel')) return;
+  const en = isEn();
   if (!result || !Array.isArray(context?.kdSignals)) {
     review = null;
     latestChart = null;
@@ -578,7 +619,7 @@ export function renderKDReview(context, result) {
     hoverDate = null;
     hoverPointer = null;
     if ($('kd-tooltip')) $('kd-tooltip').hidden = true;
-    $('kd-status').textContent = '等待行情';
+    $('kd-status').textContent = en ? 'Waiting for market data' : '等待行情';
     $('kd-latest').textContent = '—';
     if ($('kd-rating')) $('kd-rating').textContent = '—';
     if ($('kd-observations')) $('kd-observations').textContent = '—';
@@ -608,16 +649,18 @@ export function renderKDReview(context, result) {
   $('kd-latest').textContent = number(state?.weightedK);
   if ($('kd-rating')) {
     $('kd-rating').textContent = state
-      ? '第 ' + kdTierLevel(state.weightedK) + ' 档 · ' + multiple(kdMultiple(state.weightedK, options.tierFactor))
-      : '尚无已完成周线 · 1N';
+      ? (en
+          ? `Tier ${kdTierLevel(state.weightedK)} · ${multiple(kdMultiple(state.weightedK, options.tierFactor))}`
+          : '第 ' + kdTierLevel(state.weightedK) + ' 档 · ' + multiple(kdMultiple(state.weightedK, options.tierFactor)))
+      : (en ? 'No weekly bars · 1N' : '尚无已完成周线 · 1N');
   }
-  $('kd-status').textContent = '指标范围 0–100，数值越低对应买入档位越高';
+  $('kd-status').textContent = en ? 'Range 0–100; lower values map to higher DCA tiers' : '指标范围 0–100，数值越低对应买入档位越高';
 
   $('kd-orders').replaceChildren(...orders.map(order => {
     const row = document.createElement('tr');
     const values = [
-      order.date, order.scheduledMonth, order.signalWeek ?? '暂无', number(order.monthK), number(order.quarterK),
-      number(order.weightedK), multiple(order.multiple), money(order.amount), money(baseAmount), order.fillDate ?? '待成交'
+      order.date, order.scheduledMonth, order.signalWeek ?? (en ? 'None' : '暂无'), number(order.monthK), number(order.quarterK),
+      number(order.weightedK), multiple(order.multiple), money(order.amount), money(baseAmount), order.fillDate ?? (en ? 'Pending' : '待成交')
     ];
     for (const value of values) {
       const cell = document.createElement('td');

@@ -140,12 +140,16 @@ export function summarizeFunding(signals, rows, { start, end }) {
 }
 
 export function summarizePortfolioFunding({ items, sentiment, buyDay = 1, fearThreshold = 10, mode = 'equal', totalBaseAmount = 0, kdOptions = null, plan = 'combined' }) {
-  if (!sentiment?.length || !items?.length) return null;
+  if (!items?.length) return null;
   // Accept legacy 'pyramidFear' alias alongside unified 'combined' strategy ID.
   if (plan === 'pyramidFear') plan = 'combined';
   if (!['combined', 'kdFear'].includes(plan)) throw Error('组合定投方案无效');
   if (plan === 'kdFear' && kdOptions === null) throw Error('加权K组合缺少有效参数');
-  const fngStart = sentiment[0].date;
+  const activeItems = items.filter(item => item?.rows?.length && Number.isFinite(item?.baseAmount) && item.baseAmount >= 0.01);
+  if (!activeItems.length) return null;
+  const needsFear = activeItems.some(item => (item.fearBuyCount ?? 1) > 0);
+  if (needsFear && !sentiment?.length) return null;
+  const fngStart = needsFear ? sentiment[0].date : null;
   let start = null;
   let end = null;
   const monthly = new Map();
@@ -153,9 +157,8 @@ export function summarizePortfolioFunding({ items, sentiment, buyDay = 1, fearTh
   const backtestItems = [];
   let total = 0;
   let count = 0;
-  for (const { symbol, rows, baseAmount, fearBuyCount = 1 } of items) {
-    if (!rows?.length || !Number.isFinite(baseAmount) || baseAmount < 0.01) continue;
-    const itemStart = rows[0].date > fngStart ? rows[0].date : fngStart;
+  for (const { symbol, rows, baseAmount, fearBuyCount = 1 } of activeItems) {
+    const itemStart = fngStart && rows[0].date < fngStart ? fngStart : rows[0].date;
     const itemEnd = rows.at(-1).date;
     if (itemStart > itemEnd) continue;
     if (!start || itemStart < start) start = itemStart;
@@ -189,10 +192,10 @@ export function summarizePortfolioFunding({ items, sentiment, buyDay = 1, fearTh
     : [];
   const peakMonth = peakMonths[0] || null;
   const peakBreakdown = peakMonth
-    ? items
+    ? activeItems
         .map(({ symbol }) => ({ symbol, amount: byMonthSymbol.get(peakMonth)?.get(symbol) || 0 }))
         .filter(entry => entry.amount > 0)
     : [];
-  const backtest = comparePortfolioStrategies({ items: backtestItems, startDate: fngStart, mode, totalBaseAmount });
-  return { plan, start, end, months, count, total, average: total / months, peak, peakMonths, peakBreakdown, ...summarizeAnnualPeak(monthly), backtest };
+  const backtest = comparePortfolioStrategies({ items: backtestItems, startDate: fngStart || start, mode, totalBaseAmount });
+  return { plan, constrainedByFear: needsFear, start, end, months, count, total, average: total / months, peak, peakMonths, peakBreakdown, ...summarizeAnnualPeak(monthly), backtest };
 }

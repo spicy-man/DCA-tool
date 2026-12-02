@@ -205,11 +205,12 @@ test('基础、金字塔超额和恐慌投入独立拆分，避免加投倍数�
 test('组合资金摘要按成交日统计，包含起点跨界，排除末尾未成交信号', () => {
   const rows = market(['2026-01-30', '2026-02-02', '2026-02-27', '2026-03-02', '2026-03-03', '2026-03-30']);
   const funding = summarizePortfolioFunding({
-    items: [{ symbol: 'SPY', rows, baseAmount: 100, fearBuyCount: 0 }],
+    items: [{ symbol: 'SPY', rows, baseAmount: 100, fearBuyCount: 1 }],
     sentiment: [{ date: '2026-02-02', score: 16 }],
     buyDay: 30,
     mode: 'actual'
   });
+  assert.equal(funding.constrainedByFear, true);
   assert.equal(funding.total, 200);
   assert.equal(funding.count, 2);
   assert.equal(funding.average, 100);
@@ -219,7 +220,7 @@ test('组合资金摘要按成交日统计，包含起点跨界，排除末尾�
   assert.equal(funding.backtest.results[2].invested, funding.total);
 
   const pending = summarizePortfolioFunding({
-    items: [{ symbol: 'SPY', rows: market(['2026-03-30']), baseAmount: 100, fearBuyCount: 0 }],
+    items: [{ symbol: 'SPY', rows: market(['2026-03-30']), baseAmount: 100, fearBuyCount: 1 }],
     sentiment: [{ date: '2026-03-30', score: 16 }],
     buyDay: 30
   });
@@ -260,4 +261,52 @@ test('组合方案切换使预算和峰值跟随跌幅＋恐慌或KD＋恐慌，
   assert.ok(kd.peak>=pyramid.peak);
   assert.equal(kd.peakBreakdown[0].symbol,'SPY');
   assert.throws(()=>summarizePortfolioFunding({...base,plan:'invalid'}),/方案无效/);
+});
+
+test('全 0 倍恐慌加投不强制截断至 F&G 起点，且无情绪数据时仍正常测算', () => {
+  const rows = [
+    { date: '2010-12-01', open: 120, high: 121, low: 119, close: 120 },
+    { date: '2010-12-02', open: 120, high: 121, low: 119, close: 120 },
+    { date: '2011-01-03', open: 127, high: 128, low: 126, close: 127 },
+    { date: '2011-01-04', open: 127, high: 128, low: 126, close: 127 }
+  ];
+  const noSentiment = summarizePortfolioFunding({
+    items: [{ symbol: 'SPY', rows, baseAmount: 1000, fearBuyCount: 0 }],
+    sentiment: [],
+    buyDay: 1,
+    mode: 'actual'
+  });
+  assert.ok(noSentiment);
+  assert.equal(noSentiment.constrainedByFear, false);
+  assert.equal(noSentiment.start, '2010-12-01');
+  assert.equal(noSentiment.backtest.start, '2010-12-01');
+  assert.equal(noSentiment.total, 2000);
+
+  const withSentiment = summarizePortfolioFunding({
+    items: [{ symbol: 'SPY', rows, baseAmount: 1000, fearBuyCount: 0 }],
+    sentiment: [{ date: '2011-01-03', score: 60 }],
+    buyDay: 1,
+    mode: 'actual'
+  });
+  assert.equal(withSentiment.constrainedByFear, false);
+  assert.equal(withSentiment.start, '2010-12-01');
+  assert.equal(withSentiment.backtest.start, '2010-12-01');
+
+  const mixed = summarizePortfolioFunding({
+    items: [
+      { symbol: 'SPY', rows, baseAmount: 600, fearBuyCount: 0 },
+      { symbol: 'QQQ', rows, baseAmount: 400, fearBuyCount: 1 }
+    ],
+    sentiment: [{ date: '2011-01-03', score: 60 }],
+    buyDay: 1,
+    mode: 'actual'
+  });
+  assert.equal(mixed.constrainedByFear, true);
+  assert.equal(mixed.start, '2011-01-03');
+  assert.equal(mixed.backtest.start, '2011-01-03');
+  assert.equal(summarizePortfolioFunding({
+    items: [{ symbol: 'SPY', rows, baseAmount: 1000, fearBuyCount: 1 }],
+    sentiment: [],
+    buyDay: 1
+  }), null);
 });

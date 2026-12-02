@@ -1,5 +1,6 @@
 import { createTradingScale, chartInsets, chartFont } from './geometry.mjs';
-import { OFFICIAL_START } from '../domain/sentiment.mjs';
+import { OFFICIAL_START, SOURCE_FALLBACK } from '../domain/sentiment.mjs';
+import { isEn } from '../i18n/index.mjs';
 
 export function chartContext(canvas) {
   const dpr = window.devicePixelRatio || 1;
@@ -80,9 +81,13 @@ export function drawSentiment(canvas, { visible, windowRange, hover = -1, crossD
     c.lineTo(x(OFFICIAL_START), h - bottom);
     c.stroke();
     c.restore();
+    const hasFallback = visible.some(r => r.date >= OFFICIAL_START && r.source === SOURCE_FALLBACK);
     c.fillStyle = '#5d7b88';
     c.textAlign = 'left';
-    c.fillText('CNN 官方数据 →', x(OFFICIAL_START) + 6, top + 12);
+    const label = isEn()
+      ? (hasFallback ? 'CNN / Fallback →' : 'CNN Official →')
+      : (hasFallback ? 'CNN / 备用存档 →' : 'CNN 官方数据 →');
+    c.fillText(label, x(OFFICIAL_START) + 6, top + 12);
   }
 
   if (visible.length) {

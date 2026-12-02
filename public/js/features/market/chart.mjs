@@ -25,6 +25,7 @@ import {
 import { aggregateOHLC } from '../../domain/market.mjs';
 import { downloadCSV, formatCSV } from '../../ui/download.mjs';
 import { tooltipContent, positionTooltip } from '../../ui/tooltip.mjs';
+import { isEn } from '../../i18n/index.mjs';
 
 const $ = id => document.getElementById(id);
 const symbolStorageKey = 'seeker.symbol.v1';
@@ -44,10 +45,11 @@ let logScale = true;
 export async function loadMarket(force = false, { notifyStoreOnFail = false } = {}) {
   const id = ++requestID;
   const symbol = $('symbol').value;
+  const en = isEn();
   loading = true;
-  $('price-title').textContent = symbol + ' · 前复权 K 线';
+  $('price-title').textContent = symbol + (en ? ' · Adjusted Candlestick' : ' · 前复权 K 线');
   $('price-close').textContent = '—';
-  $('price-asof').textContent = '正在读取 ' + symbol + ' 行情…';
+  $('price-asof').textContent = en ? `Loading ${symbol} market data…` : '正在读取 ' + symbol + ' 行情…';
 
   try {
     if (force || !hasMarketSnapshot(symbol)) {
@@ -69,7 +71,7 @@ export async function loadMarket(force = false, { notifyStoreOnFail = false } = 
     shown = [];
     $('price-close').textContent = '—';
     $('price-change').textContent = '—';
-    $('price-observations').textContent = '0 根 K 线';
+    $('price-observations').textContent = en ? '0 bars' : '0 根 K 线';
     $('price-table').replaceChildren();
     updateSignals(null, null);
     loading = false;
@@ -134,9 +136,14 @@ export function renderMarket(nextRange, { syncBacktest = true } = {}) {
   active = -1;
   hoverDate = null;
   hoverY = null;
+  const en = isEn();
   $('price-tooltip').hidden = true;
-  $('price-title').textContent = symbol + (nextRange.replay ? ' · 日线复盘' : ' · 前复权 K 线');
-  $('price-asof').textContent = nextRange.replay ? '复盘至 ' + nextRange.end : 'Yahoo Finance · 数据截至 ' + data.anchorDate;
+  $('price-title').textContent = symbol + (nextRange.replay
+    ? (en ? ' · Daily Replay' : ' · 日线复盘')
+    : (en ? ' · Adjusted Candlestick' : ' · 前复权 K 线'));
+  $('price-asof').textContent = nextRange.replay
+    ? (en ? 'Replay through ' : '复盘至 ') + nextRange.end
+    : (en ? 'Yahoo Finance · Through ' : 'Yahoo Finance · 数据截至 ') + data.anchorDate;
 
   const last = shown.at(-1);
   const previous = shown.at(-2);
@@ -145,17 +152,23 @@ export function renderMarket(nextRange, { syncBacktest = true } = {}) {
     ? previous
       ? `${((last.close / previous.close - 1) * 100).toFixed(2)}%`
       : '—'
-    : '当前区间无行情';
-  $('price-observations').textContent = shown.length.toLocaleString() + ' 根 K 线';
-  $('price-anchor').textContent = `${symbol} 可用历史：${data.rows[0].date} — ${data.anchorDate} · 复权基准：${data.anchorDate} · 更新：${data.fetchedAt?.slice(0, 10) || '—'}`;
+    : (en ? 'No data in range' : '当前区间无行情');
+  $('price-observations').textContent = en
+    ? `${shown.length.toLocaleString('en-US')} bars`
+    : shown.length.toLocaleString() + ' 根 K 线';
+  $('price-anchor').textContent = en
+    ? `${symbol} available history: ${data.rows[0].date} — ${data.anchorDate} · Adj. Anchor: ${data.anchorDate} · Updated: ${data.fetchedAt?.slice(0, 10) || '—'}`
+    : `${symbol} 可用历史：${data.rows[0].date} — ${data.anchorDate} · 复权基准：${data.anchorDate} · 更新：${data.fetchedAt?.slice(0, 10) || '—'}`;
   $('price-source').href = 'https://finance.yahoo.com/quote/' + symbol + '/history/';
 
   if ($('price-table').closest('details').open) renderPriceTable();
 
   const stale = (Date.now() - Date.parse(data.anchorDate)) / 864e5 > 7;
-  if (stale) $('price-asof').textContent += ' · 行情超过 7 天未更新';
+  if (stale) $('price-asof').textContent += en ? ' · Stale (>7 days)' : ' · 行情超过 7 天未更新';
   if (!shown.length) {
-    $('price-empty').textContent = `当前区间无 ${symbol} 行情；可用历史始于 ${data.rows[0].date}。`;
+    $('price-empty').textContent = en
+      ? `No ${symbol} bars in selected range; available history starts ${data.rows[0].date}.`
+      : `当前区间无 ${symbol} 行情；可用历史始于 ${data.rows[0].date}。`;
   }
   drawPrice();
 }
@@ -347,7 +360,10 @@ export function setMarketHover(date, pointer = null) {
   if (row) {
     showMarketTooltip(tip, row, position);
   } else {
-    tooltipContent(tip, { title: position.symbol + ' · ' + date, rows: [['行情', '该日期无行情记录']] });
+    tooltipContent(tip, {
+      title: position.symbol + ' · ' + date,
+      rows: [[isEn() ? 'Market' : '行情', isEn() ? 'No bar for this date' : '该日期无行情记录']]
+    });
     positionTooltip(tip, position.x, position.y, position.width);
   }
   drawPrice();

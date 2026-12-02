@@ -1282,3 +1282,66 @@ test('market-store 快照优先且拦截陈旧在途请求；切策略不回写�
   $('signal-download').listeners.click();
   assert.deepEqual(downloaded, ['SPY-combined-dca-signals.csv', 'SPY-kdFear-dca-signals.csv']);
 });
+
+test('allocation-dialog 0x恐慌且缺少情绪数据时展示全历史测算，清零或切换时重置统计标签', async t => {
+  const store = await import('../public/js/services/market-store.mjs');
+  const { initAllocationDialog } = await import('../public/js/features/strategy/allocation-dialog.mjs');
+  const $ = dom(t);
+  const oldStorage = globalThis.localStorage;
+  const oldResize = globalThis.ResizeObserver;
+  const saved = new Map([
+    ['seeker.pyramid.v1', JSON.stringify({
+      buyDay: 1, baseAmount: 2000, enabled: true, fearThreshold: 10, fearBuyCount: 0, fearEnabled: false,
+      allocation: { totalAmount: 2000, weights: { SPY: 100 }, fearEnabled: { SPY: false }, plan: 'combined' }
+    })]
+  ]);
+  globalThis.localStorage = { getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) };
+  globalThis.ResizeObserver = class { observe() {} };
+  t.after(() => {
+    globalThis.localStorage = oldStorage;
+    globalThis.ResizeObserver = oldResize;
+  });
+
+  $('symbol').options = [{ value: 'SPY', textContent: 'SPY' }];
+  $('symbol').value = 'SPY';
+  $('buy-day').value = '1';
+  $('fear-threshold').value = '10';
+  $('main-kd-tier-factor').value = '1.5';
+  $('price-chart').getContext = () => new Proxy({}, {
+    get: (_, name) => name === 'measureText' ? () => ({ width: 20 }) : () => {},
+    set: () => true
+  });
+  const rows = [];
+  for (let month = 1; month <= 12; month++) {
+    const mm = String(month).padStart(2, '0');
+    rows.push({ date: `2009-${mm}-02`, open: 100, high: 102, low: 98, close: 100 });
+    rows.push({ date: `2009-${mm}-15`, open: 101, high: 103, low: 99, close: 101 });
+  }
+  initStrategyOverlay();
+  store.setMarketSnapshot('SPY', { symbol: 'SPY', anchorDate: '2009-12-15', fetchedAt: '2009-12-15T00:00:00Z', rows });
+  setSignalSentiment([]);
+  $('allocation-open').listeners.click();
+  assert.equal($('allocation-average-label').textContent, '月均买入（全历史）');
+  assert.equal($('allocation-peak-label').textContent, '单月最大买入（全历史）');
+  assert.notEqual($('allocation-estimate-average').textContent, '暂无数据');
+  assert.match($('allocation-backtest-period').textContent, /2009-01-02/);
+
+  // 启用恐慌加投（>0）且情绪为空时，标签切到 FNG 起始至今并提示等待情绪数据
+  const listRows = $('allocation-list').children;
+  const weightInput = listRows[0].children[1].children[0];
+  const fearInput = listRows[0].children[3].children[0];
+  fearInput.value = '2';
+  fearInput.listeners.input();
+  await new Promise(resolve => setTimeout(resolve, 180));
+  assert.equal($('allocation-average-label').textContent, '月均买入（FNG 起始至今）');
+  assert.equal($('allocation-peak-label').textContent, '单月最大买入（FNG 起始至今）');
+  assert.equal($('allocation-estimate-average').textContent, '暂无数据');
+
+  // 将配比清零进入提前 return 分支时，标签须复位回全历史
+  weightInput.value = '0';
+  weightInput.listeners.input();
+  await new Promise(resolve => setTimeout(resolve, 180));
+  assert.equal($('allocation-average-label').textContent, '月均买入（全历史）');
+  assert.equal($('allocation-peak-label').textContent, '单月最大买入（全历史）');
+  $('allocation-cancel').listeners.click();
+});

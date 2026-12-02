@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fetchPublicText, yahooURL } from './network.mjs';
 import { normalizeYahoo, SYMBOLS, validSymbol, filterMarketHistory, HISTORY_STARTS, findMissingTradingDays } from '../public/js/domain/market.mjs';
 import { readCustomSymbols, writeCustomSymbolsWithStatus, syncRequestedComplete, isReservedSymbolFile } from './symbols.mjs';
-import { parseCSV, rating, OFFICIAL_START } from '../public/js/domain/sentiment.mjs';
+import { parseCSV, rating, OFFICIAL_START, SOURCE_CNN, SOURCE_HISTORY, SOURCE_FALLBACK } from '../public/js/domain/sentiment.mjs';
 import { isStatusComplete, isSourceHealthy } from '../public/js/domain/data-health.mjs';
 import { latestClosedSession } from '../public/js/domain/trading-calendar.mjs';
 import { readOptional, readJsonOptional, atomicWrite, preserveHistory, withDataLock } from './storage.mjs';
@@ -62,10 +62,16 @@ export function refreshFunds(options = {}) {
   const baseDataDir = options.baseDataDir ? path.resolve(options.baseDataDir) : null;
   return withDataLock(dataDir, () => updateFunds({ ...options, dataDir, baseDataDir }));
 }
-const csv = rows =>
-  'Date,Fear Greed,Rating\n' +
-  rows.map(r => [r.date, r.score, r.label || rating(r.score)].join(',')).join('\n') +
-  '\n';
+const legacySentimentSource = date => (date >= OFFICIAL_START ? SOURCE_CNN : SOURCE_HISTORY);
+const csv = rows => {
+  const includeSource = rows.some(r => r.source && r.source !== legacySentimentSource(r.date));
+  const header = includeSource ? 'Date,Fear Greed,Rating,Source\n' : 'Date,Fear Greed,Rating\n';
+  return header +
+    rows.map(r => (includeSource
+      ? [r.date, r.score, r.label || rating(r.score), r.source || legacySentimentSource(r.date)]
+      : [r.date, r.score, r.label || rating(r.score)]).join(',')).join('\n') +
+    '\n';
+};
 
 export function parseCNN(payload, now = Date.now()) {
   const entries = payload?.fear_and_greed_historical?.data;
@@ -283,9 +289,14 @@ async function updateSentiment({ dataDir, baseDataDir = null, fetchText, now, se
       throw sentimentFailure([...warnings, sourceFailure('备用存档', error)]);
     }
     try {
-      const rows = mergeHistoricalSupplement(
-        parseCSV(text), supplement
-      );
+      const prevByDate = new Map(previous.map(row => [row.date, row]));
+      const parsedArchive = parseCSV(text).map(row => {
+        if (row.date < OFFICIAL_START) return { ...row, source: SOURCE_HISTORY };
+        const prev = prevByDate.get(row.date);
+        const keepOfficial = sentimentSource === 'auto' && prev?.source === SOURCE_CNN && prev?.score === row.score;
+        return { ...row, source: keepOfficial ? SOURCE_CNN : SOURCE_FALLBACK };
+      });
+      const rows = mergeHistoricalSupplement(parsedArchive, supplement);
       validateSentimentAge(rows, now);
       preserveHistory(previous, rows);
       selected = { rows, source: 'whit3rabbit/fear-greed-data' };

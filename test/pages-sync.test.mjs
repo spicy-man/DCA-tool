@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { checkPagesSync } from '../scripts/check-pages-sync.mjs';
 
 const SHA_A = 'a'.repeat(40);
@@ -132,4 +133,17 @@ test('checkPagesSync 支持旧版 deployment.json 回退比对版本、status.js
   });
   assert.equal(pagesDown.outOfSync, false);
   assert.equal(pagesDown.reason, 'pages_api_unavailable');
+});
+
+test('pages.yml 应用测试同时门禁 push、schedule 与 workflow_dispatch，防止未过测试代码发布', async () => {
+  const workflow = (await readFile(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
+  const buildSection = workflow.split('\n  build:\n')[1]?.split('\n  deploy:\n')[0] || '';
+  assert.ok(buildSection, 'missing build job');
+  const testIndex = buildSection.indexOf('run: node --test test/*.test.mjs');
+  const updateIndex = buildSection.indexOf('id: update');
+  const buildIndex = buildSection.indexOf('run: node scripts/build-site.mjs');
+  assert.ok(testIndex > 0, 'missing test step in build job');
+  assert.ok(testIndex < updateIndex && testIndex < buildIndex, 'tests must run before update and build');
+  const testStepBlock = buildSection.slice(Math.max(0, testIndex - 140), testIndex + 40);
+  assert.doesNotMatch(testStepBlock, /github\.event_name\s*==\s*['"]push['"]/);
 });

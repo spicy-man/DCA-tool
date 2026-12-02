@@ -9,6 +9,7 @@ import {
   solveEndpointChannel
 } from '../../domain/log-channel.mjs';
 import { kdMultiple } from '../../domain/kd-strategy.mjs';
+import { isEn } from '../../i18n/index.mjs';
 
 const FONT_STACK = '"Inter Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
@@ -407,7 +408,9 @@ export function drawLogChannelUpper(
     ctx.arc(px, py, 2.1, 0, Math.PI * 2);
     ctx.fill();
 
-    const lbl = `基准点 (${model.pivot.date.slice(0, 7)}, $${model.pivot.price.toFixed(2)})`;
+    const lbl = isEn()
+      ? `Anchor (${model.pivot.date.slice(0, 7)}, $${model.pivot.price.toFixed(2)})`
+      : `基准点 (${model.pivot.date.slice(0, 7)}, $${model.pivot.price.toFixed(2)})`;
     ctx.font = `600 10.5px ${FONT_STACK}`;
     const pw = ctx.measureText(lbl).width + 12;
     const ph = 20;
@@ -532,7 +535,7 @@ export function drawLogChannelUpper(
   const rightLabels = [
     { off: 2, text: '+2σ', color: '#b3675a' },
     { off: 1, text: '+1σ', color: '#7e93a2' },
-    { off: 0, text: '中枢', color: '#334e5e' },
+    { off: 0, text: isEn() ? 'Fair' : '中枢', color: '#334e5e' },
     { off: -1, text: '−1σ', color: '#7e93a2' },
     { off: -2, text: '−2σ', color: '#3f7a68' }
   ];
@@ -979,13 +982,22 @@ export function drawValuationThermometer(canvas, models) {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
 
-  const zones = [
-    { from: -2.5, to: -1.5, fill: 'rgba(5, 150, 105, 0.16)', label: '黄金坑' },
-    { from: -1.5, to: -0.75, fill: 'rgba(16, 185, 129, 0.09)', label: '击球区' },
-    { from: -0.75, to: 0.5, fill: 'rgba(241, 245, 249, 0.65)', label: '合理中枢' },
-    { from: 0.5, to: 1.25, fill: 'rgba(245, 158, 11, 0.11)', label: '偏贵区' },
-    { from: 1.25, to: 2.5, fill: 'rgba(220, 38, 38, 0.13)', label: '过热区' }
-  ];
+  const en = isEn();
+  const zones = en
+    ? [
+        { from: -2.5, to: -1.5, fill: 'rgba(5, 150, 105, 0.16)', label: 'Deep Value' },
+        { from: -1.5, to: -0.75, fill: 'rgba(16, 185, 129, 0.09)', label: 'Buy Zone' },
+        { from: -0.75, to: 0.5, fill: 'rgba(241, 245, 249, 0.65)', label: 'Fair Value' },
+        { from: 0.5, to: 1.25, fill: 'rgba(245, 158, 11, 0.11)', label: 'Rich' },
+        { from: 1.25, to: 2.5, fill: 'rgba(220, 38, 38, 0.13)', label: 'Overheated' }
+      ]
+    : [
+        { from: -2.5, to: -1.5, fill: 'rgba(5, 150, 105, 0.16)', label: '黄金坑' },
+        { from: -1.5, to: -0.75, fill: 'rgba(16, 185, 129, 0.09)', label: '击球区' },
+        { from: -0.75, to: 0.5, fill: 'rgba(241, 245, 249, 0.65)', label: '合理中枢' },
+        { from: 0.5, to: 1.25, fill: 'rgba(245, 158, 11, 0.11)', label: '偏贵区' },
+        { from: 1.25, to: 2.5, fill: 'rgba(220, 38, 38, 0.13)', label: '过热区' }
+      ];
 
   const plotTop = padTop;
   const plotH = models.length * rowH;
@@ -1101,9 +1113,13 @@ export function drawValuationThermometer(canvas, models) {
   ctx.font = `500 10.5px ${FONT_STACK}`;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'top';
-  const footTxt = outOfRange.length > 0
-    ? '注：超出 ±2.5σ 范围的点位在边界处显示并标注实际数值'
-    : '横轴范围：−2.5σ（极端黄金坑）← 0σ 合理中枢 → +2.5σ（极端过热）';
+  const footTxt = en
+    ? (outOfRange.length > 0
+        ? 'Note: Points beyond ±2.5σ are clamped at the boundary with exact σ shown'
+        : 'Scale: −2.5σ (Deep Bargain) ← 0σ Fair Value → +2.5σ (Overheated)')
+    : (outOfRange.length > 0
+        ? '注：超出 ±2.5σ 范围的点位在边界处显示并标注实际数值'
+        : '横轴范围：−2.5σ（极端黄金坑）← 0σ 合理中枢 → +2.5σ（极端过热）');
   ctx.fillText(footTxt, padLeft + plotW, plotTop + plotH + 7);
 }
 

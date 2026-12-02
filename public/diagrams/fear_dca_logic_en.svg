@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1490" viewBox="0 0 1120 1490" role="img" aria-labelledby="title desc">
+<title id="title">Fear Buy-the-Dip Logic: Cross Below to Trigger, Recover to Re-arm</title>
+<desc id="desc">When daily F&amp;G closes below the threshold from at or above it, triggers an extra buy (default 3N when enabled). Re-arms only after recovering to threshold + 5. Displayed on the next available ETF trading day and stacks independently with monthly DCA.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#73889a"/></marker>
+  <marker id="tealArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#2878b3"/></marker>
+  <style>
+    text{font-family:"Inter Variable",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;fill:#203448}
+    .title{font-size:34px;font-weight:700}.subtitle{font-size:18px;fill:#607487}
+    .heading{font-size:22px;font-weight:700}.body{font-size:18px}.small{font-size:16px;fill:#607487}
+    .number{font-size:15px;font-weight:700;fill:#2878b3}.money{font-size:19px;font-weight:700}
+    .line{fill:none;stroke:#73889a;stroke-width:2;marker-end:url(#arrow)}
+    .loop{fill:none;stroke:#2878b3;stroke-width:2;marker-end:url(#tealArrow)}
+    .card{fill:#fff;stroke:#dbe3e8;stroke-width:1.5}
+  </style>
+</defs>
+<rect width="1120" height="1490" fill="#f3f6f8"/>
+<rect x="56" y="50" width="6" height="76" rx="3" fill="#2878b3"/>
+<text x="82" y="85" class="title">Fear Buy-the-Dip · Extra Buy Logic</text>
+<text x="82" y="119" class="subtitle">Cross Below Only · Adjustable Multiple · Recover to Re-arm</text>
+<rect x="812" y="62" width="252" height="40" rx="20" fill="#e5eff9"/>
+<text x="938" y="88" text-anchor="middle" font-size="16">Default Threshold: 10</text>
+<rect class="card" x="56" y="184" width="280" height="174" rx="16"/>
+<text x="80" y="218" class="number">Independent Extra Order</text>
+<text x="80" y="254" class="heading">Blue Buy Signal</text>
+<text x="80" y="287" class="body">Each trigger: Mult. × N</text>
+<text x="80" y="318" class="small">Stacks with monthly DCA</text>
+<rect class="card" x="390" y="184" width="674" height="160" rx="16"/>
+<text x="418" y="216" class="number">01 / Read Published Daily Index</text>
+<text x="418" y="254" class="heading">Compare Prior vs. Current F&amp;G Close</text>
+<text x="418" y="287" class="body">Default threshold K = 10, adjustable in toolbar</text>
+<text x="418" y="317" class="small">First record already below K does not count as a cross-down</text>
+<path class="line" d="M727 344 V382"/>
+<rect class="card" x="390" y="386" width="674" height="180" rx="16"/>
+<text x="418" y="419" class="number">02 / Evaluate After Daily Index Close</text>
+<text x="418" y="457" class="heading">Prior ≥ K and Current &lt; K</text>
+<text x="418" y="493" class="body">When armed, that index date becomes the trigger day</text>
+<text x="418" y="532" class="small">Equal to K does not trigger; staying below K does not repeat daily</text>
+<path class="line" d="M727 566 V604"/>
+<rect class="card" x="390" y="608" width="674" height="184" rx="16" fill="#e5eff9" stroke="#ccdeef" stroke-width="1.5"/>
+<text x="418" y="641" class="number">03 / Next Available ETF Trading Day</text>
+<text x="418" y="681" class="heading">Extra Buy = Multiplier × N (e.g. 3N)</text>
+<text x="418" y="717" class="body">Blue marker plots on that trading day; fills at open</text>
+<text x="418" y="759" class="small">Waits if market is closed; Friday triggers fill on Monday</text>
+<path class="line" d="M727 792 V830"/>
+<rect class="card" x="390" y="834" width="674" height="168" rx="16"/>
+<text x="418" y="867" class="number">04 / Cooldown Prevents Repeat Buys</text>
+<text x="418" y="905" class="heading">Wait for Recovery After Trigger</text>
+<text x="418" y="940" class="body">Crossing below K again before reaching K + 5 is ignored</text>
+<text x="418" y="976" class="small">Avoids whipsaw buys while oscillating around K = 10</text>
+<path class="line" d="M727 1002 V1040"/>
+<rect class="card" x="390" y="1044" width="674" height="174" rx="16"/>
+<text x="418" y="1077" class="number">05 / Recovery Re-arm</text>
+<text x="418" y="1115" class="heading">Index ≥ K + 5 Restores Eligibility</text>
+<text x="418" y="1150" class="body">Default must reach 15+ before another cross below 10 buys</text>
+<text x="418" y="1189" class="small">Re-arming day does not buy; waits for the next drop below K</text>
+<path class="loop" d="M1064 1130 H1092 V476 H1066"/>
+<text x="806" y="1254" class="small">Re-armed: returns to 02</text>
+<rect x="56" y="440" width="280" height="470" rx="16" fill="#edf2f5" stroke="#dbe3e8"/>
+<text x="80" y="479" class="heading" font-size="20">Re-arm Example</text>
+<text x="80" y="519" class="small">Assuming K = 10, 3N</text>
+<text x="80" y="565" class="body">12 → 9: Triggered</text>
+<text x="80" y="597" class="money">Buys 3N next trading day</text>
+<path d="M80 622 H312" stroke="#d0dae1"/>
+<text x="80" y="659" class="body">9 → 8 → 11 → 9</text>
+<text x="80" y="691" class="money">No repeat buy</text>
+<text x="80" y="723" class="small">Never reached 15 to re-arm</text>
+<path d="M80 748 H312" stroke="#d0dae1"/>
+<text x="80" y="785" class="body">Hits 15, then drops to 9</text>
+<text x="80" y="817" class="money">Buys 3N again</text>
+<text x="80" y="864" class="small">Re-armed, then new cross</text>
+<rect x="56" y="1300" width="1008" height="134" rx="14" fill="#e7edf1"/>
+<text x="80" y="1337" class="heading">Monthly DCA + Fear Extra Buy Can Coincide</text>
+<text x="80" y="1375" class="body">For example, 4N monthly order + 3N fear order = 7N total on that day.</text>
+<text x="80" y="1408" class="small">Fear orders never consume or cap monthly DCA installments.</text>
+<text x="56" y="1463" class="small">N = Base DCA Amount · K = Fear Threshold in Toolbar</text>
+</svg>

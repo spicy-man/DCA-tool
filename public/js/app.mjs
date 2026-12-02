@@ -1,3 +1,4 @@
+import {applyStaticI18n} from './i18n/index.mjs';
 import {initKDControls} from './features/strategy/kd.mjs';
 import {initBacktest} from './features/strategy/backtest.mjs';
 import {initAllocationDialog} from './features/strategy/allocation-dialog.mjs';
@@ -15,8 +16,9 @@ import {initPlanEstimateHelp} from './ui/plan-estimate-help.mjs';
 import {bindDialogCommands} from './ui/dialog-utils.mjs';
 import {getDeploymentInfo} from './services/data-client.mjs';
 
-// Phase 1: Resolve deployment mode once and populate custom <select id="symbol"> options
+// Phase 1: Apply static i18n, resolve deployment mode once, and populate custom <select id="symbol"> options
 // before strategy/market modules read saved symbol preferences.
+applyStaticI18n();
 bindDialogCommands();
 const deploymentInfo = await getDeploymentInfo();
 await initSymbolDialog({ deploymentInfo });

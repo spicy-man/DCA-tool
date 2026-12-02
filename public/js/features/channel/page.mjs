@@ -58,6 +58,7 @@ import {
   saveChannelKDOptions,
   saveChannelState
 } from './storage.mjs';
+import { applyStaticI18n, getLocale, isEn, t } from '../../i18n/index.mjs';
 
 const FIXED_PRICE_BASIS = 'totalReturn';
 const SYMBOL_OPTION_LABELS = {
@@ -67,6 +68,54 @@ const SYMBOL_OPTION_LABELS = {
   SMH: 'SMH · 半导体 ETF',
   'BRK-B': 'BRK-B · 伯克希尔 B'
 };
+
+const SHORT_NAMES_EN = {
+  SPY: 'S&P 500',
+  QQQ: 'Nasdaq 100',
+  VGT: 'Info Tech',
+  SMH: 'Semiconductors',
+  'BRK-B': 'Berkshire B'
+};
+
+function localizeShortName(symbol, zhName) {
+  if (!isEn()) return zhName;
+  return SHORT_NAMES_EN[symbol] || (zhName === '自定义标的' ? 'Custom Ticker' : zhName);
+}
+
+function localizePresetLabel(preset) {
+  if (!isEn()) return preset.label;
+  if (preset.isOrig) return `Hist. (${preset.value.toFixed(1)}%)`;
+  return preset.label
+    .replace('保守', 'Conservative')
+    .replace('中性', 'Neutral')
+    .replace('乐观', 'Optimistic');
+}
+
+const Z_LABELS_EN = {
+  '深度低估': 'Deep Value',
+  '击球区': 'Buy Zone',
+  '合理中枢': 'Fair Value',
+  '略偏贵': 'Rich',
+  '过热': 'Overheated'
+};
+
+function localizeZLabel(zhLabel) {
+  return isEn() ? (Z_LABELS_EN[zhLabel] || zhLabel) : zhLabel;
+}
+
+const TIER_DESC_EN = {
+  '极端黄金坑': 'Extreme Bargain',
+  '优质击球区': 'Prime Buy Zone',
+  '常规回调买点': 'Standard Pullback',
+  '温和左侧': 'Mild Discount',
+  '合理中枢': 'Fair Value',
+  '偏贵警戒': 'Elevated / Caution',
+  '过热减仓': 'Overheated'
+};
+
+function localizeTierDesc(zhDesc) {
+  return isEn() ? (TIER_DESC_EN[zhDesc] || zhDesc) : zhDesc;
+}
 
 function el(tag, attrs = null, children = []) {
   const node = document.createElement(tag);
@@ -140,6 +189,7 @@ function syncQuerySymbol(tab) {
 export function initLogChannelPage() {
   const $ = id => document.getElementById(id);
   if (!$('channel-symbol')) return;
+  applyStaticI18n();
 
   const { state, loadedFromKey, storageReadable } = loadChannelState();
   let storageAvailable = storageReadable && probeChannelStorage();
@@ -291,7 +341,7 @@ export function initLogChannelPage() {
         }
         loadErrors.delete(sym);
       } catch (err) {
-        loadErrors.set(sym, err?.message || '计算失败');
+        loadErrors.set(sym, err?.message || (isEn() ? 'Calculation failed' : '计算失败'));
       }
     }
   }
@@ -324,7 +374,9 @@ export function initLogChannelPage() {
     if (!storageBadge) return;
     if (!storageAvailable) {
       storageBadge.hidden = false;
-      storageBadge.textContent = '当前浏览器禁止本地缓存，调整仅本次有效';
+      storageBadge.textContent = isEn()
+        ? 'Local storage disabled in this browser; adjustments apply to this session only'
+        : '当前浏览器禁止本地缓存，调整仅本次有效';
       storageBadge.className = 'channel-storage-badge is-warn';
       return;
     }
@@ -345,7 +397,7 @@ export function initLogChannelPage() {
     if (!btnResetAll) return;
     delete btnResetAll.dataset.confirming;
     btnResetAll.classList.remove('is-confirming');
-    btnResetAll.textContent = '恢复默认';
+    btnResetAll.textContent = isEn() ? 'Reset Defaults' : '恢复默认';
   }
 
   function evaluateSymbol(sym) {
@@ -388,17 +440,21 @@ export function initLogChannelPage() {
   function updateLoadStatus() {
     if (!channelAsof) return;
     if (!datasets.size && !loadErrors.size) {
-      channelAsof.textContent = '正在读取本地行情快照…';
+      channelAsof.textContent = isEn() ? 'Loading local market snapshot…' : '正在读取本地行情快照…';
       return;
     }
     const sym = state.activeTab;
     const ds = datasets.get(sym);
     if (ds) {
-      channelAsof.textContent = `Yahoo Finance · 数据截至 ${ds.endDate}`;
+      channelAsof.textContent = isEn()
+        ? `Yahoo Finance · As of ${ds.endDate}`
+        : `Yahoo Finance · 数据截至 ${ds.endDate}`;
     } else if (loadErrors.has(sym)) {
-      channelAsof.textContent = `${sym} 读取失败：${loadErrors.get(sym)}`;
+      channelAsof.textContent = isEn()
+        ? `${sym} failed to load: ${loadErrors.get(sym)}`
+        : `${sym} 读取失败：${loadErrors.get(sym)}`;
     } else {
-      channelAsof.textContent = '正在读取本地行情快照…';
+      channelAsof.textContent = isEn() ? 'Loading local market snapshot…' : '正在读取本地行情快照…';
     }
   }
 
@@ -434,7 +490,7 @@ export function initLogChannelPage() {
       const btn = el('button', {
         type: 'button',
         className: `channel-chip-btn${matched ? ' is-active' : ''}`,
-        textContent: preset.label
+        textContent: localizePresetLabel(preset)
       });
       btn.addEventListener('click', () => {
         cfg.slopePct = preset.value;
@@ -468,15 +524,25 @@ export function initLogChannelPage() {
     offsetPill.hidden = !hasCustomPos;
     if (hasCustomPos) {
       offsetPillText.textContent = m.isCustomAnchored
-        ? `已手调通道（相对基准 ${fmtSigned(m.offsetPct, 1)}%）`
-        : `已手动平移 ${fmtSigned(m.offsetPct, 1)}%`;
+        ? (isEn()
+          ? `Custom anchor (${fmtSigned(m.offsetPct, 1)}% vs. base)`
+          : `已手调通道（相对基准 ${fmtSigned(m.offsetPct, 1)}%）`)
+        : (isEn()
+          ? `Manual shift ${fmtSigned(m.offsetPct, 1)}%`
+          : `已手动平移 ${fmtSigned(m.offsetPct, 1)}%`);
     }
 
     anchorNote.textContent = m.isCustomAnchored
-      ? `当前通道已锁定绝对锚点（${m.customAnchor.anchorDate} · $${m.customAnchor.anchorPrice.toFixed(2)}），切窗口或行情更新不会漂移；点击基准按钮或「复位」可还原统计锚点。`
+      ? (isEn()
+        ? `Locked to absolute anchor (${m.customAnchor.anchorDate} · $${m.customAnchor.anchorPrice.toFixed(2)}); window changes or data updates will not drift it. Click a preset or Reset to restore statistical anchoring.`
+        : `当前通道已锁定绝对锚点（${m.customAnchor.anchorDate} · $${m.customAnchor.anchorPrice.toFixed(2)}），切窗口或行情更新不会漂移；点击基准按钮或「复位」可还原统计锚点。`)
       : (cfg.anchorMode === ANCHOR_MODES.recent7y
-        ? `以近 7 年均值（${ds.recentWindow.startDate} ~ ${ds.recentWindow.endDate}）作为中枢锚点。`
-        : `以全窗口均值（${ds.startDate} ~ ${ds.endDate}）作为保守压力测算锚点。`);
+        ? (isEn()
+          ? `Anchored to trailing 7Y mean (${ds.recentWindow.startDate} ~ ${ds.recentWindow.endDate}).`
+          : `以近 7 年均值（${ds.recentWindow.startDate} ~ ${ds.recentWindow.endDate}）作为中枢锚点。`)
+        : (isEn()
+          ? `Anchored to full-window mean (${ds.startDate} ~ ${ds.endDate}) as a conservative stress test.`
+          : `以全窗口均值（${ds.startDate} ~ ${ds.endDate}）作为保守压力测算锚点。`));
 
     chkShowOrigLine.checked = state.showOrigLine;
     chkShowPivot.checked = state.showPivot;
@@ -486,38 +552,59 @@ export function initLogChannelPage() {
 
     // Top-right quote block & 4-column summary strip
     const ddPct = m.latestPrice / ds.peakPrice - 1;
+    const zLabel = localizeZLabel(st.label);
     if (priceCloseEl) priceCloseEl.textContent = fmtPrice(m.latestPrice);
-    if (priceSubEl) priceSubEl.textContent = `距高点 ${fmtPct(ddPct)} · ${st.label}`;
+    if (priceSubEl) {
+      priceSubEl.textContent = isEn()
+        ? `${fmtPct(ddPct)} from peak · ${zLabel}`
+        : `距高点 ${fmtPct(ddPct)} · ${zLabel}`;
+    }
 
     $('kpi2-fit').textContent = fmtPrice(m.fitEnd);
     const anchorTag = m.isCustomAnchored
-      ? `手调锚定 (${m.customAnchor.anchorDate})`
-      : (cfg.anchorMode === ANCHOR_MODES.recent7y ? '近 7 年均值' : '全周期均值');
-    const offsetTag = !m.isCustomAnchored && hasCustomPos ? ` · 平移 ${fmtSigned(m.offsetPct, 1)}%` : '';
-    $('kpi2-foot').textContent = `按 ${m.slopePct.toFixed(1)}% 增速 · ${anchorTag}${offsetTag}`;
+      ? (isEn() ? `Custom (${m.customAnchor.anchorDate})` : `手调锚定 (${m.customAnchor.anchorDate})`)
+      : (cfg.anchorMode === ANCHOR_MODES.recent7y
+        ? (isEn() ? 'Trailing 7Y mean' : '近 7 年均值')
+        : (isEn() ? 'Full-window mean' : '全周期均值'));
+    const offsetTag = !m.isCustomAnchored && hasCustomPos
+      ? (isEn() ? ` · Shift ${fmtSigned(m.offsetPct, 1)}%` : ` · 平移 ${fmtSigned(m.offsetPct, 1)}%`)
+      : '';
+    $('kpi2-foot').textContent = isEn()
+      ? `${m.slopePct.toFixed(1)}% CAGR · ${anchorTag}${offsetTag}`
+      : `按 ${m.slopePct.toFixed(1)}% 增速 · ${anchorTag}${offsetTag}`;
 
     const kpi3Dev = $('kpi3-dev');
-    const devWord = m.devPct >= 0 ? '偏高' : '折价';
+    const devWord = isEn()
+      ? (m.devPct >= 0 ? 'Above' : 'Below')
+      : (m.devPct >= 0 ? '偏高' : '折价');
     kpi3Dev.textContent = `${devWord} ${fmtPct(Math.abs(m.devPct), false)}`;
     kpi3Dev.className = '';
-    $('kpi3-foot').textContent = `${st.label} · z = ${fmtSigned(m.zEnd, 2)}`;
+    $('kpi3-foot').textContent = `${zLabel} · z = ${fmtSigned(m.zEnd, 2)}`;
 
     $('kpi4-buy').textContent = fmtPrice(m.priceM10);
     const spaceM10 = m.priceM10 / m.latestPrice - 1;
-    $('kpi4-foot').textContent = `距现价 ${fmtPct(spaceM10)} · −1.5σ ${fmtPrice(m.priceM15)}`;
+    $('kpi4-foot').textContent = isEn()
+      ? `${fmtPct(spaceM10)} vs. spot · −1.5σ ${fmtPrice(m.priceM15)}`
+      : `距现价 ${fmtPct(spaceM10)} · −1.5σ ${fmtPrice(m.priceM15)}`;
 
     const kdData = kdSeriesMap.get(sym) || null;
     const kdLatest = kdData?.latest || null;
 
     // Chart title & subchart visibility
-    $('channel-chart-title').textContent = `${m.symbol} 价格通道（${m.slopePct.toFixed(1)}% · ±1σ / ±2σ）`;
+    $('channel-chart-title').textContent = isEn()
+      ? `${m.symbol} Price Channel (${m.slopePct.toFixed(1)}% · ±1σ / ±2σ)`
+      : `${m.symbol} 价格通道（${m.slopePct.toFixed(1)}% · ±1σ / ±2σ）`;
     btnResidualToggle.setAttribute('aria-expanded', String(state.showResidual));
-    btnResidualToggle.textContent = state.showResidual ? '收起' : '展开';
+    btnResidualToggle.textContent = isEn()
+      ? (state.showResidual ? 'Collapse' : 'Expand')
+      : (state.showResidual ? '收起' : '展开');
     residualWrap.hidden = !state.showResidual;
 
     if (btnKDToggle && kdWrap) {
       btnKDToggle.setAttribute('aria-expanded', String(state.showKD));
-      btnKDToggle.textContent = state.showKD ? '收起' : '展开';
+      btnKDToggle.textContent = isEn()
+        ? (state.showKD ? 'Collapse' : 'Expand')
+        : (state.showKD ? '收起' : '展开');
       kdWrap.hidden = !state.showKD;
     }
 
@@ -526,7 +613,7 @@ export function initLogChannelPage() {
       const tierNodes = tiers.map(tier => {
         const rangeChildren = [document.createTextNode(tier.rangeLabel)];
         if (tier.isCurrent) {
-          rangeChildren.push(el('span', { className: 'channel-now-tag', textContent: '当前' }));
+          rangeChildren.push(el('span', { className: 'channel-now-tag', textContent: isEn() ? 'Now' : '当前' }));
         }
         return el('div', {
           className: `channel-kd-tier${tier.isBuyZone ? ' is-buy-tier' : ''}${tier.isCurrent ? ' is-current' : ''}`
@@ -539,11 +626,18 @@ export function initLogChannelPage() {
     }
 
     // Entry price matrix
-    $('channel-table-subtitle').textContent =
-      `按 ${m.slopePct.toFixed(1)}% 年化增速外推；蓝色高亮行为当前价格所处区间。`;
-    $('th-now-date').textContent = `当下参考价 (${ds.endDate.slice(0, 7)})`;
-    $('th-6m-date').textContent = `6 个月后 (${ds.proj6mDate.slice(0, 7)})`;
-    $('th-12m-date').textContent = `12 个月后 (${ds.proj12mDate.slice(0, 7)})`;
+    $('channel-table-subtitle').textContent = isEn()
+      ? `Projected at ${m.slopePct.toFixed(1)}% annualized growth; blue highlight indicates the current price band.`
+      : `按 ${m.slopePct.toFixed(1)}% 年化增速外推；蓝色高亮行为当前价格所处区间。`;
+    $('th-now-date').textContent = isEn()
+      ? `Current Ref (${ds.endDate.slice(0, 7)})`
+      : `当下参考价 (${ds.endDate.slice(0, 7)})`;
+    $('th-6m-date').textContent = isEn()
+      ? `In 6 Months (${ds.proj6mDate.slice(0, 7)})`
+      : `6 个月后 (${ds.proj6mDate.slice(0, 7)})`;
+    $('th-12m-date').textContent = isEn()
+      ? `In 12 Months (${ds.proj12mDate.slice(0, 7)})`
+      : `12 个月后 (${ds.proj12mDate.slice(0, 7)})`;
 
     const tierRows = m.tiers.map(tier => {
       const rowCls = tier.isCurrent ? 'row-current' : (tier.k <= -1.0 ? 'row-buy' : '');
@@ -553,9 +647,11 @@ export function initLogChannelPage() {
       const tierCellChildren = [
         el('span', { className: 'channel-tier-dot', style: `background:${tier.color}` }),
         el('span', { className: 'channel-tier-name', textContent: tier.code }),
-        el('span', { className: 'channel-tier-desc', textContent: tier.desc })
+        el('span', { className: 'channel-tier-desc', textContent: localizeTierDesc(tier.desc) })
       ];
-      if (tier.isCurrent) tierCellChildren.push(el('span', { className: 'channel-now-tag', textContent: '当前' }));
+      if (tier.isCurrent) {
+        tierCellChildren.push(el('span', { className: 'channel-now-tag', textContent: isEn() ? 'Now' : '当前' }));
+      }
 
       return el('tr', { className: rowCls || null }, [
         el('th', { scope: 'row' }, [
@@ -575,8 +671,9 @@ export function initLogChannelPage() {
 
     // Bottom collapsed historical reference summary & empirical statistics
     const rs = ds.returnStats;
-    $('channel-method-summary').textContent =
-      `样本区间：${ds.startDate} 至 ${ds.endDate}（共 ${ds.pointCount} 个交易日，约 ${rs.spanYears.toFixed(1)} 年）· 区间趋势年化约 ${ds.orig.slopePct.toFixed(1)}% · 拟合优度 ${ds.orig.r2.toFixed(3)} · 1σ 偏离幅度 ${fmtBandSigned(m.bandDown1sPct)} / ${fmtBandSigned(m.bandUp1sPct)}（对数 σ = ${m.sigmaUsed.toFixed(3)}）。`;
+    $('channel-method-summary').textContent = isEn()
+      ? `Sample: ${ds.startDate} to ${ds.endDate} (${ds.pointCount} trading days, ~${rs.spanYears.toFixed(1)} yrs) · Hist. trend slope ~${ds.orig.slopePct.toFixed(1)}%/yr · R² ${ds.orig.r2.toFixed(3)} · 1σ band ${fmtBandSigned(m.bandDown1sPct)} / ${fmtBandSigned(m.bandUp1sPct)} (log σ = ${m.sigmaUsed.toFixed(3)}).`
+      : `样本区间：${ds.startDate} 至 ${ds.endDate}（共 ${ds.pointCount} 个交易日，约 ${rs.spanYears.toFixed(1)} 年）· 区间趋势年化约 ${ds.orig.slopePct.toFixed(1)}% · 拟合优度 ${ds.orig.r2.toFixed(3)} · 1σ 偏离幅度 ${fmtBandSigned(m.bandDown1sPct)} / ${fmtBandSigned(m.bandUp1sPct)}（对数 σ = ${m.sigmaUsed.toFixed(3)}）。`;
 
     const statsEl = $('channel-method-stats');
     if (statsEl) {
@@ -588,10 +685,15 @@ export function initLogChannelPage() {
         m.anchorMode === ANCHOR_MODES.fullPivot &&
         Math.abs(m.slopePct - ds.orig.slopePct) < 0.05;
       const coverageText = isPureOrig
-        ? `当前通道样本内 ±1σ / ±2σ 实际覆盖 ${curEmp.in1sPct.toFixed(1)}% / ${curEmp.in2sPct.toFixed(1)}% 交易日`
-        : `当前通道历史覆盖 ±1σ ${curEmp.in1sPct.toFixed(1)}% / ±2σ ${curEmp.in2sPct.toFixed(1)}%（纯历史趋势线为 ${origEmp.in1sPct.toFixed(1)}% / ${origEmp.in2sPct.toFixed(1)}%）`;
-      statsEl.textContent =
-        `统计参考：区间首尾年化复利 ${fmtRatePct(rs.cagrPct)}（日收益年化波动率 ${rs.annVolPct.toFixed(1)}%，按收益率差分估算年化复利 95% 统计置信区间 ${fmtRatePct(rs.cagrCiLowPct)} ~ ${fmtRatePct(rs.cagrCiHighPct)}）· 当前收盘位于当前通道第 ${curEmp.percentilePct.toFixed(1)}% 历史分位 · ${coverageText}。`;
+        ? (isEn()
+          ? `Current channel empirical coverage: ±1σ ${curEmp.in1sPct.toFixed(1)}% / ±2σ ${curEmp.in2sPct.toFixed(1)}% of trading days`
+          : `当前通道样本内 ±1σ / ±2σ 实际覆盖 ${curEmp.in1sPct.toFixed(1)}% / ${curEmp.in2sPct.toFixed(1)}% 交易日`)
+        : (isEn()
+          ? `Current channel coverage: ±1σ ${curEmp.in1sPct.toFixed(1)}% / ±2σ ${curEmp.in2sPct.toFixed(1)}% (pure historical trend: ${origEmp.in1sPct.toFixed(1)}% / ${origEmp.in2sPct.toFixed(1)}%)`
+          : `当前通道历史覆盖 ±1σ ${curEmp.in1sPct.toFixed(1)}% / ±2σ ${curEmp.in2sPct.toFixed(1)}%（纯历史趋势线为 ${origEmp.in1sPct.toFixed(1)}% / ${origEmp.in2sPct.toFixed(1)}%）`);
+      statsEl.textContent = isEn()
+        ? `Stats ref: endpoint CAGR ${fmtRatePct(rs.cagrPct)} (ann. vol ${rs.annVolPct.toFixed(1)}%, 95% diff-CAGR CI ${fmtRatePct(rs.cagrCiLowPct)} ~ ${fmtRatePct(rs.cagrCiHighPct)}) · Current close at ${curEmp.percentilePct.toFixed(1)}th percentile · ${coverageText}.`
+        : `统计参考：区间首尾年化复利 ${fmtRatePct(rs.cagrPct)}（日收益年化波动率 ${rs.annVolPct.toFixed(1)}%，按收益率差分估算年化复利 95% 统计置信区间 ${fmtRatePct(rs.cagrCiLowPct)} ~ ${fmtRatePct(rs.cagrCiHighPct)}）· 当前收盘位于当前通道第 ${curEmp.percentilePct.toFixed(1)}% 历史分位 · ${coverageText}。`;
     }
 
     renderDualCharts(m, { lockedYBounds });
@@ -705,16 +807,25 @@ export function initLogChannelPage() {
       }
     }
     const bestClass = classifyChannelZ(bestM.zEnd);
+    const bestLabel = localizeZLabel(bestClass.label);
     const summaryNodes = [
-      document.createTextNode('当前安全边际最高：'),
+      document.createTextNode(isEn() ? 'Highest margin of safety: ' : '当前安全边际最高：'),
       el('strong', { textContent: bestM.symbol }),
-      document.createTextNode(`（z = ${fmtSigned(bestM.zEnd, 2)} · ${bestClass.label}）`)
+      document.createTextNode(
+        isEn()
+          ? ` (z = ${fmtSigned(bestM.zEnd, 2)} · ${bestLabel})`
+          : `（z = ${fmtSigned(bestM.zEnd, 2)} · ${bestLabel}）`
+      )
     ];
     if (bestKD) {
       summaryNodes.push(
-        document.createTextNode(' ｜ 加权K最低：'),
+        document.createTextNode(isEn() ? ' | Lowest weighted K: ' : ' ｜ 加权K最低：'),
         el('strong', { textContent: bestKD.symbol }),
-        document.createTextNode(`（${bestKD.latest.weightedK.toFixed(1)} · ${fmtKDMultiple(bestKD.latest.multiple)}）`)
+        document.createTextNode(
+          isEn()
+            ? ` (${bestKD.latest.weightedK.toFixed(1)} · ${fmtKDMultiple(bestKD.latest.multiple)})`
+            : `（${bestKD.latest.weightedK.toFixed(1)} · ${fmtKDMultiple(bestKD.latest.multiple)}）`
+        )
       );
     }
     $('comp-best-summary').replaceChildren(...summaryNodes);
@@ -723,6 +834,7 @@ export function initLogChannelPage() {
 
     const rows = models.map(m => {
       const st = classifyChannelZ(m.zEnd);
+      const stLabel = localizeZLabel(st.label);
       const sp10 = m.priceM10 / m.latestPrice - 1;
       const isBest = m.symbol === bestM.symbol;
       const hasCustomPos = m.isCustomAnchored || Math.abs(m.offsetPct) >= 0.05;
@@ -732,16 +844,18 @@ export function initLogChannelPage() {
         el('div', { className: 'channel-ticker-meta' }, [
           el('div', { className: 'channel-tier-name' }, [
             document.createTextNode(`${m.symbol} ↗`),
-            isBest ? el('span', { className: 'channel-badge badge-buy-zone', textContent: '相对便宜' }) : null
+            isBest
+              ? el('span', { className: 'channel-badge badge-buy-zone', textContent: isEn() ? 'Cheapest' : '相对便宜' })
+              : null
           ].filter(Boolean)),
-          el('div', { className: 'channel-tier-desc', textContent: m.dataset.shortName })
+          el('div', { className: 'channel-tier-desc', textContent: localizeShortName(m.symbol, m.dataset.shortName) })
         ])
       ];
 
       const tickerBtn = el('button', {
         type: 'button',
         className: 'channel-ticker-jump',
-        'aria-label': `查看 ${m.symbol} 通道详情`
+        'aria-label': isEn() ? `View ${m.symbol} channel details` : `查看 ${m.symbol} 通道详情`
       }, tickerBtnChildren);
       tickerBtn.addEventListener('click', () => {
         selectSymbol(m.symbol);
@@ -751,7 +865,7 @@ export function initLogChannelPage() {
       const minusBtn = el('button', {
         type: 'button',
         className: 'channel-step-btn',
-        'aria-label': `降低 ${m.symbol} 预期增速`,
+        'aria-label': isEn() ? `Decrease expected growth for ${m.symbol}` : `降低 ${m.symbol} 预期增速`,
         textContent: '−'
       });
       minusBtn.addEventListener('click', () => {
@@ -765,7 +879,7 @@ export function initLogChannelPage() {
       const plusBtn = el('button', {
         type: 'button',
         className: 'channel-step-btn',
-        'aria-label': `提高 ${m.symbol} 预期增速`,
+        'aria-label': isEn() ? `Increase expected growth for ${m.symbol}` : `提高 ${m.symbol} 预期增速`,
         textContent: '+'
       });
       plusBtn.addEventListener('click', () => {
@@ -780,7 +894,9 @@ export function initLogChannelPage() {
       if (hasCustomPos) {
         fitCellChildren.push(el('div', {
           className: 'channel-hist-note',
-          textContent: `手调 ${fmtSigned(m.offsetPct, 1)}%`
+          textContent: isEn()
+            ? `Custom ${fmtSigned(m.offsetPct, 1)}%`
+            : `手调 ${fmtSigned(m.offsetPct, 1)}%`
         }));
       }
 
@@ -789,7 +905,12 @@ export function initLogChannelPage() {
         ? [
           el('strong', { className: classifyChannelKD(kdLatest.weightedK).valueClass || null, textContent: kdLatest.weightedK.toFixed(1) }),
           el('span', { className: 'channel-sub-delta', textContent: ` (${fmtKDMultiple(kdLatest.multiple)})` }),
-          el('div', { className: 'channel-hist-note', textContent: `月 ${kdLatest.monthK.toFixed(1)} · 季 ${kdLatest.quarterK.toFixed(1)}` })
+          el('div', {
+            className: 'channel-hist-note',
+            textContent: isEn()
+              ? `M ${kdLatest.monthK.toFixed(1)} · Q ${kdLatest.quarterK.toFixed(1)}`
+              : `月 ${kdLatest.monthK.toFixed(1)} · 季 ${kdLatest.quarterK.toFixed(1)}`
+          })
         ]
         : [el('span', { className: 'channel-sub-delta', textContent: '—' })];
 
@@ -801,7 +922,12 @@ export function initLogChannelPage() {
             el('span', { className: 'channel-inline-val', textContent: `${m.slopePct.toFixed(1)}%` }),
             plusBtn
           ]),
-          el('div', { className: 'channel-hist-note', textContent: `历史 ${m.dataset.orig.slopePct.toFixed(1)}%` })
+          el('div', {
+            className: 'channel-hist-note',
+            textContent: isEn()
+              ? `Hist. ${m.dataset.orig.slopePct.toFixed(1)}%`
+              : `历史 ${m.dataset.orig.slopePct.toFixed(1)}%`
+          })
         ]),
         el('td', { className: 'is-strong', textContent: fmtPrice(m.latestPrice) }),
         el('td', null, fitCellChildren),
@@ -815,7 +941,7 @@ export function initLogChannelPage() {
           el('span', { className: 'channel-sub-delta', textContent: ` (${fmtPct(sp10)})` })
         ]),
         el('td', null, [
-          el('span', { className: `channel-badge ${st.badgeClass}`, textContent: st.label })
+          el('span', { className: `channel-badge ${st.badgeClass}`, textContent: stLabel })
         ])
       ]);
     });
@@ -878,7 +1004,12 @@ export function initLogChannelPage() {
     const nodes = [
       el('div', { className: 'channel-tt-head' }, [
         el('span', { className: 'channel-tt-date', textContent: hover.dateStr }),
-        el('span', { className: 'channel-tt-tag', textContent: hover.isProjection ? '未来推演' : `${model.symbol} 收盘` })
+        el('span', {
+          className: 'channel-tt-tag',
+          textContent: hover.isProjection
+            ? (isEn() ? 'Projected' : '未来推演')
+            : (isEn() ? `${model.symbol} Close` : `${model.symbol} 收盘`)
+        })
       ])
     ];
 
@@ -891,15 +1022,15 @@ export function initLogChannelPage() {
       const kdState = kdSeriesMap.get(model.symbol)?.byDate.get(hover.dateStr);
       nodes.push(
         el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: `${model.symbol} 收盘价` }),
+          el('span', { textContent: isEn() ? `${model.symbol} Close` : `${model.symbol} 收盘价` }),
           el('strong', { textContent: fmtPrice(actP) })
         ]),
         el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: '合理中枢' }),
+          el('span', { textContent: isEn() ? 'Fair Trend' : '合理中枢' }),
           el('strong', { textContent: fmtPrice(fitP) })
         ]),
         el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: '偏离 / Z 值' }),
+          el('span', { textContent: isEn() ? 'Dev / Z-score' : '偏离 / Z 值' }),
           el('strong', { className: zCls || null, textContent: `${fmtPct(dev)} (z=${fmtSigned(z, 2)})` })
         ])
       );
@@ -908,11 +1039,11 @@ export function initLogChannelPage() {
         const kdCls = kdState.weightedK < 40 ? 'is-good' : (kdState.weightedK >= 90 ? 'is-hot' : '');
         nodes.push(
           el('div', { className: 'channel-tt-row' }, [
-            el('span', { textContent: '加权K / 倍率' }),
+            el('span', { textContent: isEn() ? 'Weighted K / Mult' : '加权K / 倍率' }),
             el('strong', { className: kdCls || null, textContent: `${kdState.weightedK.toFixed(1)} (${fmtKDMultiple(kdMult)})` })
           ]),
           el('div', { className: 'channel-tt-row' }, [
-            el('span', { textContent: '月K / 季度K' }),
+            el('span', { textContent: isEn() ? 'Monthly / Quarterly K' : '月K / 季度K' }),
             el('span', { textContent: `${kdState.monthK.toFixed(1)} / ${kdState.quarterK.toFixed(1)}` })
           ])
         );
@@ -927,19 +1058,19 @@ export function initLogChannelPage() {
       const pM15 = fitP * Math.exp(-1.5 * model.sigmaUsed);
       nodes.push(
         el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: '推演中枢 (0σ)' }),
+          el('span', { textContent: isEn() ? 'Proj. Trend (0σ)' : '推演中枢 (0σ)' }),
           el('strong', { textContent: fmtPrice(fitP) })
         ]),
         el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: '−1.0σ 常规买点' }),
+          el('span', { textContent: isEn() ? '−1.0σ Pullback' : '−1.0σ 常规买点' }),
           el('strong', { className: 'is-good', textContent: fmtPrice(pM10) })
         ]),
         el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: '−1.5σ 击球区' }),
+          el('span', { textContent: isEn() ? '−1.5σ Buy Zone' : '−1.5σ 击球区' }),
           el('strong', { className: 'is-good', textContent: fmtPrice(pM15) })
         ]),
         el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: '−2.0σ 黄金坑' }),
+          el('span', { textContent: isEn() ? '−2.0σ Bargain' : '−2.0σ 黄金坑' }),
           el('strong', { className: 'is-good', textContent: fmtPrice(pM20) })
         ])
       );
@@ -1155,7 +1286,9 @@ export function initLogChannelPage() {
         input.setAttribute('aria-invalid', 'true');
         if (errEl) {
           errEl.hidden = false;
-          errEl.textContent = `${err.message}。仍沿用当前有效系数 ${kdOptions.tierFactor}。`;
+          errEl.textContent = isEn()
+            ? `${err.message}. Keeping current factor ${kdOptions.tierFactor}.`
+            : `${err.message}。仍沿用当前有效系数 ${kdOptions.tierFactor}。`;
         }
       }
     });
@@ -1181,7 +1314,7 @@ export function initLogChannelPage() {
     if (btnResetAll.dataset.confirming !== '1') {
       btnResetAll.dataset.confirming = '1';
       btnResetAll.classList.add('is-confirming');
-      btnResetAll.textContent = '再次点击确认重置';
+      btnResetAll.textContent = isEn() ? 'Click again to confirm reset' : '再次点击确认重置';
       clearTimeout(resetConfirmTimer);
       resetConfirmTimer = setTimeout(clearResetConfirm, 4000);
       return;
@@ -1819,8 +1952,8 @@ export function initLogChannelPage() {
       customSymbolList.replaceChildren(...customSymbols.map(sym => {
         const removeBtn = el('button', {
           type: 'button',
-          textContent: '删除',
-          'aria-label': `删除 ${sym}`,
+          textContent: isEn() ? 'Remove' : '删除',
+          'aria-label': isEn() ? `Remove ${sym}` : `删除 ${sym}`,
           disabled: customBusy
         });
         removeBtn.addEventListener('click', () => removeCustomSymbol(sym));
@@ -1845,7 +1978,9 @@ export function initLogChannelPage() {
       body: JSON.stringify({ symbol })
     });
     if (response.status === 405) {
-      throw Error('本地服务尚未更新，请停止旧服务并重新运行 start.cmd，再刷新页面后重试');
+      throw Error(isEn()
+        ? 'Local server has not restarted yet. Stop the old server, re-run start.cmd, and refresh.'
+        : '本地服务尚未更新，请停止旧服务并重新运行 start.cmd，再刷新页面后重试');
     }
     let result = null;
     try {
@@ -1863,9 +1998,9 @@ export function initLogChannelPage() {
   async function removeCustomSymbol(sym) {
     if (customBusy) return;
     setCustomBusy(true);
-    if (symbolMessage) symbolMessage.textContent = `正在删除 ${sym}…`;
+    if (symbolMessage) symbolMessage.textContent = isEn() ? `Removing ${sym}…` : `正在删除 ${sym}…`;
     try {
-      const result = await requestCustomSymbols('DELETE', sym, '删除失败，请稍后重试');
+      const result = await requestCustomSymbols('DELETE', sym, isEn() ? 'Failed to remove ticker. Please try again later.' : '删除失败，请稍后重试');
       rawSnapshots.delete(sym);
       datasets.delete(sym);
       kdSeriesMap.delete(sym);
@@ -1874,7 +2009,7 @@ export function initLogChannelPage() {
       rebuildDatasets();
       renderAll();
       void loadHealth();
-      if (symbolMessage) symbolMessage.textContent = `${sym} 已删除`;
+      if (symbolMessage) symbolMessage.textContent = isEn() ? `${sym} removed` : `${sym} 已删除`;
     } catch (error) {
       if (symbolMessage) symbolMessage.textContent = error.message;
     } finally {
@@ -1887,9 +2022,13 @@ export function initLogChannelPage() {
       const response = await fetch('./data/custom-symbols.json', { cache: 'no-store' });
       if (response.ok) syncCustomSymbols(await response.json());
       else if (response.status === 404) syncCustomSymbols([]);
-      else throw Error('无法读取标的列表');
+      else throw Error(isEn() ? 'Unable to load ticker list' : '无法读取标的列表');
     } catch {
-      if (symbolMessage) symbolMessage.textContent = '自定义标的列表读取失败，请刷新页面后重试。';
+      if (symbolMessage) {
+        symbolMessage.textContent = isEn()
+          ? 'Failed to load custom ticker list. Please refresh the page.'
+          : '自定义标的列表读取失败，请刷新页面后重试。';
+      }
     }
   }
 
@@ -1900,12 +2039,14 @@ export function initLogChannelPage() {
 
   deploymentReady.then(async info => {
     const mode = info.mode;
+    const localTitle = isEn() ? 'Refresh data' : '更新数据';
+    const hostedTitle = isEn() ? 'Data refresh is only available in local mode' : '仅本地部署可更新数据';
     if (refreshBtn) {
       refreshBtn.disabled = mode !== 'local';
-      refreshBtn.title = mode === 'local' ? '更新数据' : '仅本地部署可更新数据';
+      refreshBtn.title = mode === 'local' ? localTitle : hostedTitle;
     }
     if (refreshHint) {
-      refreshHint.title = mode === 'local' ? '更新数据' : '仅本地部署可更新数据';
+      refreshHint.title = mode === 'local' ? localTitle : hostedTitle;
       refreshHint.tabIndex = mode === 'local' ? -1 : 0;
     }
     if (mode === 'local' && btnAddSymbol) {
@@ -1919,26 +2060,26 @@ export function initLogChannelPage() {
         const sym = customSymbolInput.value.trim().toUpperCase();
         customSymbolInput.value = sym;
         if (getAllSymbols().includes(sym)) {
-          if (symbolMessage) symbolMessage.textContent = `${sym} 已在标的列表中`;
+          if (symbolMessage) symbolMessage.textContent = isEn() ? `${sym} is already in the list` : `${sym} 已在标的列表中`;
           return;
         }
         setCustomBusy(true);
-        if (symbolMessage) symbolMessage.textContent = `正在获取 ${sym} 完整历史行情，请稍候…`;
+        if (symbolMessage) symbolMessage.textContent = isEn() ? `Fetching full history for ${sym}, please wait…` : `正在获取 ${sym} 完整历史行情，请稍候…`;
         try {
-          const result = await requestCustomSymbols('POST', sym, '添加失败，请稍后重试');
+          const result = await requestCustomSymbols('POST', sym, isEn() ? 'Failed to add ticker. Please try again later.' : '添加失败，请稍后重试');
           syncCustomSymbols(result.symbols);
           try {
             const snap = await loadMarketSnapshot(result.symbol);
             rawSnapshots.set(result.symbol, snap);
             loadErrors.delete(result.symbol);
           } catch (snapErr) {
-            loadErrors.set(result.symbol, snapErr?.message || '读取失败');
+            loadErrors.set(result.symbol, snapErr?.message || (isEn() ? 'Load failed' : '读取失败'));
           }
           rebuildDatasets();
           selectSymbol(result.symbol);
           void loadHealth();
           customSymbolInput.value = '';
-          if (symbolMessage) symbolMessage.textContent = `${result.symbol} 已添加`;
+          if (symbolMessage) symbolMessage.textContent = isEn() ? `${result.symbol} added` : `${result.symbol} 已添加`;
         } catch (error) {
           if (symbolMessage) symbolMessage.textContent = error.message;
         } finally {
@@ -1953,10 +2094,12 @@ export function initLogChannelPage() {
     if (!statusEl) return null;
     try {
       const health = await loadSourceHealth();
-      statusEl.textContent = healthSummary(health);
+      statusEl.textContent = healthSummary(health, Date.now(), { locale: getLocale() });
       return health;
     } catch {
-      statusEl.textContent = '无法检查数据更新状态，请核对各图的数据日期。';
+      statusEl.textContent = isEn()
+        ? 'Unable to check data freshness status. Please verify chart dates manually.'
+        : '无法检查数据更新状态，请核对各图的数据日期。';
       return null;
     }
   }
@@ -1966,9 +2109,13 @@ export function initLogChannelPage() {
     if (mode !== 'local' || refreshBtn.disabled) return;
     refreshBtn.disabled = true;
     const srSpan = refreshBtn.querySelector('span');
-    if (srSpan) srSpan.textContent = '检查中…';
+    if (srSpan) srSpan.textContent = isEn() ? 'Checking…' : '检查中…';
     try {
-      if (statusEl) statusEl.textContent = '正在同步情绪指数与 ETF 行情…';
+      if (statusEl) {
+        statusEl.textContent = isEn()
+          ? 'Syncing sentiment index and ETF market data…'
+          : '正在同步情绪指数与 ETF 行情…';
+      }
       let refreshError = null;
       let refreshResult = null;
       try {
@@ -1981,13 +2128,15 @@ export function initLogChannelPage() {
       if (refreshError) throw refreshError;
       const health = await loadHealth();
       if (refreshResult?.errors?.length && !health?.funds && statusEl) {
-        statusEl.textContent += '\n' + refreshResult.errors.join('；');
+        statusEl.textContent += '\n' + refreshResult.errors.join(isEn() ? '; ' : '；');
       }
     } catch (error) {
-      if (statusEl) statusEl.textContent = error.message || '检查失败，已保留本地数据。';
+      if (statusEl) {
+        statusEl.textContent = error.message || (isEn() ? 'Refresh failed. Local data preserved.' : '检查失败，已保留本地数据。');
+      }
     } finally {
       refreshBtn.disabled = false;
-      if (srSpan) srSpan.textContent = '更新数据';
+      if (srSpan) srSpan.textContent = isEn() ? 'Refresh data' : '更新数据';
     }
   });
 
@@ -2009,7 +2158,7 @@ export function initLogChannelPage() {
         rawSnapshots.set(sym, result.value.snapshot);
         loadErrors.delete(sym);
       } else {
-        loadErrors.set(sym, result.reason?.message || '读取失败');
+        loadErrors.set(sym, result.reason?.message || (isEn() ? 'Load failed' : '读取失败'));
       }
     });
     lastResumeCheck = Date.now();

@@ -9,6 +9,7 @@ import {refreshAll,parseCNN,CNN_URL,ARCHIVE_URL} from '../server/updater.mjs';
 import {withDataLock} from '../server/storage.mjs';
 import {latestClosedSession,sessionClose,isTradingDay} from '../public/js/domain/trading-calendar.mjs';
 import {normalizeYahoo,SYMBOLS} from '../public/js/domain/market.mjs';
+import {parseCSV,SOURCE_CNN,SOURCE_HISTORY,SOURCE_FALLBACK} from '../public/js/domain/sentiment.mjs';
 import {healthSummary} from '../public/js/domain/data-health.mjs';
 import {createServer} from '../server/http-server.mjs';
 const now=Date.parse('2025-01-06T23:00:00Z');
@@ -741,3 +742,32 @@ for (const sentimentSource of ['cnn', 'archive']) {
     assert.doesNotMatch(await readFile(path.join(d, 'fear-greed.csv'), 'utf8'), /2099-01-01/);
   });
 }
+
+test('情绪备用存档写入并持久化 Fallback archive 渠道，后续 CNN 恢复后还原为 CNN official', async t => {
+  const d = await dir(t);
+  await seed(d);
+  // Seed initial official CNN rows for dates[0..1], then fail CNN so dates[2] comes from fallback archive.
+  await refreshAll({ ...opts(d), now: Date.parse('2025-01-03T23:00:00Z'), sources: ['Fear & Greed'], fetchText: async url => {
+    if (url === CNN_URL) return JSON.stringify(cnn(dates.slice(0, 2)));
+    return source(url);
+  } });
+  const fallbackRun = await refreshAll({ ...opts(d), sources: ['Fear & Greed'], fetchText: async url => {
+    if (url === CNN_URL) throw Error('HTTP 403');
+    return source(url);
+  } });
+  assert.equal(fallbackRun.results[0].source, 'whit3rabbit/fear-greed-data');
+  const csvAfterFallback = await readFile(path.join(d, 'fear-greed.csv'), 'utf8');
+  assert.ok(csvAfterFallback.startsWith('Date,Fear Greed,Rating,Source\n'));
+  const parsedFallback = parseCSV(csvAfterFallback);
+  assert.equal(parsedFallback.find(r => r.date === '2021-01-29').source, SOURCE_HISTORY);
+  assert.equal(parsedFallback.find(r => r.date === dates[0]).source, SOURCE_CNN);
+  assert.equal(parsedFallback.find(r => r.date === dates[2]).source, SOURCE_FALLBACK);
+
+  // Subsequent CNN recovery restores CNN official and compacts back to 3-column CSV when no fallback rows remain.
+  const recoveredRun = await refreshAll({ ...opts(d), sources: ['Fear & Greed'], fetchText: async url => source(url) });
+  assert.equal(recoveredRun.results[0].source, 'CNN');
+  const csvAfterCnn = await readFile(path.join(d, 'fear-greed.csv'), 'utf8');
+  assert.ok(csvAfterCnn.startsWith('Date,Fear Greed,Rating\n'));
+  const parsedCnn = parseCSV(csvAfterCnn);
+  assert.equal(parsedCnn.find(r => r.date === dates[2]).source, SOURCE_CNN);
+});

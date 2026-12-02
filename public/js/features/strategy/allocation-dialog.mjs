@@ -23,6 +23,7 @@ import { bindDialogExitFallback, closeDialog, enableDialogLightDismiss } from '.
 import { getKDOptions, readKDTierFactor, setKDTierFactor } from './kd.mjs';
 import { formatFearStatus } from './summary.mjs';
 import { drawBacktestChart, renderBacktestTable } from './backtest-view.mjs';
+import { isEn } from '../../i18n/index.mjs';
 import {
   STRATEGY_DEFAULTS,
   activeSymbol,
@@ -56,6 +57,7 @@ function availableSymbolOptions() {
 }
 
 function renderAllocationStatus(items, buyDay, fearThreshold, message, selectedPlan, kdOptions) {
+  const en = isEn();
   const plan = $('allocation-next-plan');
   if (!plan) return;
   const detail = $('allocation-next-detail');
@@ -68,7 +70,7 @@ function renderAllocationStatus(items, buyDay, fearThreshold, message, selectedP
   detail.textContent = '';
   recent.textContent = message;
   recentDetail.textContent = '';
-  fearHeading.textContent = '恐慌加投状态';
+  fearHeading.textContent = en ? 'Fear Buy-the-Dip Status' : '恐慌加投状态';
   fearState.textContent = message;
   fearDetail.textContent = '';
   if (!items.length) return;
@@ -94,15 +96,15 @@ function renderAllocationStatus(items, buyDay, fearThreshold, message, selectedP
   const sameDate = plans.every(item => item.expectedDate === plans[0].expectedDate);
   const sameAsOf = plans.every(item => item.asOf === plans[0].asOf);
   const complete = sameDate && sameAsOf && plans.every(item => Number.isFinite(item.amount));
-  plan.textContent = sameDate ? plans[0].expectedDate : '各标的预计日期不同';
+  plan.textContent = sameDate ? plans[0].expectedDate : (en ? 'Dates vary by asset' : '各标的预计日期不同');
   plan.textContent += complete
-    ? ' · 暂估 ' + formatMoney(plans.reduce((sum, item) => sum + item.amount, 0))
-    : ' · 合计待定';
+    ? (en ? ' · Est. ' : ' · 暂估 ') + formatMoney(plans.reduce((sum, item) => sum + item.amount, 0))
+    : (en ? ' · Total pending' : ' · 合计待定');
   detail.textContent = plans.map(({ symbol, expectedDate, amount, asOf }) => [
     symbol,
     sameDate ? '' : expectedDate,
-    Number.isFinite(amount) ? formatMoney(amount) : '金额待定',
-    sameAsOf ? '' : '（行情截至 ' + asOf + '）'
+    Number.isFinite(amount) ? formatMoney(amount) : (en ? 'Pending' : '金额待定'),
+    sameAsOf ? '' : (en ? `(through ${asOf})` : '（行情截至 ' + asOf + '）')
   ].filter(Boolean).join(' ')).join('\n');
 
   const enabled = items.filter(item => item.fearBuyCount > 0);
@@ -113,13 +115,15 @@ function renderAllocationStatus(items, buyDay, fearThreshold, message, selectedP
   const latestDate = history.reduce((date, signal) => signal.date > date ? signal.date : date, '');
   const recentSignals = history.filter(signal => signal.date === latestDate);
   recent.textContent = latestDate
-    ? latestDate + ' · 合计 ' + formatMoney(recentSignals.reduce((sum, signal) => sum + signal.amount, 0))
-    : '暂无月度信号';
+    ? latestDate + (en ? ' · Total ' : ' · 合计 ') + formatMoney(recentSignals.reduce((sum, signal) => sum + signal.amount, 0))
+    : (en ? 'No monthly signals yet' : '暂无月度信号');
   recentDetail.textContent = recentSignals.map(({ symbol, amount }) =>
     symbol + ' ' + formatMoney(amount)).join('\n');
 
   if (!states.length) {
-    fearState.textContent = enabled.length ? '等待指数数据' : '未启用恐慌加投';
+    fearState.textContent = en
+      ? (enabled.length ? 'Waiting for F&G data' : 'Fear overlay disabled')
+      : (enabled.length ? '等待指数数据' : '未启用恐慌加投');
     return;
   }
   const fearStatus = formatFearStatus(states, fearThreshold);
@@ -217,12 +221,16 @@ export function initAllocationDialog() {
       return value;
     } catch (error) {
       tierFactorInput.setAttribute('aria-invalid', 'true');
-      tierFactorError.textContent = error.message + '。仍显示上一次有效系数的预览。';
+      tierFactorError.textContent = isEn()
+        ? 'Weighted K Factor must be between 1 and 3. Preview uses last valid factor.'
+        : error.message + '。仍显示上一次有效系数的预览。';
       return null;
     }
   }
 
-  const planName = plan => plan === 'kdFear' ? '加权K定投' : '月跌幅金字塔';
+  const planName = plan => isEn()
+    ? (plan === 'kdFear' ? 'Weighted K DCA' : 'Dip Pyramid DCA')
+    : (plan === 'kdFear' ? '加权K定投' : '月跌幅金字塔');
   function selectPlan(plan) {
     selectedPlan = plan;
     for (const [value, button] of Object.entries(planButtons)) {
@@ -236,15 +244,18 @@ export function initAllocationDialog() {
       logScale: allocLogScale,
       baseAmount: lastTotal,
       principalLegend,
-      titlePrefix: '配比组合'
+      titlePrefix: isEn() ? 'Portfolio: ' : '配比组合'
     });
   }
 
   function updatePreview() {
+    const en = isEn();
     const kdOptions = { ...getKDOptions(), tierFactor: previewTierFactor };
-    $('allocation-status-heading').textContent = '组合策略状态 · ' + planName(selectedPlan);
+    $('allocation-status-heading').textContent = (en ? 'Portfolio Status · ' : '组合策略状态 · ') + planName(selectedPlan);
     if ($('allocation-kd-funding')) {
-      $('allocation-kd-funding').textContent = '另一方案资金需求待有效组合参数与行情就绪后显示。';
+      $('allocation-kd-funding').textContent = en
+        ? 'Alternate strategy capital stats will appear once valid weights and market data load.'
+        : '另一方案资金需求待有效组合参数与行情就绪后显示。';
     }
     const total = Number(totalInput.value);
     const totalValid = validTotalAmount(total);
@@ -267,9 +278,9 @@ export function initAllocationDialog() {
     const allocatedAmounts = totalValid ? allocateWeightedAmounts(total, parsedEntries) : new Map();
     for (const { symbol, info, raw, weight, fearRaw, fearCount } of parsedEntries) {
       if (raw === '' || weight === 0) {
-        info.preview.textContent = totalValid ? '1N = 0.00' : '等待总金额';
+        info.preview.textContent = totalValid ? '1N = 0.00' : (en ? 'Enter Total 1N' : '等待总金额');
       } else if (!validWeight(weight)) {
-        info.preview.textContent = '配比无效';
+        info.preview.textContent = en ? 'Invalid weight' : '配比无效';
         hasInvalid = true;
       } else {
         sumWeight += weight;
@@ -281,23 +292,24 @@ export function initAllocationDialog() {
               activeItems.push({ symbol, baseAmount: computed, fearBuyCount: fearCount });
             }
           } else {
-            info.preview.textContent = '金额无效';
+            info.preview.textContent = en ? 'Invalid amount' : '金额无效';
             hasInvalid = true;
           }
         } else {
-          info.preview.textContent = '等待总金额';
+          info.preview.textContent = en ? 'Enter Total 1N' : '等待总金额';
         }
       }
     }
     const roundedSum = Math.round(sumWeight * 100) / 100;
     if (roundedSum === 0) {
-      summary.textContent = '配比合计：0%（剩余 100% 未分配）';
+      summary.textContent = en ? 'Total Weight: 0% (100% unallocated)' : '配比合计：0%（剩余 100% 未分配）';
     } else if (Math.abs(roundedSum - 100) < 1e-6) {
-      summary.textContent = '配比合计：100%';
+      summary.textContent = en ? 'Total Weight: 100%' : '配比合计：100%';
     } else if (roundedSum < 100) {
-      summary.textContent = `配比合计：${roundedSum}%（剩余 ${Math.round((100 - roundedSum) * 100) / 100}% 未分配）`;
+      const rem = Math.round((100 - roundedSum) * 100) / 100;
+      summary.textContent = en ? `Total Weight: ${roundedSum}% (${rem}% unallocated)` : `配比合计：${roundedSum}%（剩余 ${rem}% 未分配）`;
     } else {
-      summary.textContent = `配比合计：${roundedSum}%（已超出 100%）`;
+      summary.textContent = en ? `Total Weight: ${roundedSum}% (exceeds 100%)` : `配比合计：${roundedSum}%（已超出 100%）`;
     }
 
     if (!estimatePeak || !estimateNote) return;
@@ -318,34 +330,67 @@ export function initAllocationDialog() {
       backtestWrap.hidden = false;
       if (backtestPeriod) {
         const years = ((Date.parse(backtest.end) - Date.parse(backtest.start)) / (365.25 * 86400000)).toFixed(1);
-        backtestPeriod.textContent = `组合回测 · ${backtest.start} — ${backtest.end} · ${years}年`;
+        backtestPeriod.textContent = en
+          ? `Portfolio Backtest · ${backtest.start} — ${backtest.end} · ${years}Y`
+          : `组合回测 · ${backtest.start} — ${backtest.end} · ${years}年`;
       }
       renderBacktestTable(backtestResults, backtest.results);
       redrawAllocationChart(backtest);
     };
 
+    const needsFear = activeItems.some(item => item.fearBuyCount > 0);
+    const averageLabel = $('allocation-average-label');
+    const peakLabel = $('allocation-peak-label');
+    if (averageLabel) {
+      averageLabel.textContent = en
+        ? (needsFear ? 'Monthly Avg (Since F&G Start)' : 'Monthly Avg (Full History)')
+        : (needsFear ? '月均买入（FNG 起始至今）' : '月均买入（全历史）');
+    }
+    if (peakLabel) {
+      peakLabel.textContent = en
+        ? (needsFear ? 'Max Monthly Buy (Since F&G Start)' : 'Max Monthly Buy (Full History)')
+        : (needsFear ? '单月最大买入（FNG 起始至今）' : '单月最大买入（全历史）');
+    }
+
     if (!totalValid || !settingsValid || hasInvalid) {
-      renderAllocationStatus([], buyDay, fearThreshold, '请检查组合参数', selectedPlan);
-      setEstimate('—', '—', '—', '请输入有效的定投日、阈值、总金额、配比和加投倍数后自动测算');
+      renderAllocationStatus([], buyDay, fearThreshold, en ? 'Check portfolio inputs' : '请检查组合参数', selectedPlan);
+      setEstimate('—', '—', '—', en
+        ? 'Enter valid DCA day, threshold, total amount, weights, and multipliers to preview'
+        : '请输入有效的定投日、阈值、总金额、配比和加投倍数后自动测算');
       return;
     }
     if (!activeItems.length) {
-      renderAllocationStatus([], buyDay, fearThreshold, '暂无投入标的', selectedPlan);
-      setEstimate('0.00（0N）', '0.00（0N）', '0.00（0N）', '当前配比下各标的均为 0.00，无买入资金需求');
+      renderAllocationStatus([], buyDay, fearThreshold, en ? 'No allocated assets' : '暂无投入标的', selectedPlan);
+      setEstimate('0.00 (0N)', '0.00 (0N)', '0.00 (0N)', en
+        ? 'All weights are 0% under current settings; no capital required'
+        : '当前配比下各标的均为 0.00，无买入资金需求');
       return;
     }
     ensureMarketSnapshots(activeItems.map(item => item.symbol));
     if (activeItems.some(item => !getMarketRows(item.symbol)?.length && isMarketLoading(item.symbol))) {
-      renderAllocationStatus([], buyDay, fearThreshold, '正在读取行情', selectedPlan);
-      setEstimate('正在测算…', '正在测算…', '正在测算…', '正在读取各标的历史行情数据…');
+      renderAllocationStatus([], buyDay, fearThreshold, en ? 'Loading market data' : '正在读取行情', selectedPlan);
+      setEstimate(
+        en ? 'Calculating…' : '正在测算…',
+        en ? 'Calculating…' : '正在测算…',
+        en ? 'Calculating…' : '正在测算…',
+        en ? 'Loading historical market data for portfolio assets…' : '正在读取各标的历史行情数据…'
+      );
       return;
     }
     const items = activeItems.map(item => ({ ...item, rows: getMarketRows(item.symbol) }));
     const missingMarket = items.some(item => !item.rows?.length);
     const sentimentRows = getSentimentRows();
-    renderAllocationStatus(missingMarket ? [] : items, buyDay, fearThreshold, '等待各标的行情', selectedPlan, kdOptions);
-    if (!sentimentRows.length || missingMarket) {
-      setEstimate('暂无数据', '暂无数据', '暂无数据', '等待恐慌指数与各标的历史行情就绪后自动测算');
+    renderAllocationStatus(missingMarket ? [] : items, buyDay, fearThreshold, en ? 'Waiting for market data' : '等待各标的行情', selectedPlan, kdOptions);
+    if (missingMarket || (needsFear && !sentimentRows.length)) {
+      const noData = en ? 'Unavailable' : '暂无数据';
+      setEstimate(
+        noData,
+        noData,
+        noData,
+        en
+          ? (needsFear ? 'Waiting for Fear & Greed Index and asset market data' : 'Waiting for asset historical market data')
+          : (needsFear ? '等待恐慌指数与各标的历史行情就绪后自动测算' : '等待各标的历史行情就绪后自动测算')
+      );
       return;
     }
     const mode = backtestMode?.value === 'actual' ? 'actual' : 'equal';
@@ -360,36 +405,49 @@ export function initAllocationDialog() {
       plan: selectedPlan
     });
     if (!funding) {
-      setEstimate('暂无数据', '暂无数据', '暂无数据', '当前行情区间无法测算');
+      const noData = en ? 'Unavailable' : '暂无数据';
+      setEstimate(noData, noData, noData, en ? 'Unable to compute over selected market range' : '当前行情区间无法测算');
       return;
     }
     const otherId = selectedPlan === 'kdFear' ? 'combined' : 'kdFear';
     const other = funding.backtest?.results.find(strategy => strategy.id === otherId);
     if (other) {
       const shared = mode === 'equal'
-        ? '五策略共同供资的历史最大单月外部入金为 ' + formatMoney(funding.backtest.fundingPeak) + '。'
+        ? (en
+            ? ` Peak single-month external deposit across all 5 shared-funding accounts: ${formatMoney(funding.backtest.fundingPeak)}.`
+            : '五策略共同供资的历史最大单月外部入金为 ' + formatMoney(funding.backtest.fundingPeak) + '。')
         : '';
-      $('allocation-kd-funding').textContent = '另一方案（' + planName(otherId) + '）：累计买入 ' +
-        formatMoney(other.monthlyBought) + '，月均 ' + formatMoney(other.monthlyBought / funding.months) +
-        '，单月最高买入 ' + formatMoney(other.maxMonthly) + '。' + shared;
+      $('allocation-kd-funding').textContent = en
+        ? `Alternate (${planName(otherId)}): Total bought ${formatMoney(other.monthlyBought)}, monthly avg ${formatMoney(other.monthlyBought / funding.months)}, max month ${formatMoney(other.maxMonthly)}.${shared}`
+        : '另一方案（' + planName(otherId) + '）：累计买入 ' +
+          formatMoney(other.monthlyBought) + '，月均 ' + formatMoney(other.monthlyBought / funding.months) +
+          '，单月最高买入 ' + formatMoney(other.maxMonthly) + '。' + shared;
     }
-    const formatFunding = value => formatMoney(value) + '（' + (value / total).toLocaleString('en-US', { maximumFractionDigits: 2 }) + 'N）';
+    const formatFunding = value => en
+      ? `${formatMoney(value)} (${(value / total).toLocaleString('en-US', { maximumFractionDigits: 2 })}N)`
+      : formatMoney(value) + '（' + (value / total).toLocaleString('en-US', { maximumFractionDigits: 2 }) + 'N）';
     const avgText = formatFunding(funding.average);
     const peakText = formatFunding(funding.peak);
     const annualPeakText = formatFunding(funding.annualPeak);
     if (funding.peak > 0) {
-      const monthLabel = funding.peakMonths[0] + (funding.peakMonths.length > 1 ? ' 等 ' + funding.peakMonths.length + ' 个月' : '');
-      const breakdown = funding.peakBreakdown.map(entry => entry.symbol + ' ' + formatMoney(entry.amount)).join(' ＋ ');
+      const monthLabel = en
+        ? funding.peakMonths[0] + (funding.peakMonths.length > 1 ? ` (+${funding.peakMonths.length - 1} tied)` : '')
+        : funding.peakMonths[0] + (funding.peakMonths.length > 1 ? ' 等 ' + funding.peakMonths.length + ' 个月' : '');
+      const breakdown = funding.peakBreakdown.map(entry => entry.symbol + ' ' + formatMoney(entry.amount)).join(en ? ' + ' : ' ＋ ');
       setEstimate(
         avgText,
         peakText,
         annualPeakText,
-        '峰值月份 ' + monthLabel + '（' + breakdown + '）\n' +
-        '测算方案 ' + planName(selectedPlan) + ' · 区间 ' + funding.start.slice(0, 7) + ' — ' + funding.end.slice(0, 7) + '（' + funding.months + ' 个月）· 累计买入 ' + formatMoney(funding.total),
+        en
+          ? `Peak month ${monthLabel} (${breakdown})\nPlan: ${planName(selectedPlan)} · ${funding.start.slice(0, 7)} — ${funding.end.slice(0, 7)} (${funding.months} mos) · Total bought ${formatMoney(funding.total)}`
+          : '峰值月份 ' + monthLabel + '（' + breakdown + '）\n' +
+            '测算方案 ' + planName(selectedPlan) + ' · 区间 ' + funding.start.slice(0, 7) + ' — ' + funding.end.slice(0, 7) + '（' + funding.months + ' 个月）· 累计买入 ' + formatMoney(funding.total),
         funding.backtest
       );
     } else {
-      setEstimate(avgText, peakText, annualPeakText, funding.start.slice(0, 7) + ' — ' + funding.end.slice(0, 7) + ' 区间内无成交买入', funding.backtest);
+      setEstimate(avgText, peakText, annualPeakText, en
+        ? `No orders filled between ${funding.start.slice(0, 7)} — ${funding.end.slice(0, 7)}`
+        : funding.start.slice(0, 7) + ' — ' + funding.end.slice(0, 7) + ' 区间内无成交买入', funding.backtest);
     }
   }
 
@@ -413,7 +471,7 @@ export function initAllocationDialog() {
       input.inputMode = 'decimal';
       input.placeholder = '0';
       input.className = 'allocation-weight-input';
-      input.setAttribute('aria-label', symbol + ' 配比百分比');
+      input.setAttribute('aria-label', symbol + (isEn() ? ' allocation %' : ' 配比百分比'));
       const savedWeight = allocation.weights[symbol];
       input.value = validWeight(savedWeight) ? String(savedWeight) : '0';
       input.addEventListener('input', () => {
@@ -440,12 +498,12 @@ export function initAllocationDialog() {
       const savedFearEnabled = allocation.fearEnabled?.[symbol];
       const fearEnabled = typeof savedFearEnabled === 'boolean' ? savedFearEnabled : params.fearEnabled;
       fearCountInput.value = String(fearEnabled ? params.fearBuyCount : 0);
-      fearCountInput.setAttribute('aria-label', symbol + ' 恐慌加投倍数');
+      fearCountInput.setAttribute('aria-label', symbol + (isEn() ? ' fear multiplier' : ' 恐慌加投倍数'));
       fearCountInput.addEventListener('input', () => {
         message.textContent = '';
         schedulePreview();
       });
-      fearCountLabel.append(fearCountInput, '倍');
+      fearCountLabel.append(fearCountInput, isEn() ? '×' : '倍');
       li.append(fearCountLabel);
 
       inputs.set(symbol, { input, preview, fearCountInput });
@@ -524,7 +582,7 @@ export function initAllocationDialog() {
     const raw = bulkFearInput.value;
     const count = Number(raw);
     if (!validAllocationFearCount(raw, 0)) {
-      message.textContent = '统一恐慌加投倍数须为不小于 0 的整数';
+      message.textContent = isEn() ? 'Bulk Fear Multiplier must be an integer ≥ 0' : '统一恐慌加投倍数须为不小于 0 的整数';
       return;
     }
     for (const { fearCountInput } of inputs.values()) fearCountInput.value = String(count);
@@ -553,21 +611,22 @@ export function initAllocationDialog() {
   form.addEventListener('submit', event => {
     event.preventDefault();
     cancelScheduledPreview();
+    const en = isEn();
     const tierFactor = validateTierFactor();
     if (tierFactor === null) return;
     const total = Number(totalInput.value);
     const buyDay = Number(buyDayInput.value);
     const fearThreshold = Number(thresholdInput.value);
     if (!Number.isInteger(buyDay) || buyDay < 1 || buyDay > 31) {
-      message.textContent = '定投日须为 1–31 的整数';
+      message.textContent = en ? 'Monthly DCA Day must be an integer from 1 to 31' : '定投日须为 1–31 的整数';
       return;
     }
     if (!Number.isFinite(fearThreshold) || fearThreshold <= 0 || fearThreshold > 95) {
-      message.textContent = 'F&G 阈值请输入大于 0 且不超过 95 的数值';
+      message.textContent = en ? 'Fear Threshold must be > 0 and ≤ 95' : 'F&G 阈值请输入大于 0 且不超过 95 的数值';
       return;
     }
     if (!validTotalAmount(total)) {
-      message.textContent = '总定投金额请输入不小于 0.01 的有效数值';
+      message.textContent = en ? 'Total Base Amount must be at least 0.01' : '总定投金额请输入不小于 0.01 的有效数值';
       return;
     }
     const allocation = getAllocationState();
@@ -578,7 +637,7 @@ export function initAllocationDialog() {
       const raw = input.value.trim();
       const weight = raw === '' ? 0 : Number(raw);
       if (!validWeight(weight)) {
-        message.textContent = symbol + ' 配比请输入 0 至 10000 之间的有效百分比';
+        message.textContent = en ? `${symbol} weight must be between 0 and 10000` : symbol + ' 配比请输入 0 至 10000 之间的有效百分比';
         return;
       }
       parsedEntries.push({ symbol, weight, fearRaw: fearCountInput.value });
@@ -589,12 +648,12 @@ export function initAllocationDialog() {
       const computed = weight === 0 ? 0 : (allocatedAmounts.get(symbol) ?? 0);
       const fearCount = Number(fearRaw);
       if (!validAllocationFearCount(fearRaw, computed)) {
-        message.textContent = symbol + ' 恐慌加投倍数须为不小于 0 的整数，且不能超出有效计算范围';
+        message.textContent = en ? `${symbol} fear multiplier must be an integer ≥ 0 within computable range` : symbol + ' 恐慌加投倍数须为不小于 0 的整数，且不能超出有效计算范围';
         return;
       }
       const fearEnabled = fearCount > 0;
       if (!validBaseAmount(computed)) {
-        message.textContent = symbol + ' 折算后的定投金额（' + computed.toFixed(2) + '）超出有效计算范围';
+        message.textContent = en ? `${symbol} allocated amount (${computed.toFixed(2)}) exceeds computable range` : symbol + ' 折算后的定投金额（' + computed.toFixed(2) + '）超出有效计算范围';
         return;
       }
       nextWeights[symbol] = weight;

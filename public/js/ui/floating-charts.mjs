@@ -1,4 +1,5 @@
 import { appEvents, events } from '../services/events.mjs';
+import { isEn } from '../i18n/index.mjs';
 
 // Move the original interactive plots; placeholders keep document geometry stable.
 export function initFloatingCharts() {
@@ -12,7 +13,9 @@ export function initFloatingCharts() {
   const anchors = wraps.map(wrap => {
     const anchor = document.createElement('div');
     anchor.className = 'floating-chart-anchor';
-    anchor.textContent = '图表已移至右下角小窗，返回主图后恢复显示。';
+    anchor.textContent = isEn()
+      ? 'Charts moved to the floating window; return to main chart to restore.'
+      : '图表已移至右下角小窗，返回主图后恢复显示。';
     anchor.hidden = true;
     wrap.before(anchor);
     return anchor;

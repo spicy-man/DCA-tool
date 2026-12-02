@@ -1,5 +1,6 @@
 import { chartInsets, createTradingScale, createProfitAxis } from '../../charts/geometry.mjs';
 import { formatMoney, formatPercent, formatRatio } from '../../ui/format.mjs';
+import { isEn, strategyName } from '../../i18n/index.mjs';
 
 export const STRATEGY_COLORS = Object.freeze(['#607487', '#0d9488', '#2563eb', '#c26e2b', '#a64b77']);
 
@@ -9,7 +10,7 @@ export function renderBacktestTable(tbody, results) {
     ...results.map((strategy, i) => {
       const tr = document.createElement('tr');
       const values = [
-        strategy.name,
+        strategyName(strategy.id, strategy.name),
         formatMoney(strategy.invested),
         formatMoney(strategy.cash - strategy.cashInterest),
         formatMoney(strategy.equity),
@@ -87,15 +88,20 @@ export function drawBacktestChart(svg, result, {
   const axis = createProfitAxis(all, top, bottom, logScale, baseAmount);
   const y = axis.y;
 
-  add('title', {}, showEquity
-    ? (showPrincipal ? `${titlePrefix}五种策略的累计资产与投入本金` : `${titlePrefix}五种策略的累计资产`)
-    : `${titlePrefix}五种策略的累计盈亏，已扣除累计投入本金`);
+  const en = isEn();
+  add('title', {}, en
+    ? (showEquity
+        ? (showPrincipal ? `${titlePrefix}Ending equity and invested principal across 5 strategies` : `${titlePrefix}Ending equity across 5 strategies`)
+        : `${titlePrefix}Cumulative profit & loss across 5 strategies (net of principal)`)
+    : (showEquity
+        ? (showPrincipal ? `${titlePrefix}五种策略的累计资产与投入本金` : `${titlePrefix}五种策略的累计资产`)
+        : `${titlePrefix}五种策略的累计盈亏，已扣除累计投入本金`));
 
   for (const value of axis.ticks) {
     const py = y(value);
     add('line', { x1: left, x2: width - right, y1: py, y2: py, stroke: '#e5eaf0', 'stroke-dasharray': '3 4' });
     add('text', { x: width - right + 10, y: py + 4, 'text-anchor': 'start', fill: '#607487', 'font-size': 11 },
-      value.toLocaleString('zh-CN', { notation: 'compact', maximumFractionDigits: 1 }));
+      value.toLocaleString(en ? 'en-US' : 'zh-CN', { notation: 'compact', maximumFractionDigits: 1 }));
   }
 
   if (showPrincipal) {
@@ -122,7 +128,7 @@ export function drawBacktestChart(svg, result, {
       stroke: STRATEGY_COLORS[i],
       'stroke-width': 2,
       'data-strategy': strategy.id,
-      'aria-label': strategy.name,
+      'aria-label': strategyName(strategy.id, strategy.name),
       'vector-effect': 'non-scaling-stroke'
     });
     const last = strategy.curve.at(-1);

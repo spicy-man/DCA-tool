@@ -18,6 +18,7 @@ import { attachChartNavigation, constrainWindow, navigatorState } from './charts
 import { loadMarket, renderMarket, drawPrice, setMarketHover, invalidateMarket, hasLoadedMarket } from './features/market/chart.mjs';
 import { drawKDChart, setKDHover, getKDOptions, invalidateKDChart } from './features/strategy/kd.mjs';
 import { aggregate, selectRange, rating } from './domain/sentiment.mjs';
+import { getLocale, isEn, t } from './i18n/index.mjs';
 
 export function initApplication({ deploymentInfo } = {}) {
   const $ = id => document.getElementById(id);
@@ -87,7 +88,11 @@ export function initApplication({ deploymentInfo } = {}) {
       const wrap = $(wrapId);
       const toggle = $(toggleId);
       const label = $(labelId);
-      if (label) label.textContent = collapsed ? '展开图表' : '折叠图表';
+      if (label) {
+        label.textContent = isEn()
+          ? (collapsed ? t('kd.expand') : t('kd.collapse'))
+          : (collapsed ? '展开图表' : '折叠图表');
+      }
       toggle?.setAttribute?.('aria-expanded', String(!collapsed));
       if (!collapse || !wrap) {
         if (collapsed) onCollapse();
@@ -215,7 +220,7 @@ export function initApplication({ deploymentInfo } = {}) {
       timeline.max = state.max;
       timeline.value = state.value;
       timeline.style.setProperty('--window-width', state.thumbWidth + 'px');
-      timeline.setAttribute('aria-valuetext', windowRange.start + ' 至 ' + windowRange.end);
+      timeline.setAttribute('aria-valuetext', windowRange.start + (isEn() ? ' to ' : ' 至 ') + windowRange.end);
     }
   }
 
@@ -250,17 +255,26 @@ export function initApplication({ deploymentInfo } = {}) {
     } else {
       $('score').textContent = '—';
       $('score').title = '';
-      $('rating').textContent = rows.length ? '当前区间无指数记录' : '情绪指数暂不可用';
+      $('rating').textContent = isEn()
+        ? (rows.length ? 'No F&G records in range' : 'F&G Index unavailable')
+        : (rows.length ? '当前区间无指数记录' : '情绪指数暂不可用');
     }
 
     $('date-range').textContent = windowRange.start + ' – ' + windowRange.end;
-    $('sample-note').textContent =
-      $('frequency').value === 'daily'
-        ? '日线数据 · 周末及缺失日期不补值'
-        : $('frequency').value === 'weekly'
-          ? '周线 · 取每周末次记录，非平均值'
-          : '月线 · 取每月末次记录，非平均值';
-    $('observations').textContent = visible.length.toLocaleString() + ' 条记录';
+    $('sample-note').textContent = isEn()
+      ? ($('frequency').value === 'daily'
+          ? 'Daily data · Weekends and missing dates are not filled'
+          : $('frequency').value === 'weekly'
+            ? 'Weekly · Last record per week, not averaged'
+            : 'Monthly · Last record per month, not averaged')
+      : ($('frequency').value === 'daily'
+          ? '日线数据 · 周末及缺失日期不补值'
+          : $('frequency').value === 'weekly'
+            ? '周线 · 取每周末次记录，非平均值'
+            : '月线 · 取每月末次记录，非平均值');
+    $('observations').textContent = isEn()
+      ? `${visible.length.toLocaleString('en-US')} records`
+      : visible.length.toLocaleString() + ' 条记录';
 
     if ($('data-table').closest('details').open) renderDataTable();
     draw();
@@ -368,10 +382,10 @@ export function initApplication({ deploymentInfo } = {}) {
     tooltipContent(tip, {
       title: row?.date || date,
       rows: row ? [
-        ['情绪指数', row.score.toFixed(2)],
-        ['市场情绪', sentimentLabel(row.score)],
-        ['来源', sourceLabel(row.source)]
-      ] : [['情绪指数', '该日期无指数记录']]
+        [isEn() ? 'F&G Score' : '情绪指数', row.score.toFixed(2)],
+        [isEn() ? 'Sentiment' : '市场情绪', sentimentLabel(row.score)],
+        [isEn() ? 'Source' : '来源', sourceLabel(row.source)]
+      ] : [[isEn() ? 'F&G Score' : '情绪指数', isEn() ? 'No F&G record for this date' : '该日期无指数记录']]
     });
     positionTooltip(tip, pointer?.x ?? plot?.x(date) ?? $('chart').clientWidth / 2,
       crossY ?? 60, $('chart').clientWidth);
@@ -414,10 +428,10 @@ export function initApplication({ deploymentInfo } = {}) {
       const health = await loadSourceHealth();
       loadedHealthKey = healthKey(health);
       if (health) lastResumeCheck = Date.now();
-      $('status').textContent = healthSummary(health);
+      $('status').textContent = healthSummary(health, Date.now(), { locale: getLocale() });
       return health;
     } catch {
-      $('status').textContent = '无法检查数据更新状态，请核对各图的数据日期。';
+      $('status').textContent = isEn() ? t('refresh.healthLoadFailed') : '无法检查数据更新状态，请核对各图的数据日期。';
       return null;
     }
   }
@@ -426,7 +440,9 @@ export function initApplication({ deploymentInfo } = {}) {
     const mode = info.mode;
     const button = $('refresh');
     button.disabled = mode !== 'local';
-    button.title = mode === 'local' ? '更新数据' : '仅本地部署可更新数据';
+    button.title = isEn()
+      ? (mode === 'local' ? t('refresh.buttonLabel') : t('refresh.localOnly'))
+      : (mode === 'local' ? '更新数据' : '仅本地部署可更新数据');
     $('refresh-hint').title = button.title;
     $('refresh-hint').tabIndex = mode === 'local' ? -1 : 0;
     void appUpdates.checkForUpdate(info);
@@ -437,9 +453,9 @@ export function initApplication({ deploymentInfo } = {}) {
     const { mode } = await deploymentReady;
     if (mode !== 'local' || button.disabled) return;
     button.disabled = true;
-    button.querySelector('span').textContent = '检查中…';
+    button.querySelector('span').textContent = isEn() ? t('refresh.checking') : '检查中…';
     try {
-      $('status').textContent = '正在同步情绪指数与 ETF 行情…';
+      $('status').textContent = isEn() ? t('refresh.syncing') : '正在同步情绪指数与 ETF 行情…';
       let refreshError = null;
       let refreshResult = null;
       try {
@@ -461,14 +477,14 @@ export function initApplication({ deploymentInfo } = {}) {
       }
       if (refreshError) throw refreshError;
       const health = await loadHealth();
-      if (refreshResult?.errors?.length && !health?.funds) {
+      if (refreshResult?.errors?.length && !health?.funds && !isEn()) {
         $('status').textContent += '\n' + refreshResult.errors.join('；');
       }
     } catch (error) {
-      $('status').textContent = error.message || '检查失败，已保留本地数据。';
+      $('status').textContent = error.message || (isEn() ? t('refresh.failedKeepLocal') : '检查失败，已保留本地数据。');
     } finally {
       button.disabled = false;
-      button.querySelector('span').textContent = '更新数据';
+      button.querySelector('span').textContent = isEn() ? t('refresh.buttonLabel') : '更新数据';
     }
   });
 
@@ -606,7 +622,7 @@ export function initApplication({ deploymentInfo } = {}) {
       });
       if (!refreshed || !committed) return;
       if (nextKey) loadedHealthKey = nextKey;
-      if (health) $('status').textContent = healthSummary(health);
+      if (health) $('status').textContent = healthSummary(health, Date.now(), { locale: getLocale() });
     } catch {
       // Keep existing rendered snapshots when offline or refresh fails on resume.
     } finally {
@@ -625,7 +641,9 @@ export function initApplication({ deploymentInfo } = {}) {
 
   loadMarket();
   load().catch(error => {
-    $('status').textContent = error.message + '。请检查本地数据文件后刷新页面。';
+    $('status').textContent = isEn()
+      ? `${error.message}. Check local data files and refresh.`
+      : error.message + '。请检查本地数据文件后刷新页面。';
   }).finally(() => {
     initialLoadSettled = true;
     if (!lastResumeCheck) lastResumeCheck = Date.now();

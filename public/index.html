@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-i18n-title="app.title" data-i18n-description="app.description">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -9,7 +9,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="定投助手">
-  <meta name="app-version" content="3.1.0">
+  <meta name="app-version" content="3.2.0">
+  <script src="./js/i18n/boot.mjs"></script>
   <meta name="description" content="查看 SPY / QQQ / VGT / SMH / BRK-B 前复权行情、恐慌与贪婪指数及月跌幅金字塔定投信号。">
   <title>定投助手</title>
   <link rel="manifest" href="./manifest.webmanifest">
@@ -21,26 +22,27 @@
     html { color-scheme: light; color-scheme: only light; background-color: #f5f6fa; color: #20333f; }
     body { margin: 0; background-color: #f5f6fa; color: #20333f; }
   </style>
-  <link rel="stylesheet" href="./style.css?v=3.1.0">
+  <link rel="stylesheet" href="./style.css?v=3.2.0">
 </head>
 <body>
   <div class="shell">
     <header class="masthead">
       <div class="brand-identity">
-        <a href="./" class="brand" aria-label="定投助手首页">
-          <span class="mark"><img src="./logo.svg?v=2.2.10" alt="" width="28" height="28"></span>定投助手
+        <a href="./" class="brand" aria-label="定投助手首页" data-i18n-attr="aria-label:nav.homeAria">
+          <span class="mark"><img src="./logo.svg?v=2.2.10" alt="" width="28" height="28"></span><span data-i18n="app.name">定投助手</span>
         </a>
-        <span class="version-badge" aria-label="版本 3.1.0">v3.1.0</span>
+        <span class="version-badge" aria-label="版本 3.2.0">v3.2.0</span>
       </div>
       <span class="brand-divider" aria-hidden="true"></span>
-      <button id="welcome-help" class="welcome-help" type="button" aria-haspopup="dialog" aria-controls="welcome-dialog">理念与规则</button>
-      <a id="channel-entry" class="channel-nav-link" href="./channel.html">对数通道</a>
+      <button id="welcome-help" class="welcome-help" type="button" aria-haspopup="dialog" aria-controls="welcome-dialog" data-i18n="nav.philosophy">理念与规则</button>
+      <a id="channel-entry" class="channel-nav-link" href="./channel.html" data-i18n="nav.channel">对数通道</a>
       <div class="header-actions">
-        <a class="updated" href="https://github.com/spicy-man/DCA-tool" target="_blank" rel="noopener noreferrer"><strong>开源代码 ↗</strong></a>
+        <button type="button" id="lang-toggle" class="lang-toggle" lang="en" aria-label="Switch to English">EN</button>
+        <a class="updated" href="https://github.com/spicy-man/DCA-tool" target="_blank" rel="noopener noreferrer"><strong data-i18n="nav.sourceCode">开源代码 ↗</strong></a>
         <label class="header-layout">
-          <select id="layout" aria-label="布局">
-            <option value="standard">紧凑</option>
-            <option value="expanded" selected>展开</option>
+          <select id="layout" aria-label="布局" data-i18n-attr="aria-label:layout.aria">
+            <option value="standard" data-i18n="layout.standard">紧凑</option>
+            <option value="expanded" selected data-i18n="layout.expanded">展开</option>
           </select>
         </label>
       </div>
@@ -48,15 +50,15 @@
 
     <main>
       <div class="title-row">
-        <h1>定投信号</h1>
+        <h1 data-i18n="main.heading">定投信号</h1>
         <div class="title-actions">
           <p id="status" role="status" aria-live="polite"></p>
-          <span id="refresh-hint" title="仅本地部署可更新数据" tabindex="0">
-            <button id="refresh" class="primary" type="button" title="仅本地部署可更新数据" disabled>
+          <span id="refresh-hint" title="仅本地部署可更新数据" tabindex="0" data-i18n-attr="title:refresh.localOnly">
+            <button id="refresh" class="primary" type="button" title="仅本地部署可更新数据" disabled data-i18n-attr="title:refresh.localOnly">
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M20 12a8 8 0 1 0-2.34 5.66M20 5v7h-7"/>
               </svg>
-              <span class="sr-only">更新数据</span>
+              <span class="sr-only" data-i18n="refresh.buttonLabel">更新数据</span>
             </button>
           </span>
         </div>
@@ -66,27 +68,27 @@
         <div class="chart-heading">
           <div>
             <div class="price-title-row">
-              <h2 id="price-title" class="sr-only">SPY · 前复权 K 线</h2>
+              <h2 id="price-title" class="sr-only" data-i18n="price.title">SPY · 前复权 K 线</h2>
               <label class="symbol-control">
-                <span class="sr-only">投资标的</span>
-                <select id="symbol" aria-label="投资标的">
-                  <option value="SPY">SPY · 标普 500</option>
-                  <option value="QQQ">QQQ · 纳斯达克 100</option>
-                  <option value="VGT">VGT · 信息技术 ETF</option>
-                  <option value="SMH">SMH · 半导体 ETF</option>
-                  <option value="BRK-B">BRK-B · 伯克希尔 B</option>
+                <span class="sr-only" data-i18n="symbol.label">投资标的</span>
+                <select id="symbol" aria-label="投资标的" data-i18n-attr="aria-label:symbol.label">
+                  <option value="SPY" data-i18n="symbol.SPY">SPY · 标普 500</option>
+                  <option value="QQQ" data-i18n="symbol.QQQ">QQQ · 纳斯达克 100</option>
+                  <option value="VGT" data-i18n="symbol.VGT">VGT · 信息技术 ETF</option>
+                  <option value="SMH" data-i18n="symbol.SMH">SMH · 半导体 ETF</option>
+                  <option value="BRK-B" data-i18n="symbol.BRK-B">BRK-B · 伯克希尔 B</option>
                 </select>
               </label>
-              <span id="add-symbol-hint" title="本地部署可添加个人标的" tabindex="0">
-                <button id="add-symbol" type="button" disabled aria-label="自定义标的" title="自定义标的" aria-haspopup="dialog" aria-controls="symbol-dialog">
+              <span id="add-symbol-hint" title="本地部署可添加个人标的" tabindex="0" data-i18n-attr="title:symbol.customHint">
+                <button id="add-symbol" type="button" disabled aria-label="自定义标的" title="自定义标的" aria-haspopup="dialog" aria-controls="symbol-dialog" data-i18n-attr="aria-label:symbol.customButton,title:symbol.customButton">
                   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                     <path d="M12 5v14M5 12h14"/>
                   </svg>
                 </button>
               </span>
-              <button type="button" id="allocation-open" class="allocation-open" aria-haspopup="dialog" aria-controls="allocation-dialog" title="配置组合定投并查看策略预览与回测">组合定投</button>
+              <button type="button" id="allocation-open" class="allocation-open" aria-haspopup="dialog" aria-controls="allocation-dialog" title="配置组合定投并查看策略预览与回测" data-i18n="allocation.open" data-i18n-attr="title:allocation.openTitle">组合定投</button>
             </div>
-            <p id="price-asof">正在读取 ETF 行情…</p>
+            <p id="price-asof" data-i18n="price.loading">正在读取 ETF 行情…</p>
           </div>
           <div id="price-quote" class="score-block is-concealed" aria-hidden="true" inert>
             <div><strong id="price-close">—</strong></div>
@@ -95,9 +97,9 @@
         </div>
 
         <div class="chart-controls">
-          <div class="signal-controls strategy-row" aria-label="定投策略参数">
-            <label>每月定投日
-              <select id="buy-day" aria-label="每月定投日期">
+          <div class="signal-controls strategy-row" aria-label="定投策略参数" data-i18n-attr="aria-label:controls.aria">
+            <label><span data-i18n="controls.buyDay">每月定投日</span>
+              <select id="buy-day" aria-label="每月定投日期" data-i18n-attr="aria-label:controls.buyDayAria">
                 <option value="1">1 日</option>
                 <option value="2">2 日</option>
                 <option value="3">3 日</option>
@@ -132,84 +134,84 @@
               </select>
             </label>
             <div class="base-amount-group">
-              <label>定投金额（N）
-                <input id="base-amount" aria-label="定投金额（N）" title="1N = 一次基础定投金额（按当前标的独立保存）" type="number" min="0" step="any" value="2000" inputmode="decimal">
+              <label><span data-i18n="controls.baseAmount">定投金额（N）</span>
+                <input id="base-amount" aria-label="定投金额（N）" title="1N = 一次基础定投金额（按当前标的独立保存）" type="number" min="0" step="any" value="2000" inputmode="decimal" data-i18n-attr="aria-label:controls.baseAmount,title:controls.baseAmountTitle">
               </label>
             </div>
-            <label>恐慌指数加投阈值
-              <input id="fear-threshold" title="跌破此值按所设倍数加投；回升至阈值 +5 后重置" aria-label="恐慌指数加投阈值" type="number" min="0.01" max="95" step="any" value="10" inputmode="decimal">
+            <label><span data-i18n="controls.fearThreshold">恐慌指数加投阈值</span>
+              <input id="fear-threshold" title="跌破此值按所设倍数加投；回升至阈值 +5 后重置" aria-label="恐慌指数加投阈值" type="number" min="0.01" max="95" step="any" value="10" inputmode="decimal" data-i18n-attr="aria-label:controls.fearThreshold,title:controls.fearThresholdTitle">
             </label>
-            <label>恐慌加投倍数
-              <input id="fear-buy-count" aria-label="恐慌加投倍数" title="每次触发投入的 N 数；默认 0 表示不启用恐慌加投，填正整数（如 3）表示一次加投 3N（按当前标的独立保存）" type="number" min="0" step="1" value="0" inputmode="numeric">
+            <label><span data-i18n="controls.fearCount">恐慌加投倍数</span>
+              <input id="fear-buy-count" aria-label="恐慌加投倍数" title="每次触发投入的 N 数；默认 0 表示不启用恐慌加投，填正整数（如 3）表示一次加投 3N（按当前标的独立保存）" type="number" min="0" step="1" value="0" inputmode="numeric" data-i18n-attr="aria-label:controls.fearCount,title:controls.fearCountTitle">
             </label>
-            <label>加权K分档系数
-              <input id="main-kd-tier-factor" type="number" min="1" max="3" step="0.05" value="1.5" inputmode="decimal" title="每降低10分，投入乘以分档系数。系数1为每月固定1N，系数2为原翻倍规则；支持小数。" aria-describedby="main-kd-factor-error">
+            <label><span data-i18n="controls.kdFactor">加权K分档系数</span>
+              <input id="main-kd-tier-factor" type="number" min="1" max="3" step="0.05" value="1.5" inputmode="decimal" title="每降低10分，投入乘以分档系数。系数1为每月固定1N，系数2为原翻倍规则；支持小数。" aria-describedby="main-kd-factor-error" data-i18n-attr="title:controls.kdFactorTitle">
             </label>
             <label class="signal-toggle">
-              <input id="signals-enabled" type="checkbox" checked>买入信号
+              <input id="signals-enabled" type="checkbox" checked><span data-i18n="controls.signalsToggle">买入信号</span>
             </label>
-            <button type="button" id="strategy-help" class="strategy-help" aria-haspopup="dialog" aria-controls="strategy-dialog">策略说明</button>
+            <button type="button" id="strategy-help" class="strategy-help" aria-haspopup="dialog" aria-controls="strategy-dialog" data-i18n="controls.strategyHelp">策略说明</button>
           </div>
           <p id="main-kd-factor-error" class="kd-error kd-inline-error" role="status"></p>
         </div>
 
         <section class="strategy-overview" aria-labelledby="strategy-status-heading">
           <div class="summary-heading strategy-status-heading">
-            <h3 id="strategy-status-heading">当前策略状态</h3>
-            <div class="strategy-status-switch" role="group" aria-label="当前策略状态：选择策略">
-              <button id="status-strategy-kdFear" type="button" aria-pressed="true">加权K定投</button>
-              <button id="status-strategy-combined" type="button" aria-pressed="false">月跌幅金字塔</button>
+            <h3 id="strategy-status-heading" data-i18n="status.heading">当前策略状态</h3>
+            <div class="strategy-status-switch" role="group" aria-label="当前策略状态：选择策略" data-i18n-attr="aria-label:status.switchAria">
+              <button id="status-strategy-kdFear" type="button" aria-pressed="true" data-i18n="status.kdFear">加权K定投</button>
+              <button id="status-strategy-combined" type="button" aria-pressed="false" data-i18n="status.combined">月跌幅金字塔</button>
             </div>
           </div>
           <div class="summary-grid status-grid">
-            <div><h4>最近一次信号</h4><strong id="recent-signal">—</strong><p id="recent-signal-note"></p></div>
-            <div><h4>下一笔月度计划（预计）</h4><strong id="next-plan">—</strong><div class="plan-estimate-row"><p id="next-plan-estimate"></p><span id="next-plan-help" class="plan-estimate-help" hidden><button type="button" id="next-plan-help-trigger" aria-label="查看暂估买入依据" aria-expanded="false" aria-controls="next-plan-estimate-note" aria-describedby="next-plan-estimate-note">?</button><span id="next-plan-estimate-note" class="plan-estimate-note" role="tooltip" hidden></span></span></div></div>
-            <div><h4 id="strategy-state-label">恐慌加投状态</h4><strong id="fear-state">—</strong><p id="fear-state-note"></p></div>
+            <div><h4 data-i18n="status.recentTitle">最近一次信号</h4><strong id="recent-signal">—</strong><p id="recent-signal-note"></p></div>
+            <div><h4 data-i18n="status.nextPlanTitle">下一笔月度计划（预计）</h4><strong id="next-plan">—</strong><div class="plan-estimate-row"><p id="next-plan-estimate"></p><span id="next-plan-help" class="plan-estimate-help" hidden><button type="button" id="next-plan-help-trigger" aria-label="查看暂估买入依据" aria-expanded="false" aria-controls="next-plan-estimate-note" aria-describedby="next-plan-estimate-note" data-i18n-attr="aria-label:status.nextPlanHelpAria">?</button><span id="next-plan-estimate-note" class="plan-estimate-note" role="tooltip" hidden></span></span></div></div>
+            <div><h4 id="strategy-state-label" data-i18n="status.fearStateTitle">恐慌加投状态</h4><strong id="fear-state">—</strong><p id="fear-state-note"></p></div>
           </div>
         </section>
 
         <div class="chart-wrap price-wrap expanded is-concealed" id="price-wrap">
-          <div class="toolbar chart-toolbar" aria-label="两图共用的显示设置">
-            <label>范围
+          <div class="toolbar chart-toolbar" aria-label="两图共用的显示设置" data-i18n-attr="aria-label:chart.toolbarAria">
+            <label><span data-i18n="chart.range">范围</span>
               <select id="range">
-                <option value="3">近 3 个月</option>
-                <option value="6">近 6 个月</option>
-                <option value="12" selected>近 1 年</option>
-                <option value="24">近 2 年</option>
-                <option value="custom" hidden>自定义</option>
-                <option value="60">近 5 年</option>
-                <option value="120">近 10 年</option>
-                <option value="180">近 15 年</option>
-                <option value="240">近 20 年</option>
-                <option value="sentiment" title="从恐慌与贪婪指数首条记录至最新行情">FNG起始至今</option>
-                <option value="all">全部历史</option>
+                <option value="3" data-i18n="chart.range.3">近 3 个月</option>
+                <option value="6" data-i18n="chart.range.6">近 6 个月</option>
+                <option value="12" selected data-i18n="chart.range.12">近 1 年</option>
+                <option value="24" data-i18n="chart.range.24">近 2 年</option>
+                <option value="custom" hidden data-i18n="chart.range.custom">自定义</option>
+                <option value="60" data-i18n="chart.range.60">近 5 年</option>
+                <option value="120" data-i18n="chart.range.120">近 10 年</option>
+                <option value="180" data-i18n="chart.range.180">近 15 年</option>
+                <option value="240" data-i18n="chart.range.240">近 20 年</option>
+                <option value="sentiment" title="从恐慌与贪婪指数首条记录至最新行情" data-i18n="chart.range.sentiment" data-i18n-attr="title:chart.range.sentimentTitle">FNG起始至今</option>
+                <option value="all" data-i18n="chart.range.all">全部历史</option>
               </select>
             </label>
-            <label>周期
+            <label><span data-i18n="chart.frequency">周期</span>
               <select id="frequency">
-                <option value="daily">日线</option>
-                <option value="weekly">周线</option>
-                <option value="monthly">月线</option>
+                <option value="daily" data-i18n="chart.frequency.daily">日线</option>
+                <option value="weekly" data-i18n="chart.frequency.weekly">周线</option>
+                <option value="monthly" data-i18n="chart.frequency.monthly">月线</option>
               </select>
             </label>
             <div class="date-tools">
-              <button id="latest">回到最新</button>
+              <button id="latest" data-i18n="chart.latest">回到最新</button>
             </div>
           </div>
-          <button id="price-visibility-toggle" class="chart-visibility-toggle" type="button" aria-pressed="false" aria-label="显示主图" aria-controls="price-chart signal-layer price-quote" title="显示主图">
+          <button id="price-visibility-toggle" class="chart-visibility-toggle" type="button" aria-pressed="false" aria-label="显示主图" aria-controls="price-chart signal-layer price-quote" title="显示主图" data-i18n-attr="aria-label:chart.showPrice,title:chart.showPrice">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
               <circle cx="12" cy="12" r="3"/>
               <path class="eye-slash" d="m3 3 18 18"/>
             </svg>
           </button>
-          <canvas id="price-chart" role="img" aria-label="ETF 前复权开高低收 K 线图" inert></canvas>
+          <canvas id="price-chart" role="img" aria-label="ETF 前复权开高低收 K 线图" inert data-i18n-attr="aria-label:chart.priceCanvasAria"></canvas>
           <div id="signal-layer" class="signal-layer" inert></div>
           <div id="price-visibility-note" class="chart-visibility-note">
-            <p>主图行情已默认隐藏，专注定投信号与策略执行</p>
-            <button id="price-visibility-reveal" class="chart-visibility-reveal" type="button" aria-controls="price-chart signal-layer price-quote">显示行情主图</button>
+            <p data-i18n="chart.hiddenNote">主图行情已默认隐藏，专注定投信号与策略执行</p>
+            <button id="price-visibility-reveal" class="chart-visibility-reveal" type="button" aria-controls="price-chart signal-layer price-quote" data-i18n="chart.revealBtn">显示行情主图</button>
           </div>
-          <button id="price-scale-toggle" class="scale-toggle" type="button" aria-pressed="true" aria-label="切换 K 线对数坐标" title="切换对数坐标">对数</button>
+          <button id="price-scale-toggle" class="scale-toggle" type="button" aria-pressed="true" aria-label="切换 K 线对数坐标" title="切换对数坐标" data-i18n="chart.logToggle" data-i18n-attr="aria-label:chart.logAria,title:chart.logTitle">对数</button>
           <div id="price-tooltip" class="tooltip" hidden></div>
           <p id="price-empty" class="price-empty" hidden></p>
         </div>
@@ -225,38 +227,38 @@
 
         <div class="price-card-footer">
         <details class="accessible-data">
-          <summary>查看行情、定投明细与计算口径</summary>
-          <p class="adjustment-note">数据源：Yahoo Finance。每日开、高、低、收四价同乘（调整后收盘价 ÷ 收盘价）÷ 最新完整交易日因子，以最新交易日价格为基准。周线／月线 由复权后的日线聚合；历史窗口不改变复权基准。成交量为来源原始成交量。未上市、缺失或尚未收盘的交易日不补值。</p>
+          <summary data-i18n="price.detailsSummary">查看行情、定投明细与计算口径</summary>
+          <p class="adjustment-note" data-i18n="price.adjustmentNote">数据源：Yahoo Finance。每日开、高、低、收四价同乘（调整后收盘价 ÷ 收盘价）÷ 最新完整交易日因子，以最新交易日价格为基准。周线／月线 由复权后的日线聚合；历史窗口不改变复权基准。成交量为来源原始成交量。未上市、缺失或尚未收盘的交易日不补值。</p>
           <p id="price-anchor"></p>
           <div class="table-scroll">
             <table>
               <thead>
-                <tr><th>日期</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th></tr>
+                <tr><th data-i18n="table.date">日期</th><th data-i18n="table.open">开盘价</th><th data-i18n="table.high">最高价</th><th data-i18n="table.low">最低价</th><th data-i18n="table.close">收盘价</th><th data-i18n="table.volume">成交量</th></tr>
               </thead>
               <tbody id="price-table"></tbody>
             </table>
           </div>
-          <button id="price-download">导出行情 CSV</button>
+          <button id="price-download" data-i18n="price.download">导出行情 CSV</button>
           <a id="price-source" class="price-source" href="https://finance.yahoo.com/quote/SPY/history/" target="_blank" rel="noreferrer">Yahoo Finance ↗</a>
 
           <section class="strategy-details" aria-labelledby="strategy-heading">
-            <h3 id="strategy-heading">加权K定投＋恐慌加投买入信号</h3>
+            <h3 id="strategy-heading" data-i18n="strategy.detailsHeading">加权K定投＋恐慌加投买入信号</h3>
             <p id="signal-strategy-rule"></p>
             <div id="signal-pyramid-explanation">
-            <p>回看前一个日历月（包含当天、月底对齐）的最高价，以当日收盘价计算回撤。不足 5% 投入 N；5% 为 2N；10% 为 4N；15% 为 6N，之后每多 5% 增加 2N，最多 38N。</p>
-            <p>不存在的定投日对齐当月月末，非交易日顺延。每个定投所属月份各买一次；上月顺延到本月的买入不占用本月额度，因此同一执行月份可能有两笔月度定投。月度额度不限制恐慌加投。仅在完整日线上显示信号。按全部已取得的历史日线计算，缩放和拖动不会重新触发定投。</p>
+            <p data-i18n="strategy.pyramidRule1">回看前一个日历月（包含当天、月底对齐）的最高价，以当日收盘价计算回撤。不足 5% 投入 N；5% 为 2N；10% 为 4N；15% 为 6N，之后每多 5% 增加 2N，最多 38N。</p>
+            <p data-i18n="strategy.pyramidRule2">不存在的定投日对齐当月月末，非交易日顺延。每个定投所属月份各买一次；上月顺延到本月的买入不占用本月额度，因此同一执行月份可能有两笔月度定投。月度额度不限制恐慌加投。仅在完整日线上显示信号。按全部已取得的历史日线计算，缩放和拖动不会重新触发定投。</p>
             </div>
-            <p id="signal-fear-explanation">1N = 设置中的定投金额。F&amp;G 日终指数从不低于阈值跌至阈值下方时，按“恐慌加投倍数 × N”加投（默认 0 不启用恐慌加投；填入正整数如 3 即为蓝色 buy 3N，可在主图调整），与月度定投独立累加。默认阈值 10，可调整；触发后须回升到阈值 +5 才可再次触发，避免临界值附近重复买入。这是策略缓冲带，并非统计置信区间。信号在指数日期之后的首个可用 ETF 交易日展示；无后续完整行情时暂不生成买入。</p>
+            <p id="signal-fear-explanation" data-i18n="strategy.fearExplanation">1N = 设置中的定投金额。F&amp;G 日终指数从不低于阈值跌至阈值下方时，按“恐慌加投倍数 × N”加投（默认 0 不启用恐慌加投；填入正整数如 3 即为蓝色 buy 3N，可在主图调整），与月度定投独立累加。默认阈值 10，可调整；触发后须回升到阈值 +5 才可再次触发，避免临界值附近重复买入。这是策略缓冲带，并非统计置信区间。信号在指数日期之后的首个可用 ETF 交易日展示；无后续完整行情时暂不生成买入。</p>
             <p id="signal-total"></p>
             <div class="table-scroll">
               <table>
                 <thead>
-                  <tr><th>信号／展示日</th><th>信号类型</th><th>信号依据</th><th>买入（N）</th><th>投入金额</th></tr>
+                  <tr><th data-i18n="table.signalDate">信号／展示日</th><th data-i18n="table.signalType">信号类型</th><th data-i18n="table.signalReason">信号依据</th><th data-i18n="table.buyN">买入（N）</th><th data-i18n="table.buyAmount">投入金额</th></tr>
                 </thead>
                 <tbody id="signal-table"></tbody>
               </table>
             </div>
-            <button id="signal-download">导出定投信号 CSV</button>
+            <button id="signal-download" data-i18n="signal.download">导出定投信号 CSV</button>
           </section>
         </details>
           <a id="fund-entry" class="fund-entry" href="./funds.html?group=nasdaq100" hidden>纳指100 场内 ETF 对比</a>
@@ -266,9 +268,9 @@
       <section class="chart-card kd-chart-card" id="kd-panel" aria-labelledby="kd-chart-title">
         <div class="chart-heading">
           <div>
-            <div class="eyebrow">策略指标</div>
-            <h2 id="kd-chart-title">加权K指标</h2>
-            <p id="kd-status">指标范围 0–100，数值越低对应买入档位越高</p>
+            <div class="eyebrow" data-i18n="kd.eyebrow">策略指标</div>
+            <h2 id="kd-chart-title" data-i18n="kd.title">加权K指标</h2>
+            <p id="kd-status" data-i18n="kd.status">指标范围 0–100，数值越低对应买入档位越高</p>
           </div>
           <div class="score-block">
             <div><strong id="kd-latest">—</strong><span> / 100</span></div>
@@ -276,9 +278,9 @@
           </div>
         </div>
         <div class="sentiment-chart-actions subchart-legend-row">
-          <div class="backtest-legend kd-legend"><span>月K</span><span>季度K</span><span class="is-kd">加权K</span></div>
+          <div class="backtest-legend kd-legend"><span data-i18n="kd.legendMonth">月K</span><span data-i18n="kd.legendQuarter">季度K</span><span class="is-kd" data-i18n="kd.legendWeighted">加权K</span></div>
           <button id="kd-chart-toggle" class="sentiment-chart-toggle" type="button" aria-expanded="true" aria-controls="kd-chart-collapse">
-            <span id="kd-chart-toggle-label">折叠图表</span>
+            <span id="kd-chart-toggle-label" data-i18n="kd.collapse">折叠图表</span>
             <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
           </button>
         </div>
@@ -286,43 +288,43 @@
         <div class="sentiment-chart-collapse" id="kd-chart-collapse">
           <div class="sentiment-chart-collapse-inner">
             <div class="chart-wrap expanded" id="kd-wrap">
-              <canvas id="kd-plot" aria-label="已收盘周线计算的月周期K、季度周期K与加权K曲线" role="img"></canvas>
+              <canvas id="kd-plot" aria-label="已收盘周线计算的月周期K、季度周期K与加权K曲线" role="img" data-i18n-attr="aria-label:kd.canvasAria"></canvas>
               <div id="kd-tooltip" class="tooltip" hidden></div>
             </div>
           </div>
         </div>
 
         <div class="chart-caption">
-          <span id="kd-sample-note">按已收盘周线更新 · 月K 80% / 季度K 20%</span>
+          <span id="kd-sample-note" data-i18n="kd.sampleNote">按已收盘周线更新 · 月K 80% / 季度K 20%</span>
           <span id="kd-observations">—</span>
         </div>
 
         <details class="accessible-data kd-accessible-data">
-          <summary>加权K分档与计算口径</summary>
-          <div class="table-scroll"><table class="backtest-table"><thead><tr><th>加权K</th><th>90–100</th><th>80–90</th><th>70–80</th><th>60–70</th><th>50–60</th><th>40–50</th><th>30–40</th><th>20–30</th><th>10–20</th><th>0–10</th></tr></thead><tbody><tr id="kd-tier-row"><th>投入金额</th><td>1N</td><td>1.5N</td><td>2.3N</td><td>3.4N</td><td>5.1N</td><td>7.6N</td><td>11.4N</td><td>17.1N</td><td>25.6N</td><td>38.4N</td></tr></tbody></table></div>
+          <summary data-i18n="kd.methodSummary">加权K分档与计算口径</summary>
+          <div class="table-scroll"><table class="backtest-table"><thead><tr><th data-i18n="kd.tableWeightedK">加权K</th><th>90–100</th><th>80–90</th><th>70–80</th><th>60–70</th><th>50–60</th><th>40–50</th><th>30–40</th><th>20–30</th><th>10–20</th><th>0–10</th></tr></thead><tbody><tr id="kd-tier-row"><th data-i18n="kd.tableAmount">投入金额</th><td>1N</td><td>1.5N</td><td>2.3N</td><td>3.4N</td><td>5.1N</td><td>7.6N</td><td>11.4N</td><td>17.1N</td><td>25.6N</td><td>38.4N</td></tr></tbody></table></div>
           <ul>
-            <li>沿用你提供的 Liang KDJ V6.2 周线基准：分别映射9个日历月／9个日历季度的实际周K线数计算RSV，按3个月／3个季度实际周K线数递归平滑K。不是普通9根月线或季线KDJ。</li>
-            <li>加权K = 月K × 月权重 + 季度K × 季度权重，默认80% / 20%。投入 = N × 分档系数的档位次方，档位从0到9；分档系数可设1至3，默认1.5。分档下界包含、上界不含，100归入顶档。使用完整精度的K值分档，分档倍率四舍五入到小数点后1位再计算投入。</li>
-            <li>使用Yahoo原始源High/Low/Close（拆股调整、未作现金分红前复权）合成周线，周时间戳取首个实际交易日；只采用已确认收盘的周线。周五或节假日缩短周的最后一日收盘后可以更新本周K；未结束周绝不使用未来高低价。成立以来历史预热，周期不足按脚本4周／13周回退，无已完成周线时按1N。</li>
-            <li>加权K定投与普通定投共用上方每月定投日和N，每月计划日收盘确认，统一在下一可用交易日开盘成交。休市顺延、月底对齐采用模板日历规则；若上月顺延至本月，两个月计划分别保留。区间末尾未成交信号只展示、不计投入。</li>
-            <li>加权K月度买入仅按加权K分档，不卖出，不使用金叉、SMA5或恐慌指数过滤；选择“加权K定投＋恐慌加投”时，恐慌信号另外触发独立买入。账户使用模板分红再投资前复权价格估值。模板从区间起点零持仓开始。</li>
-            <li>“各自投入”比较不同资金投入下的资产、收益和XIRR；“同一供资计划”每日给五策略注入相同金额，金额取各策略当天所需资金的最大值，闲置现金按模板3%年化假设计息。模型按需注入外部资金，不设个人现金储备上限，须自行核验可负担性。</li>
+            <li data-i18n="kd.methodLi1">沿用你提供的 Liang KDJ V6.2 周线基准：分别映射9个日历月／9个日历季度的实际周K线数计算RSV，按3个月／3个季度实际周K线数递归平滑K。不是普通9根月线或季线KDJ。</li>
+            <li data-i18n="kd.methodLi2">加权K = 月K × 月权重 + 季度K × 季度权重，默认80% / 20%。投入 = N × 分档系数的档位次方，档位从0到9；分档系数可设1至3，默认1.5。分档下界包含、上界不含，100归入顶档。使用完整精度的K值分档，分档倍率四舍五入到小数点后1位再计算投入。</li>
+            <li data-i18n="kd.methodLi3">使用Yahoo原始源High/Low/Close（拆股调整、未作现金分红前复权）合成周线，周时间戳取首个实际交易日；只采用已确认收盘的周线。周五或节假日缩短周的最后一日收盘后可以更新本周K；未结束周绝不使用未来高低价。成立以来历史预热，周期不足按脚本4周／13周回退，无已完成周线时按1N。</li>
+            <li data-i18n="kd.methodLi4">加权K定投与普通定投共用上方每月定投日和N，每月计划日收盘确认，统一在下一可用交易日开盘成交。休市顺延、月底对齐采用模板日历规则；若上月顺延至本月，两个月计划分别保留。区间末尾未成交信号只展示、不计投入。</li>
+            <li data-i18n="kd.methodLi5">加权K月度买入仅按加权K分档，不卖出，不使用金叉、SMA5或恐慌指数过滤；选择“加权K定投＋恐慌加投”时，恐慌信号另外触发独立买入。账户使用模板分红再投资前复权价格估值。模板从区间起点零持仓开始。</li>
+            <li data-i18n="kd.methodLi6">“各自投入”比较不同资金投入下的资产、收益和XIRR；“同一供资计划”每日给五策略注入相同金额，金额取各策略当天所需资金的最大值，闲置现金按模板3%年化假设计息。模型按需注入外部资金，不设个人现金储备上限，须自行核验可负担性。</li>
           </ul>
-          <p id="kd-risk" class="kd-warning">分档倍率四舍五入到小数点后1位，默认系数1.5时每笔最高为38.4N。同月如有两个顺延月度计划，合计可能更高。更多本金不是择时超额收益，历史回测不保证未来表现。</p>
+          <p id="kd-risk" class="kd-warning" data-i18n="kd.riskDefault">分档倍率四舍五入到小数点后1位，默认系数1.5时每笔最高为38.4N。同月如有两个顺延月度计划，合计可能更高。更多本金不是择时超额收益，历史回测不保证未来表现。</p>
         </details>
         <details class="accessible-data kd-accessible-data">
-          <summary>逐月K值、档位与买入明细</summary>
-          <div class="table-scroll"><table class="backtest-table kd-orders-table"><thead><tr><th>信号日</th><th>计划所属月</th><th>使用的周收盘</th><th>月K</th><th>季度K</th><th>加权K</th><th>倍率</th><th>加权K金额</th><th>普通1N</th><th>成交日</th></tr></thead><tbody id="kd-orders"></tbody></table></div>
-          <div class="kd-export"><button id="kd-download" type="button" disabled>导出加权K逐月明细 CSV</button></div>
+          <summary data-i18n="kd.ordersSummary">逐月K值、档位与买入明细</summary>
+          <div class="table-scroll"><table class="backtest-table kd-orders-table"><thead><tr><th data-i18n="kd.colSignalDate">信号日</th><th data-i18n="kd.colPlanMonth">计划所属月</th><th data-i18n="kd.colWeekClose">使用的周收盘</th><th data-i18n="kd.colMonthK">月K</th><th data-i18n="kd.colQuarterK">季度K</th><th data-i18n="kd.colWeightedK">加权K</th><th data-i18n="kd.colMultiple">倍率</th><th data-i18n="kd.colKdAmount">加权K金额</th><th data-i18n="kd.colRegular1N">普通1N</th><th data-i18n="kd.colFillDate">成交日</th></tr></thead><tbody id="kd-orders"></tbody></table></div>
+          <div class="kd-export"><button id="kd-download" type="button" disabled data-i18n="kd.download">导出加权K逐月明细 CSV</button></div>
         </details>
       </section>
 
       <section class="chart-card" aria-labelledby="chart-title">
         <div class="chart-heading">
           <div>
-            <div class="eyebrow">市场情绪</div>
-            <h2 id="chart-title">恐慌与贪婪指数</h2>
-            <p>指数范围 0–100，数值越高代表越贪婪</p>
+            <div class="eyebrow" data-i18n="sentiment.eyebrow">市场情绪</div>
+            <h2 id="chart-title" data-i18n="sentiment.title">恐慌与贪婪指数</h2>
+            <p data-i18n="sentiment.subtitle">指数范围 0–100，数值越高代表越贪婪</p>
           </div>
           <div class="score-block">
             <div><strong id="score">—</strong><span> / 100</span></div>
@@ -330,9 +332,9 @@
           </div>
         </div>
         <div class="sentiment-chart-actions subchart-legend-row">
-          <div class="backtest-legend sentiment-legend"><span class="is-score">情绪指数</span><span class="is-threshold">加投阈值</span><span class="is-official">CNN 官方数据</span></div>
+          <div class="backtest-legend sentiment-legend"><span class="is-score" data-i18n="sentiment.legendScore">情绪指数</span><span class="is-threshold" data-i18n="sentiment.legendThreshold">加投阈值</span><span class="is-official" data-i18n="sentiment.legendOfficial">CNN 官方数据</span></div>
           <button id="sentiment-chart-toggle" class="sentiment-chart-toggle" type="button" aria-expanded="false" aria-controls="sentiment-chart-collapse">
-            <span id="sentiment-chart-toggle-label">展开图表</span>
+            <span id="sentiment-chart-toggle-label" data-i18n="kd.expand">展开图表</span>
             <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
           </button>
         </div>
@@ -340,7 +342,7 @@
         <div class="sentiment-chart-collapse" id="sentiment-chart-collapse" hidden>
           <div class="sentiment-chart-collapse-inner">
             <div class="chart-wrap expanded" id="chart-wrap" hidden>
-              <canvas id="chart" aria-label="恐慌与贪婪指数历史折线图" role="img"></canvas>
+              <canvas id="chart" aria-label="恐慌与贪婪指数历史折线图" role="img" data-i18n-attr="aria-label:sentiment.canvasAria"></canvas>
               <div id="tooltip" class="tooltip" hidden></div>
             </div>
           </div>
@@ -348,203 +350,202 @@
 
         <div class="navigator">
           <canvas id="mini" aria-hidden="true"></canvas>
-          <label class="sr-only" for="timeline">历史显示区间</label>
-          <input id="timeline" type="range" min="0" value="100" max="100" step="86400000" aria-label="拖动历史显示区间">
+          <label class="sr-only" for="timeline" data-i18n="sentiment.timelineLabel">历史显示区间</label>
+          <input id="timeline" type="range" min="0" value="100" max="100" step="86400000" aria-label="拖动历史显示区间" data-i18n-attr="aria-label:sentiment.timelineAria">
         </div>
 
         <div class="chart-caption">
-          <span id="sample-note">日线数据 · 周末及缺失日期不补值</span>
+          <span id="sample-note" data-i18n="sentiment.sampleDaily">日线数据 · 周末及缺失日期不补值</span>
           <span id="observations">—</span>
         </div>
 
-        <a class="sentiment-reference" href="https://fngalert.com/zh/" target="_blank" rel="noopener noreferrer" aria-label="F&G Alert（在新标签页打开）"><strong>F&amp;G Alert ↗</strong></a>
+        <a class="sentiment-reference" href="https://fngalert.com/zh/" target="_blank" rel="noopener noreferrer" aria-label="F&G Alert（在新标签页打开）" data-i18n-attr="href:sentiment.fngAlertUrl,aria-label:sentiment.fngAlertAria"><strong>F&amp;G Alert ↗</strong></a>
         <details class="accessible-data">
-          <summary>查看当前区间数据</summary>
+          <summary data-i18n="sentiment.tableSummary">查看当前区间数据</summary>
           <div class="table-scroll">
             <table>
               <thead>
-                <tr><th>日期</th><th>指数</th><th>情绪</th><th>来源</th></tr>
+                <tr><th data-i18n="table.date">日期</th><th data-i18n="sentiment.colIndex">指数</th><th data-i18n="sentiment.colSentiment">情绪</th><th data-i18n="sentiment.colSource">来源</th></tr>
               </thead>
               <tbody id="data-table"></tbody>
             </table>
           </div>
-          <button id="download">导出指数 CSV</button>
+          <button id="download" data-i18n="sentiment.download">导出指数 CSV</button>
         </details>
       </section>
 
         <section class="funding-overview" aria-labelledby="funding-heading">
           <div class="summary-heading">
-            <h3 id="funding-heading">历史资金需求</h3>
-            <p id="funding-range">等待行情数据</p>
+            <h3 id="funding-heading" data-i18n="funding.heading">历史资金需求</h3>
+            <p id="funding-range" data-i18n="funding.waiting">等待行情数据</p>
           </div>
           <div class="summary-grid funding-grid">
-            <div><h4>区间累计投入</h4><strong id="funding-total">—</strong><p id="funding-split"></p></div>
-            <div><h4>月均投入</h4><strong id="funding-average">—</strong><p id="funding-average-note"></p></div>
-            <div><h4>单月最高投入</h4><strong id="funding-peak">—</strong><p id="funding-peak-note"></p></div>
-            <div><h4>单年最高投入</h4><strong id="funding-annual-peak">—</strong><p id="funding-annual-peak-note"></p></div>
+            <div><h4 data-i18n="funding.total">区间累计投入</h4><strong id="funding-total">—</strong><p id="funding-split"></p></div>
+            <div><h4 data-i18n="funding.average">月均投入</h4><strong id="funding-average">—</strong><p id="funding-average-note"></p></div>
+            <div><h4 data-i18n="funding.peak">单月最高投入</h4><strong id="funding-peak">—</strong><p id="funding-peak-note"></p></div>
+            <div><h4 data-i18n="funding.annualPeak">单年最高投入</h4><strong id="funding-annual-peak">—</strong><p id="funding-annual-peak-note"></p></div>
           </div>
-          <p id="funding-footnote" class="summary-footnote">1N = 设置中的定投金额。基础定投为每笔月度定投的 1N，额外投入仅计超出1N的部分。此处按信号／展示日统计所选策略的资金需求，不等于下一交易日实际成交统计；实际投入与资产见回测。按自然月、自然年汇总，首尾仅计入区间内金额，未计费用。</p>
+          <p id="funding-footnote" class="summary-footnote" data-i18n="funding.footnote">1N = 设置中的定投金额。基础定投为每笔月度定投的 1N，额外投入仅计超出1N的部分。此处按信号／展示日统计所选策略的资金需求，不等于下一交易日实际成交统计；实际投入与资产见回测。按自然月、自然年汇总，首尾仅计入区间内金额，未计费用。</p>
         </section>
 
       <section class="backtest-panel" id="backtest-panel" aria-labelledby="backtest-heading">
-        <h2 id="backtest-heading">策略回测对比</h2>
+        <h2 id="backtest-heading" data-i18n="backtest.heading">策略回测对比</h2>
         <div class="backtest-content">
           <div class="backtest-toolbar">
-            <p id="backtest-period">正在按当前图表区间回测</p>
-            <label>对比口径
-              <select id="backtest-mode" aria-label="回测对比口径">
-                <option value="actual">各自按规则投入</option>
-                <option value="equal" selected>同一供资计划（含现金）</option>
+            <p id="backtest-period" data-i18n="backtest.periodLoading">正在按当前图表区间回测</p>
+            <label><span data-i18n="backtest.modeLabel">对比口径</span>
+              <select id="backtest-mode" aria-label="回测对比口径" data-i18n-attr="aria-label:backtest.modeAria">
+                <option value="actual" data-i18n="backtest.modeActual">各自按规则投入</option>
+                <option value="equal" selected data-i18n="backtest.modeEqual">同一供资计划（含现金）</option>
               </select>
             </label>
           </div>
-          <div class="table-scroll backtest-table-scroll" tabindex="0" role="region" aria-label="策略回测结果，可横向滚动">
+          <div class="table-scroll backtest-table-scroll" tabindex="0" role="region" aria-label="策略回测结果，可横向滚动" data-i18n-attr="aria-label:backtest.tableRegionAria">
             <table class="backtest-table">
-              <thead><tr><th scope="col">策略</th><th scope="col">投入本金</th><th scope="col">闲置现金</th><th scope="col">期末资产</th><th scope="col">股权收益</th><th scope="col">现金收益</th><th scope="col">累计盈亏</th><th scope="col">盈亏／投入</th><th scope="col">资金加权年化</th><th scope="col">最大净值回撤</th><th scope="col">夏普</th><th scope="col">索提诺</th><th scope="col">MAR</th><th scope="col">买入 N 数</th></tr></thead>
+              <thead><tr><th scope="col" data-i18n="backtest.colStrategy">策略</th><th scope="col" data-i18n="backtest.colInvested">投入本金</th><th scope="col" data-i18n="backtest.colCash">闲置现金</th><th scope="col" data-i18n="backtest.colEquity">期末资产</th><th scope="col" data-i18n="backtest.colStockGain">股权收益</th><th scope="col" data-i18n="backtest.colCashInterest">现金收益</th><th scope="col" data-i18n="backtest.colProfit">累计盈亏</th><th scope="col" data-i18n="backtest.colReturn">盈亏／投入</th><th scope="col" data-i18n="backtest.colXirr">资金加权年化</th><th scope="col" data-i18n="backtest.colMaxDd">最大净值回撤</th><th scope="col" data-i18n="backtest.colSharpe">夏普</th><th scope="col" data-i18n="backtest.colSortino">索提诺</th><th scope="col" data-i18n="backtest.colMar">MAR</th><th scope="col" data-i18n="backtest.colTrades">买入 N 数</th></tr></thead>
               <tbody id="backtest-results"></tbody>
             </table>
           </div>
           <p id="backtest-note" class="backtest-note"></p>
           <div class="backtest-chart-heading">
-            <div class="backtest-chart-tabs" role="tablist" aria-label="回测曲线维度">
-              <button type="button" id="backtest-tab-equity" class="backtest-chart-tab" role="tab" aria-selected="true" data-series="equity">累计资产曲线</button>
-              <button type="button" id="backtest-tab-profit" class="backtest-chart-tab" role="tab" aria-selected="false" data-series="profit">累计盈亏曲线</button>
+            <div class="backtest-chart-tabs" role="tablist" aria-label="回测曲线维度" data-i18n-attr="aria-label:backtest.tabsAria">
+              <button type="button" id="backtest-tab-equity" class="backtest-chart-tab" role="tab" aria-selected="true" data-series="equity" data-i18n="backtest.tabEquity">累计资产曲线</button>
+              <button type="button" id="backtest-tab-profit" class="backtest-chart-tab" role="tab" aria-selected="false" data-series="profit" data-i18n="backtest.tabProfit">累计盈亏曲线</button>
             </div>
-            <div class="backtest-legend"><span>普通定投</span><span>月跌幅金字塔</span><span>月跌幅金字塔＋恐慌加投</span><span class="is-kd">加权K定投</span><span class="is-kd-fear">加权K定投＋恐慌加投</span><span id="backtest-principal-legend" class="is-principal">投入本金</span></div>
+            <div class="backtest-legend"><span data-i18n="status.regular">普通定投</span><span data-i18n="status.pyramid">月跌幅金字塔</span><span data-i18n="status.combinedFear">月跌幅金字塔＋恐慌加投</span><span class="is-kd" data-i18n="status.kdFear">加权K定投</span><span class="is-kd-fear" data-i18n="status.kdFearPlus">加权K定投＋恐慌加投</span><span id="backtest-principal-legend" class="is-principal" data-i18n="backtest.legendPrincipal">投入本金</span></div>
           </div>
           <div class="backtest-replay">
-            <label>复盘起始日 <input id="backtest-replay-start" type="date" aria-label="复盘起始日"></label>
-            <button id="backtest-replay-random" type="button" disabled title="从该标的全部历史交易日随机选择复盘起始日">随机</button>
-            <label>播放速度
-              <select id="backtest-replay-speed" aria-label="复盘播放速度">
-                <option value="1">1 交易日／秒</option>
-                <option value="2">2 交易日／秒</option>
-                <option value="4" selected>4 交易日／秒</option>
-                <option value="8">8 交易日／秒</option>
-                <option value="16">16 交易日／秒</option>
+            <label><span data-i18n="backtest.replayStart">复盘起始日</span> <input id="backtest-replay-start" type="date" aria-label="复盘起始日" data-i18n-attr="aria-label:backtest.replayStartAria"></label>
+            <button id="backtest-replay-random" type="button" disabled title="从该标的全部历史交易日随机选择复盘起始日" data-i18n="backtest.replayRandom" data-i18n-attr="title:backtest.replayRandomTitle">随机</button>
+            <label><span data-i18n="backtest.replaySpeed">播放速度</span>
+              <select id="backtest-replay-speed" aria-label="复盘播放速度" data-i18n-attr="aria-label:backtest.replaySpeedAria">
+                <option value="1" data-i18n="backtest.speed.1">1 交易日／秒</option>
+                <option value="2" data-i18n="backtest.speed.2">2 交易日／秒</option>
+                <option value="4" selected data-i18n="backtest.speed.4">4 交易日／秒</option>
+                <option value="8" data-i18n="backtest.speed.8">8 交易日／秒</option>
+                <option value="16" data-i18n="backtest.speed.16">16 交易日／秒</option>
               </select>
             </label>
-            <button id="backtest-replay-play" type="button" disabled>播放</button>
-            <button id="backtest-replay-reset" type="button" disabled>重置</button>
-            <span id="backtest-replay-status">选择起始日并播放后展示前高修复</span>
+            <button id="backtest-replay-play" type="button" disabled data-i18n="backtest.replayPlay">播放</button>
+            <button id="backtest-replay-reset" type="button" disabled data-i18n="backtest.replayReset">重置</button>
+            <span id="backtest-replay-status" data-i18n="backtest.replayDefaultStatus">选择起始日并播放后展示前高修复</span>
           </div>
-          <p class="backtest-replay-hint" id="backtest-replay-hint">复盘时，移动鼠标预览日期，点击回到当天并暂停；也可聚焦图表后用左右方向键逐日回看。</p>
+          <p class="backtest-replay-hint" id="backtest-replay-hint" data-i18n="backtest.replayHint">复盘时，移动鼠标预览日期，点击回到当天并暂停；也可聚焦图表后用左右方向键逐日回看。</p>
           <div class="backtest-plot-wrap">
-            <svg id="backtest-plot" tabindex="0" aria-describedby="backtest-replay-hint" class="backtest-plot" viewBox="0 0 980 280" role="img" aria-label="五种策略回测曲线"></svg>
-            <button id="backtest-scale-toggle" class="scale-toggle backtest-scale-toggle" type="button" aria-pressed="false" aria-label="切换回测曲线对数坐标" title="切换对数坐标">对数</button>
+            <svg id="backtest-plot" tabindex="0" aria-describedby="backtest-replay-hint" class="backtest-plot" viewBox="0 0 980 280" role="img" aria-label="五种策略回测曲线" data-i18n-attr="aria-label:backtest.plotAria"></svg>
+            <button id="backtest-scale-toggle" class="scale-toggle backtest-scale-toggle" type="button" aria-pressed="false" aria-label="切换回测曲线对数坐标" title="切换对数坐标" data-i18n="chart.logToggle" data-i18n-attr="aria-label:backtest.scaleAria,title:chart.logTitle">对数</button>
           </div>
           <details class="backtest-method">
-            <summary>成交与收益计算口径</summary>
+            <summary data-i18n="backtest.methodSummary">成交与收益计算口径</summary>
             <ul>
-              <li>跟随图表标的、区间和策略参数，使用完整日线计算，不受日／周／月显示周期或信号显隐影响。区间起点不继承历史持仓，但保留此前已形成、在区间内成交的信号。</li>
-              <li>普通定投、月跌幅金字塔和加权K定投使用相同月度日期；为避免使用未来信息，月度信号收盘确认后，统一在下一可用交易日开盘买入。恐慌加投在指数信号后的首个可用交易日开盘买入；缺少后续行情的信号不计成交。因此回测日期可能与图上月度信号日期相差一个交易日。</li>
-              <li>按前复权开盘价与收盘价模拟，分红再投资效果已包含在复权收益序列内，不再重复加分红；允许模拟碎股份额。未计交易费用、税费、滑点及汇率影响，不执行真实下单。</li>
-              <li>同一供资计划：取普通、月跌幅金字塔、月跌幅金字塔＋恐慌、加权K、加权K＋恐慌五策略每日所需金额的最大值，为五组同时注入相同资金，各组按自身规则买入，剩余现金按 3% 年化收益率、实际日数／365 复利计息，含周末与休市日；当日新增余额当日不计息。利息留在现金中继续计息，并计入期末资产、盈亏及收益率，不计为外部投入；“闲置现金”仅列未投入股票的本金，不含单列的“现金收益”；“股权收益”为股票部分盈亏，加上“现金收益”等于“累计盈亏”。各自投入口径则仅在买入时注入所需金额。</li>
-              <li>资金加权年化采用 XIRR，以买入时入金及期末资产为现金流，按实际间隔天数／365 年化。无投入、仅同日现金流或无有效解时显示“—”；短区间年化可能明显放大波动。<a href="https://support.microsoft.com/en-us/excel/functions/xirr-function?nochrome=true" target="_blank" rel="noreferrer">XIRR 定义 ↗</a></li>
-              <li>最大净值回撤按日收盘单位净值计算，入金按当日开盘前资产净值折算份额，剔除外部入金影响；同一供资模式包含闲置现金。累计盈亏曲线为资产减累计本金，不将入金视为盈利；累计资产曲线展示期末资产，并在同一供资计划下叠加投入本金虚线。历史结果不代表未来表现。</li>
-              <li>夏普和索提诺使用剔除外部入金影响的每日单位净值收益，零风险利率／最低目标收益均设为0%，按每年252个交易观察日年化；索提诺仅计低于0%的下行波动。MAR＝单位净值年化复合收益÷最大净值回撤，从首笔入金到区间末日按实际日数年化。无投入、样本不足或分母为零时显示“—”；这些比率与资金加权年化 XIRR 的口径不同。</li>
-              <li>选定复盘起始日并播放后，水平虚线对应当前选定主策略（默认“加权K定投＋恐慌加投”为紫红色，切换至“月跌幅金字塔”时为蓝色“月跌幅金字塔＋恐慌加投”）最近一轮前高修复，随页签分别按累计资产或累计盈亏计算。从回落前最后一次触及前高之日，计至首次收盘回到该高度之日，按自然日计天数；未修复则计至当前播放日。暂停保留结果，重选起始日或重置后隐藏；复盘按起始日零持仓重新计算，仅展示已播放的行情。当前创新高时保留最近一轮已完成修复，无回落时不画线。累计资产修复包含后续新增投入的影响，不等同于净值修复。</li>
+              <li data-i18n="backtest.methodLi1">跟随图表标的、区间和策略参数，使用完整日线计算，不受日／周／月显示周期或信号显隐影响。区间起点不继承历史持仓，但保留此前已形成、在区间内成交的信号。</li>
+              <li data-i18n="backtest.methodLi2">普通定投、月跌幅金字塔和加权K定投使用相同月度日期；为避免使用未来信息，月度信号收盘确认后，统一在下一可用交易日开盘买入。恐慌加投在指数信号后的首个可用交易日开盘买入；缺少后续行情的信号不计成交。因此回测日期可能与图上月度信号日期相差一个交易日。</li>
+              <li data-i18n="backtest.methodLi3">按前复权开盘价与收盘价模拟，分红再投资效果已包含在复权收益序列内，不再重复加分红；允许模拟碎股份额。未计交易费用、税费、滑点及汇率影响，不执行真实下单。</li>
+              <li data-i18n="backtest.methodLi4">同一供资计划：取普通、月跌幅金字塔、月跌幅金字塔＋恐慌、加权K、加权K＋恐慌五策略每日所需金额的最大值，为五组同时注入相同资金，各组按自身规则买入，剩余现金按 3% 年化收益率、实际日数／365 复利计息，含周末与休市日；当日新增余额当日不计息。利息留在现金中继续计息，并计入期末资产、盈亏及收益率，不计为外部投入；“闲置现金”仅列未投入股票的本金，不含单列的“现金收益”；“股权收益”为股票部分盈亏，加上“现金收益”等于“累计盈亏”。各自投入口径则仅在买入时注入所需金额。</li>
+              <li><span data-i18n="backtest.methodLi5">资金加权年化采用 XIRR，以买入时入金及期末资产为现金流，按实际间隔天数／365 年化。无投入、仅同日现金流或无有效解时显示“—”；短区间年化可能明显放大波动。</span><a href="https://support.microsoft.com/en-us/excel/functions/xirr-function?nochrome=true" target="_blank" rel="noreferrer">XIRR ↗</a></li>
+              <li data-i18n="backtest.methodLi6">最大净值回撤按日收盘单位净值计算，入金按当日开盘前资产净值折算份额，剔除外部入金影响；同一供资模式包含闲置现金。累计盈亏曲线为资产减累计本金，不将入金视为盈利；累计资产曲线展示期末资产，并在同一供资计划下叠加投入本金虚线。历史结果不代表未来表现。</li>
+              <li data-i18n="backtest.methodLi7">夏普和索提诺使用剔除外部入金影响的每日单位净值收益，零风险利率／最低目标收益均设为0%，按每年252个交易观察日年化；索提诺仅计低于0%的下行波动。MAR＝单位净值年化复合收益÷最大净值回撤，从首笔入金到区间末日按实际日数年化。无投入、样本不足或分母为零时显示“—”；这些比率与资金加权年化 XIRR 的口径不同。</li>
+              <li data-i18n="backtest.methodLi8">选定复盘起始日并播放后，水平虚线对应当前选定主策略（默认“加权K定投＋恐慌加投”为紫红色，切换至“月跌幅金字塔”时为蓝色“月跌幅金字塔＋恐慌加投”）最近一轮前高修复，随页签分别按累计资产或累计盈亏计算。从回落前最后一次触及前高之日，计至首次收盘回到该高度之日，按自然日计天数；未修复则计至当前播放日。暂停保留结果，重选起始日或重置后隐藏；复盘按起始日零持仓重新计算，仅展示已播放的行情。当前创新高时保留最近一轮已完成修复，无回落时不画线。累计资产修复包含后续新增投入的影响，不等同于净值修复。</li>
             </ul>
           </details>
           <div class="navigator backtest-navigator">
             <canvas id="backtest-mini" aria-hidden="true"></canvas>
-            <label class="sr-only" for="backtest-timeline">回测历史显示区间</label>
-            <input id="backtest-timeline" type="range" min="0" value="100" max="100" step="86400000" aria-label="拖动回测历史显示区间">
+            <label class="sr-only" for="backtest-timeline" data-i18n="backtest.timelineLabel">回测历史显示区间</label>
+            <input id="backtest-timeline" type="range" min="0" value="100" max="100" step="86400000" aria-label="拖动回测历史显示区间" data-i18n-attr="aria-label:backtest.timelineAria">
           </div>
         </div>
       </section>
 
-      <section class="investment-notes" aria-label="长期投资提醒">
+      <section class="investment-notes" aria-label="长期投资提醒" data-i18n-attr="aria-label:notes.sectionAria">
         <article class="investment-note">
-          <p>对不以投资为业的人，分批买入低成本指数基金，长期持有；<strong>然后回去认真工作。</strong></p>
+          <p><span data-i18n="notes.1.quote">如果你投资于一只成本极低的指数基金——不要把钱一次性全部投进去，而是在 10 年间分批买入——</span><strong data-i18n="notes.1.strong">你的表现将会优于同一时间开始投资的 90% 的人。</strong></p>
           <div class="note-attribution">
-            <span>巴菲特 · 理念整理</span>
-            <a href="https://buffett.cnbc.com/video/2002/05/04/morning-session---2002-berkshire-hathaway-annual-meeting.html" target="_blank" rel="noreferrer">股东大会记录 ↗</a>
-            <a href="https://www.yahoo.com/news/2013-12-30-warren-buffetts-super-simple-retirement-advice.html" target="_blank" rel="noreferrer" title="“回去工作”见二手转述；本段为理念整理，不作逐字引文">转述出处 ↗</a>
+            <span data-i18n="notes.1.attr">巴菲特 · 2004 年股东大会</span>
+            <a href="https://buffett.cnbc.com/video/2004/05/01/morning-session---2004-berkshire-hathaway-annual-meeting.html" target="_blank" rel="noreferrer" data-i18n="notes.1.link1">股东大会记录 ↗</a>
           </div>
         </article>
         <article class="investment-note">
-          <p>在下跌时仍坚持按计划买入的人，长期往往比在恐慌中卖出、反复进出市场的人<strong>更有优势。</strong></p>
+          <p><span data-i18n="notes.2.quote">从不去费心研究宏观经济、坦然无视市场起伏、只管按固定计划定期买入的人，</span><strong data-i18n="notes.2.strong">往往比那些潜心钻研并试图择时——自信时进场、心慌时离场的人更有优势。</strong></p>
           <div class="note-attribution">
-            <span>彼得·林奇 ·《战胜华尔街》意译</span>
-            <a href="https://www.simonandschuster.com/books/Beating-the-Street/Peter-Lynch/9781451687064#excerpt" target="_blank" rel="noreferrer">出版社节选 ↗</a>
+            <span data-i18n="notes.2.attr">彼得·林奇 ·《战胜华尔街》</span>
+            <a href="https://www.simonandschuster.com/books/Beating-the-Street/Peter-Lynch/9781451687064#excerpt" target="_blank" rel="noreferrer" data-i18n="notes.2.link1">出版社节选 ↗</a>
           </div>
         </article>
         <article class="investment-note">
-          <p>若你一生都要吃汉堡且自己不生产汉堡，自然希望汉堡降价。未来还要持续买入资产的人，面对下跌本不该沮丧——<strong>只要你仍是净买方，就应该期盼更低的价格。</strong></p>
+          <p><span data-i18n="notes.3.quote">如果你一生都要吃汉堡且自己不是养牛户，你希望牛肉价格上涨还是下跌？……</span><strong data-i18n="notes.3.strong">如果你预计未来五年仍是净储蓄者，你应该希望这段时间股市上涨还是下跌？</strong></p>
           <div class="note-attribution">
-            <span>巴菲特 · 1997年致股东信</span>
-            <a href="https://www.berkshirehathaway.com/letters/1997.html" target="_blank" rel="noreferrer">致股东信 ↗</a>
+            <span data-i18n="notes.3.attr">巴菲特 · 1997年致股东信</span>
+            <a href="https://www.berkshirehathaway.com/letters/1997.html" target="_blank" rel="noreferrer" data-i18n="notes.3.link1">致股东信 ↗</a>
           </div>
         </article>
         <article class="investment-note">
-          <p>别在草堆里费力找一根针，把整个草堆买下来；在投资中，<strong>时间是你的朋友，而冲动是你的敌人。</strong></p>
+          <p><span data-i18n="notes.4.quote">不要在草堆里寻找那根针，直接把整个草堆买下来！</span><strong data-i18n="notes.4.strong">时间是你的朋友，冲动是你的敌人。</strong></p>
           <div class="note-attribution">
-            <span>约翰·博格 ·《博格长赢投资之道》</span>
-            <a href="https://www.wiley.com/en-us/The+Little+Book+of+Common+Sense+Investing%3A+The+Only+Way+to+Guarantee+Your+Fair+Share+of+Stock+Market+Returns%2C+10th+Anniversary+Edition-p-9781119404507" target="_blank" rel="noreferrer">原著介绍 ↗</a>
+            <span data-i18n="notes.4.attr">约翰·博格 ·《博格长赢投资之道》</span>
+            <a href="https://www.wiley.com/en-us/The+Little+Book+of+Common+Sense+Investing%3A+The+Only+Way+to+Guarantee+Your+Fair+Share+of+Stock+Market+Returns%2C+10th+Anniversary+Edition-p-9781119404507" target="_blank" rel="noreferrer" data-i18n="notes.4.link1">原著介绍 ↗</a>
           </div>
         </article>
         <article class="investment-note">
-          <p>市场情绪总在狂喜亢奋与极度绝望之间像钟摆一样摆动；在所有人都不计代价抛售时，<strong>往往正是风险最低、机会最好的时刻。</strong></p>
+          <p><span data-i18n="notes.5.quote">世上风险最大的事，莫过于相信没有风险；同样地，</span><strong data-i18n="notes.5.strong">最安全（也是回报最丰厚）的买入时机，往往出现在所有人都确信毫无希望的时候。</strong></p>
           <div class="note-attribution">
-            <span>霍华德·马克斯 ·《周期》</span>
-            <a href="https://www.oaktreecapital.com/insights/memos" target="_blank" rel="noreferrer">橡树备忘录 ↗</a>
+            <span data-i18n="notes.5.attr">霍华德·马克斯 ·《周期》</span>
+            <a href="https://www.oaktreecapital.com/insights/memos" target="_blank" rel="noreferrer" data-i18n="notes.5.link1">橡树备忘录 ↗</a>
           </div>
         </article>
         <article class="investment-note">
-          <p>如果你无法在市场偶尔腰斩时保持从容不迫，你就不适合做权益投资；<strong>大钱不是靠频繁折腾赚来的，而是在耐心的等待中赚来的。</strong></p>
+          <p><span data-i18n="notes.6.quote">如果你不能以平和的心态面对一个世纪里两三次 50% 的市场下跌，</span><strong data-i18n="notes.6.strong">你就不适合成为普通股股东，也只配得到平庸的回报。</strong></p>
           <div class="note-attribution">
-            <span>查理·芒格 · 股东大会论述</span>
-            <a href="https://buffett.cnbc.com/video/2009/05/02/afternoon-session---2009-berkshire-hathaway-annual-meeting.html" target="_blank" rel="noreferrer">股东大会记录 ↗</a>
+            <span data-i18n="notes.6.attr">查理·芒格 · 2009 年公开访谈与股东大会论述</span>
+            <a href="https://buffett.cnbc.com/video/2009/05/02/afternoon-session---2009-berkshire-hathaway-annual-meeting.html" target="_blank" rel="noreferrer" data-i18n="notes.6.link1">股东大会记录 ↗</a>
           </div>
         </article>
       </section>
 
       <section class="provenance" aria-labelledby="provenance-title">
-        <h2 id="provenance-title" class="eyebrow">数据来源</h2>
+        <h2 id="provenance-title" class="eyebrow" data-i18n="provenance.heading">数据来源</h2>
         <div class="source-columns">
           <div>
-            <h3>2021-02-01 至今</h3>
-            <p>CNN 官方接口数据</p>
-            <span>自此日起采用 CNN 原始分数与情绪标签。</span>
+            <h3 data-i18n="provenance.cnnTitle">2021-02-01 至今</h3>
+            <p data-i18n="provenance.cnnSource">CNN 官方接口数据</p>
+            <span data-i18n="provenance.cnnDesc">自此日起采用 CNN 原始分数与情绪标签。</span>
           </div>
           <div>
-            <h3>2011-01-03 至 2021-01-29</h3>
-            <p>第三方历史存档</p>
-            <span>来自仓库的合并存档，不等同于官方历史数据。</span>
+            <h3 data-i18n="provenance.histTitle">2011-01-03 至 2021-01-29</h3>
+            <p data-i18n="provenance.histSource">第三方历史存档</p>
+            <span data-i18n="provenance.histDesc">来自仓库的合并存档，不等同于官方历史数据。</span>
           </div>
           <div>
-            <h3>可追溯的公开数据</h3>
+            <h3 data-i18n="provenance.repoTitle">可追溯的公开数据</h3>
             <p><a href="https://github.com/whit3rabbit/fear-greed-data" target="_blank" rel="noreferrer"><strong>whit3rabbit / fear-greed-data ↗</strong></a></p>
-            <span>自动更新优先尝试 CNN，第三方仓库备用；各来源状态独立显示，失败保留上次有效数据。</span>
+            <span data-i18n="provenance.repoDesc">自动更新优先尝试 CNN，第三方仓库备用；各来源状态独立显示，失败保留上次有效数据。</span>
           </div>
         </div>
       </section>
     </main>
 
     <footer>
-      <span>数据来源：CNN Business、Yahoo Finance；指数历史存档由 whit3rabbit 整理。</span>
+      <span data-i18n="footer.sources">数据来源：CNN Business、Yahoo Finance；指数历史存档由 whit3rabbit 整理。</span>
     </footer>
-    <aside class="disclaimer" aria-label="免责声明">
-      <p><strong>免责声明</strong> 本工具及所示定投策略仅供学习、研究与参考，不构成投资建议或收益承诺。历史信号不代表未来收益，策略可能持续亏损，下跌加投也可能增加资金需求。数据可能延迟、缺失或有误，信号计算未计入交易费用、税费、滑点及汇率影响。请结合自身财务状况与风险承受能力独立判断，并自行承担投资风险。</p>
+    <aside class="disclaimer" aria-label="免责声明" data-i18n-attr="aria-label:disclaimer.label">
+      <p><strong data-i18n="disclaimer.label">免责声明</strong> <span data-i18n="disclaimer.body">本工具及所示定投策略仅供学习、研究与参考，不构成投资建议或收益承诺。历史信号不代表未来收益，策略可能持续亏损，下跌加投也可能增加资金需求。数据可能延迟、缺失或有误，信号计算未计入交易费用、税费、滑点及汇率影响。请结合自身财务状况与风险承受能力独立判断，并自行承担投资风险。</span></p>
     </aside>
   </div>
 
-  <section id="floating-charts" class="floating-charts" aria-label="图表小窗" hidden>
+  <section id="floating-charts" class="floating-charts" aria-label="图表小窗" hidden data-i18n-attr="aria-label:floating.aria">
     <div id="floating-charts-header" class="floating-charts-header">
       <div class="floating-charts-identity">
-        <select id="floating-charts-symbol" aria-label="小窗投资标的">
+        <select id="floating-charts-symbol" aria-label="小窗投资标的" data-i18n-attr="aria-label:floating.symbolAria">
           <option value="SPY">SPY</option>
           <option value="QQQ">QQQ</option>
           <option value="VGT">VGT</option>
           <option value="SMH">SMH</option>
           <option value="BRK-B">BRK-B</option>
         </select>
-      <span id="floating-charts-title" tabindex="0" aria-label="图表小窗，拖动或使用方向键移动"></span>
+      <span id="floating-charts-title" tabindex="0" aria-label="图表小窗，拖动或使用方向键移动" data-i18n-attr="aria-label:floating.titleAria"></span>
       </div>
       <div class="floating-charts-actions">
-        <button id="floating-charts-return" type="button">返回主图</button>
-        <button id="floating-charts-close" type="button" aria-label="关闭图表小窗">×</button>
+        <button id="floating-charts-return" type="button" data-i18n="floating.return">返回主图</button>
+        <button id="floating-charts-close" type="button" aria-label="关闭图表小窗" data-i18n-attr="aria-label:floating.closeAria">×</button>
       </div>
     </div>
     <div id="floating-charts-body" class="floating-charts-body"></div>
@@ -553,99 +554,99 @@
   <dialog id="allocation-dialog" closedby="any" aria-labelledby="allocation-dialog-title">
     <form id="allocation-form" novalidate>
       <div class="allocation-heading">
-        <h2 id="allocation-dialog-title" tabindex="-1" autofocus>组合定投与回测</h2>
-        <div class="strategy-status-switch" role="group" aria-label="组合定投方案">
-          <button id="allocation-plan-kdFear" type="button" aria-pressed="true">加权K定投</button>
-          <button id="allocation-plan-pyramidFear" type="button" aria-pressed="false">月跌幅金字塔</button>
+        <h2 id="allocation-dialog-title" tabindex="-1" autofocus data-i18n="alloc.dialogTitle">组合定投与回测</h2>
+        <div class="strategy-status-switch" role="group" aria-label="组合定投方案" data-i18n-attr="aria-label:alloc.planAria">
+          <button id="allocation-plan-kdFear" type="button" aria-pressed="true" data-i18n="status.kdFear">加权K定投</button>
+          <button id="allocation-plan-pyramidFear" type="button" aria-pressed="false" data-i18n="status.combined">月跌幅金字塔</button>
         </div>
       </div>
-      <p class="allocation-intro">按每期总金额和标的配比，自动计算各标的的定投金额。配比为 0% 时，该标的的 1N 为 0.00。</p>
+      <p class="allocation-intro" data-i18n="alloc.intro">按每期总金额和标的配比，自动计算各标的的定投金额。配比为 0% 时，该标的的 1N 为 0.00。</p>
       <div class="allocation-parameters">
-        <label for="allocation-total">总定投金额（总 1N）
+        <label for="allocation-total"><span data-i18n="alloc.total">总定投金额（总 1N）</span>
           <input id="allocation-total" type="number" min="0.01" step="any" value="2000" inputmode="decimal" aria-describedby="allocation-summary allocation-message">
         </label>
-        <label>每月定投日<input id="allocation-buy-day" type="number" min="1" max="31" step="1" inputmode="numeric"></label>
-        <label>加权K分档系数 (1–3)<input id="allocation-kd-tier-factor" type="number" min="1" max="3" step="0.05" inputmode="decimal" aria-describedby="allocation-kd-factor-error"></label>
-        <label>恐慌指数加投阈值<input id="allocation-fear-threshold" type="number" min="0" max="95" step="any" inputmode="decimal"></label>
+        <label><span data-i18n="alloc.buyDay">每月定投日</span><input id="allocation-buy-day" type="number" min="1" max="31" step="1" inputmode="numeric"></label>
+        <label><span data-i18n="alloc.kdFactor">加权K分档系数 (1–3)</span><input id="allocation-kd-tier-factor" type="number" min="1" max="3" step="0.05" inputmode="decimal" aria-describedby="allocation-kd-factor-error"></label>
+        <label><span data-i18n="alloc.fearThreshold">恐慌指数加投阈值</span><input id="allocation-fear-threshold" type="number" min="0" max="95" step="any" inputmode="decimal"></label>
         <div class="allocation-bulk-fear">
-          <label>统一恐慌加投倍数<input id="allocation-bulk-fear-count" type="text" inputmode="numeric" placeholder="输入倍数"></label>
-          <button id="allocation-apply-fear-count" type="button">应用到所有标的</button>
+          <label><span data-i18n="alloc.bulkFearLabel">统一恐慌加投倍数</span><input id="allocation-bulk-fear-count" type="text" inputmode="numeric" placeholder="输入倍数" data-i18n-attr="placeholder:alloc.bulkFearPlaceholder"></label>
+          <button id="allocation-apply-fear-count" type="button" data-i18n="alloc.bulkFearApply">应用到所有标的</button>
         </div>
       </div>
       <p id="allocation-kd-factor-error" class="kd-error kd-inline-error" role="status"></p>
-      <h3 class="allocation-list-heading">标的配比</h3>
-      <p class="allocation-fear-note">恐慌加投倍数填 0 即停用。</p>
-      <ul id="allocation-list" aria-label="各标的配比设置"></ul>
+      <h3 class="allocation-list-heading" data-i18n="alloc.listHeading">标的配比</h3>
+      <p class="allocation-fear-note" data-i18n="alloc.fearNote">恐慌加投倍数填 0 即停用。</p>
+      <ul id="allocation-list" aria-label="各标的配比设置" data-i18n-attr="aria-label:alloc.listAria"></ul>
       <p id="allocation-summary" class="allocation-summary"></p>
       <section class="strategy-overview" aria-labelledby="allocation-status-heading" aria-live="polite">
         <div class="summary-heading">
-          <h3 id="allocation-status-heading">组合策略状态</h3>
-          <p>按当前编辑参数预览</p>
+          <h3 id="allocation-status-heading" data-i18n="alloc.statusHeading">组合策略状态</h3>
+          <p data-i18n="alloc.statusPreview">按当前编辑参数预览</p>
         </div>
         <div class="summary-grid">
-          <div><h4>最近一次月度信号</h4><strong id="allocation-recent-signal">—</strong><p id="allocation-recent-detail"></p></div>
-          <div><h4>下一笔月度计划（预计）</h4><strong id="allocation-next-plan">—</strong><p id="allocation-next-detail"></p></div>
-          <div><h4 id="allocation-fear-heading">恐慌加投状态</h4><strong id="allocation-fear-state">—</strong><p id="allocation-fear-detail"></p></div>
+          <div><h4 data-i18n="alloc.recentSignal">最近一次月度信号</h4><strong id="allocation-recent-signal">—</strong><p id="allocation-recent-detail"></p></div>
+          <div><h4 data-i18n="alloc.nextPlan">下一笔月度计划（预计）</h4><strong id="allocation-next-plan">—</strong><p id="allocation-next-detail"></p></div>
+          <div><h4 id="allocation-fear-heading" data-i18n="alloc.fearHeading">恐慌加投状态</h4><strong id="allocation-fear-state">—</strong><p id="allocation-fear-detail"></p></div>
         </div>
       </section>
       <div id="allocation-estimate" class="allocation-estimate" aria-live="polite">
         <div class="allocation-estimate-head">
-          <span>月均买入（FNG 起始至今）</span>
+          <span id="allocation-average-label" data-i18n="alloc.avgFullHistory">月均买入（全历史）</span>
           <strong id="allocation-estimate-average">—</strong>
         </div>
         <div class="allocation-estimate-head">
-          <span>单月最大买入（FNG 起始至今）</span>
+          <span id="allocation-peak-label" data-i18n="alloc.peakFullHistory">单月最大买入（全历史）</span>
           <strong id="allocation-estimate-peak">—</strong>
         </div>
         <div class="allocation-estimate-head">
-          <span>单年最高买入（按自然年）</span>
+          <span data-i18n="alloc.annualPeak">单年最高买入（按自然年）</span>
           <strong id="allocation-estimate-annual-peak">—</strong>
         </div>
         <p id="allocation-estimate-note" class="allocation-estimate-note"></p>
         <p id="allocation-kd-funding" class="allocation-estimate-note"></p>
         <div class="allocation-backtest-wrap" id="allocation-backtest-wrap" hidden>
           <div class="backtest-toolbar allocation-backtest-toolbar">
-            <p id="allocation-backtest-period">FNG 起始至今组合回测</p>
-            <label>对比口径
-              <select id="allocation-backtest-mode" aria-label="配比组合回测对比口径">
-                <option value="actual">各自按规则投入</option>
-                <option value="equal" selected>同一供资计划（含现金）</option>
+            <p id="allocation-backtest-period" data-i18n="alloc.backtestPeriodDefault">组合回测</p>
+            <label><span data-i18n="backtest.modeLabel">对比口径</span>
+              <select id="allocation-backtest-mode" aria-label="配比组合回测对比口径" data-i18n-attr="aria-label:alloc.modeAria">
+                <option value="actual" data-i18n="backtest.modeActual">各自按规则投入</option>
+                <option value="equal" selected data-i18n="backtest.modeEqual">同一供资计划（含现金）</option>
               </select>
             </label>
           </div>
-          <div class="table-scroll backtest-table-scroll" tabindex="0" role="region" aria-label="配比组合回测结果，可横向滚动">
-            <table class="backtest-table allocation-backtest-table" aria-label="配比组合回测对比（FNG 起始至今）">
+          <div class="table-scroll backtest-table-scroll" tabindex="0" role="region" aria-label="配比组合回测结果，可横向滚动" data-i18n-attr="aria-label:alloc.tableRegionAria">
+            <table class="backtest-table allocation-backtest-table" aria-label="配比组合回测对比" data-i18n-attr="aria-label:alloc.tableAria">
               <thead>
                 <tr>
-                  <th scope="col">策略</th>
-                  <th scope="col">投入本金</th>
-                  <th scope="col">闲置现金</th>
-                  <th scope="col">期末资产</th>
-                  <th scope="col">股权收益</th>
-                  <th scope="col">现金收益</th>
-                  <th scope="col">累计盈亏</th>
-                  <th scope="col">盈亏／投入</th>
-                  <th scope="col">资金加权年化</th>
-                  <th scope="col">最大净值回撤</th>
-                  <th scope="col">夏普</th>
-                  <th scope="col">索提诺</th>
-                  <th scope="col">MAR</th>
-                  <th scope="col">买入 N 数</th>
+                  <th scope="col" data-i18n="backtest.colStrategy">策略</th>
+                  <th scope="col" data-i18n="backtest.colInvested">投入本金</th>
+                  <th scope="col" data-i18n="backtest.colCash">闲置现金</th>
+                  <th scope="col" data-i18n="backtest.colEquity">期末资产</th>
+                  <th scope="col" data-i18n="backtest.colStockGain">股权收益</th>
+                  <th scope="col" data-i18n="backtest.colCashInterest">现金收益</th>
+                  <th scope="col" data-i18n="backtest.colProfit">累计盈亏</th>
+                  <th scope="col" data-i18n="backtest.colReturn">盈亏／投入</th>
+                  <th scope="col" data-i18n="backtest.colXirr">资金加权年化</th>
+                  <th scope="col" data-i18n="backtest.colMaxDd">最大净值回撤</th>
+                  <th scope="col" data-i18n="backtest.colSharpe">夏普</th>
+                  <th scope="col" data-i18n="backtest.colSortino">索提诺</th>
+                  <th scope="col" data-i18n="backtest.colMar">MAR</th>
+                  <th scope="col" data-i18n="backtest.colTrades">买入 N 数</th>
                 </tr>
               </thead>
               <tbody id="allocation-backtest-results"></tbody>
             </table>
           </div>
           <div class="backtest-chart-heading">
-            <div class="backtest-chart-tabs" role="tablist" aria-label="配比组合回测曲线维度">
-              <button type="button" id="allocation-tab-equity" class="backtest-chart-tab" role="tab" aria-selected="false" data-series="equity">累计资产曲线</button>
-              <button type="button" id="allocation-tab-profit" class="backtest-chart-tab" role="tab" aria-selected="true" data-series="profit">累计盈亏曲线</button>
+            <div class="backtest-chart-tabs" role="tablist" aria-label="配比组合回测曲线维度" data-i18n-attr="aria-label:alloc.tabsAria">
+              <button type="button" id="allocation-tab-equity" class="backtest-chart-tab" role="tab" aria-selected="false" data-series="equity" data-i18n="backtest.tabEquity">累计资产曲线</button>
+              <button type="button" id="allocation-tab-profit" class="backtest-chart-tab" role="tab" aria-selected="true" data-series="profit" data-i18n="backtest.tabProfit">累计盈亏曲线</button>
             </div>
-            <div class="backtest-legend"><span>普通定投</span><span>月跌幅金字塔</span><span>月跌幅金字塔＋恐慌加投</span><span class="is-kd">加权K定投</span><span class="is-kd-fear">加权K定投＋恐慌加投</span><span id="allocation-principal-legend" hidden class="is-principal">投入本金</span></div>
+            <div class="backtest-legend"><span data-i18n="status.regular">普通定投</span><span data-i18n="status.pyramid">月跌幅金字塔</span><span data-i18n="status.combinedFear">月跌幅金字塔＋恐慌加投</span><span class="is-kd" data-i18n="status.kdFear">加权K定投</span><span class="is-kd-fear" data-i18n="status.kdFearPlus">加权K定投＋恐慌加投</span><span id="allocation-principal-legend" hidden class="is-principal" data-i18n="backtest.legendPrincipal">投入本金</span></div>
           </div>
           <div class="backtest-plot-wrap">
-            <svg id="allocation-backtest-plot" class="backtest-plot" viewBox="0 0 820 220" role="img" aria-label="配比组合五种策略回测曲线"></svg>
-            <button id="allocation-scale-toggle" class="scale-toggle backtest-scale-toggle" type="button" aria-pressed="true" aria-label="切换组合回测曲线对数坐标" title="切换对数坐标">对数</button>
+            <svg id="allocation-backtest-plot" class="backtest-plot" viewBox="0 0 820 220" role="img" aria-label="配比组合五种策略回测曲线" data-i18n-attr="aria-label:alloc.plotAria"></svg>
+            <button id="allocation-scale-toggle" class="scale-toggle backtest-scale-toggle" type="button" aria-pressed="true" aria-label="切换组合回测曲线对数坐标" title="切换对数坐标" data-i18n="chart.logToggle" data-i18n-attr="aria-label:alloc.scaleAria,title:chart.logTitle">对数</button>
           </div>
         </div>
       </div>
@@ -653,123 +654,121 @@
     <div class="allocation-actions">
       <p id="allocation-message" role="status" aria-live="polite"></p>
       <div class="symbol-dialog-actions">
-        <button id="allocation-cancel" type="button">关闭</button>
-        <button id="allocation-submit" class="primary" type="submit" form="allocation-form">确认并应用</button>
+        <button id="allocation-cancel" type="button" data-i18n="alloc.cancel">关闭</button>
+        <button id="allocation-submit" class="primary" type="submit" form="allocation-form" data-i18n="alloc.submit">确认并应用</button>
       </div>
     </div>
   </dialog>
 
   <dialog id="symbol-dialog" aria-labelledby="symbol-dialog-title">
     <form id="symbol-form">
-      <h2 id="symbol-dialog-title">自定义标的</h2>
-      <p>管理个人标的：可添加或删除；删除后不再显示或更新，并清理本地行情缓存。</p>
-      <ul id="custom-symbol-list" aria-label="标的管理"></ul>
-      <p id="symbol-help">支持美元计价的美股股票和 ETF，例如 VOO、AAPL、BRK-B。添加时获取完整前复权历史，成功后保存到本地服务。</p>
-      <label for="custom-symbol">标的代码</label>
-      <input id="custom-symbol" name="symbol" required maxlength="15" placeholder="例如 VOO" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="symbol-help symbol-message">
+      <h2 id="symbol-dialog-title" data-i18n="symbolDialog.title">自定义标的</h2>
+      <p data-i18n="symbolDialog.desc">管理个人标的：可添加或删除；删除后不再显示或更新，并清理本地行情缓存。</p>
+      <ul id="custom-symbol-list" aria-label="标的管理" data-i18n-attr="aria-label:symbolDialog.listAria"></ul>
+      <p id="symbol-help" data-i18n="symbolDialog.help">支持美元计价的美股股票和 ETF，例如 VOO、AAPL、BRK-B。添加时获取完整前复权历史，成功后保存到本地服务。</p>
+      <label for="custom-symbol" data-i18n="symbolDialog.label">标的代码</label>
+      <input id="custom-symbol" name="symbol" required maxlength="15" placeholder="例如 VOO" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="symbol-help symbol-message" data-i18n-attr="placeholder:symbolDialog.placeholder">
       <p id="symbol-message" role="status" aria-live="polite"></p>
       <div class="symbol-dialog-actions">
-        <button id="symbol-cancel" type="button" commandfor="symbol-dialog" command="close">关闭</button>
-        <button id="symbol-submit" type="submit">添加并获取行情</button>
+        <button id="symbol-cancel" type="button" commandfor="symbol-dialog" command="close" data-i18n="symbolDialog.close">关闭</button>
+        <button id="symbol-submit" type="submit" data-i18n="symbolDialog.submit">添加并获取行情</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="welcome-dialog" class="welcome-dialog" closedby="any" aria-labelledby="welcome-title">
     <div class="welcome-heading">
-      <span class="welcome-eyebrow">写在开始之前</span>
-      <button id="welcome-close" class="welcome-close" type="button" commandfor="welcome-dialog" command="close" aria-label="关闭开场引导">×</button>
+      <span class="welcome-eyebrow" data-i18n="welcome.eyebrow">写在开始之前</span>
+      <button id="welcome-close" class="welcome-close" type="button" commandfor="welcome-dialog" command="close" aria-label="关闭开场引导" data-i18n-attr="aria-label:welcome.closeAria">×</button>
     </div>
     <div class="welcome-body">
-      <h2 id="welcome-title" tabindex="-1" autofocus>与时间同行</h2>
-      <p class="welcome-lead">定投的道理并不复杂，难的是陪它走过漫长的岁月。</p>
+      <h2 id="welcome-title" tabindex="-1" autofocus data-i18n="welcome.title">与时间同行</h2>
+      <p class="welcome-lead" data-i18n="welcome.lead">定投的道理并不复杂，难的是陪它走过漫长的岁月。</p>
       <figure class="welcome-quote">
         <blockquote>
           <p class="welcome-quote-en" lang="en">“If you invested in a very low-cost index fund — where you don't put the money in at one time, but average in over 10 years — you'll do better than 90% of people who start investing at the same time.”</p>
-          <p class="welcome-quote-zh">“如果你投资于一只成本极低的指数基金——<strong>不要把钱一次性全部投进去，而是在 10 年间分批买入</strong>——你的表现将会优于同一时间开始投资的 90% 的人。”</p>
+          <p class="welcome-quote-zh" data-zh-only>“如果你投资于一只成本极低的指数基金——<strong>不要把钱一次性全部投进去，而是在 10 年间分批买入</strong>——你的表现将会优于同一时间开始投资的 90% 的人。”</p>
         </blockquote>
-        <figcaption>沃伦·巴菲特（Warren Buffett）· 2004 年伯克希尔·哈撒韦股东大会
-          <a href="https://buffett.cnbc.com/video/2004/05/01/morning-session---2004-berkshire-hathaway-annual-meeting.html" target="_blank" rel="noopener noreferrer">大会记录 ↗</a>
-        </figcaption>
+        <figcaption><span data-i18n="welcome.figcaption">沃伦·巴菲特（Warren Buffett）· 2004 年伯克希尔·哈撒韦股东大会 </span><a href="https://buffett.cnbc.com/video/2004/05/01/morning-session---2004-berkshire-hathaway-annual-meeting.html" target="_blank" rel="noopener noreferrer" data-i18n="welcome.meetingLink">大会记录 ↗</a></figcaption>
       </figure>
-      <p>市场平静时，按月买入似乎轻而易举；当价格不断下跌，账户迟迟不见起色，我们也难免动摇：这条路，是否还值得继续？</p>
-      <p>前人的智慧，让我们在犹疑时有所回望；事先想清楚的规则，让每一次行动有所依据。先为生活留好余地，确定能够持续承担的定投金额与备用资金，再从容地开始。</p>
+      <p data-i18n="welcome.p1">市场平静时，按月买入似乎轻而易举；当价格不断下跌，账户迟迟不见起色，我们也难免动摇：这条路，是否还值得继续？</p>
+      <p data-i18n="welcome.p2">前人的智慧，让我们在犹疑时有所回望；事先想清楚的规则，让每一次行动有所依据。先为生活留好余地，确定能够持续承担的定投金额与备用资金，再从容地开始。</p>
       <section class="welcome-rules" aria-labelledby="welcome-rules-title">
-        <h3 id="welcome-rules-title">心中有尺度，行动有章法</h3>
-        <p>默认采用「加权K定投」：每月依周线月 K 与季 K 加权所处档位从容买入，不随短期情绪噪声折腾；也可按需开启恐慌加投或切换至月跌幅金字塔做对比，具体规则可在「策略说明」中细读。</p>
-        <p>下跌可能持续，加仓之后仍可能亏损，愿每一笔投入，都应在自己理解并能承受的范围之内。</p>
+        <h3 id="welcome-rules-title" data-i18n="welcome.rulesTitle">心中有尺度，行动有章法</h3>
+        <p data-i18n="welcome.rulesP1">默认采用「加权K定投」：每月依周线月 K 与季 K 加权所处档位从容买入，不随短期情绪噪声折腾；也可按需开启恐慌加投或切换至月跌幅金字塔做对比，具体规则可在「策略说明」中细读。</p>
+        <p data-i18n="welcome.rulesP2">下跌可能持续，加仓之后仍可能亏损，愿每一笔投入，都应在自己理解并能承受的范围之内。</p>
       </section>
-      <p class="welcome-ending">愿这份小工具，陪你理解自己的选择，然后安心地回到工作与生活。</p>
+      <p class="welcome-ending" data-i18n="welcome.ending">愿这份小工具，陪你理解自己的选择，然后安心地回到工作与生活。</p>
     </div>
     <div class="welcome-footer">
-      <label class="welcome-preference"><input id="welcome-show-again" type="checkbox">每次打开时，读一读这段话</label>
+      <label class="welcome-preference"><input id="welcome-show-again" type="checkbox"><span data-i18n="welcome.showAgain">每次打开时，读一读这段话</span></label>
       <div class="welcome-actions">
-        <button id="welcome-strategy" type="button">策略说明</button>
-        <button id="welcome-start" class="primary" type="button" commandfor="welcome-dialog" command="close">开始查看</button>
+        <button id="welcome-strategy" type="button" data-i18n="welcome.strategyBtn">策略说明</button>
+        <button id="welcome-start" class="primary" type="button" commandfor="welcome-dialog" command="close" data-i18n="welcome.startBtn">开始查看</button>
       </div>
     </div>
   </dialog>
 
   <dialog id="strategy-dialog" class="strategy-dialog" closedby="any" aria-labelledby="strategy-dialog-title" aria-describedby="strategy-diagram-note">
     <div class="strategy-dialog-heading">
-      <h2 id="strategy-dialog-title">定投策略 · 逻辑说明</h2>
+      <h2 id="strategy-dialog-title" data-i18n="guide.title">定投策略 · 逻辑说明</h2>
       <div class="strategy-dialog-actions">
-        <button type="button" id="strategy-dialog-close" commandfor="strategy-dialog" command="close" aria-label="关闭策略说明">关闭</button>
+        <button type="button" id="strategy-dialog-close" commandfor="strategy-dialog" command="close" aria-label="关闭策略说明" data-i18n="guide.close" data-i18n-attr="aria-label:guide.closeAria">关闭</button>
       </div>
     </div>
-    <div class="strategy-explanation-tabs" role="tablist" aria-label="定投策略说明类型">
+    <div class="strategy-explanation-tabs" role="tablist" aria-label="定投策略说明类型" data-i18n-attr="aria-label:guide.tabsAria">
       <div class="strategy-tab-group" role="group" aria-labelledby="strategy-main-label">
-        <span id="strategy-main-label">主策略</span>
-        <button type="button" role="tab" id="strategy-tab-kd" aria-controls="strategy-kd-panel" aria-selected="true">加权K定投</button>
-        <button type="button" role="tab" id="strategy-tab-pyramid" aria-controls="strategy-pyramid-panel" aria-selected="false" tabindex="-1">月跌幅金字塔</button>
+        <span id="strategy-main-label" data-i18n="guide.mainGroup">主策略</span>
+        <button type="button" role="tab" id="strategy-tab-kd" aria-controls="strategy-kd-panel" aria-selected="true" data-i18n="guide.tabKd">加权K定投</button>
+        <button type="button" role="tab" id="strategy-tab-pyramid" aria-controls="strategy-pyramid-panel" aria-selected="false" tabindex="-1" data-i18n="guide.tabPyramid">月跌幅金字塔</button>
       </div>
       <div class="strategy-tab-group" role="group" aria-labelledby="strategy-aux-label">
-        <span id="strategy-aux-label">辅策略</span>
-        <button type="button" role="tab" id="strategy-tab-fear" aria-controls="strategy-fear-panel" aria-selected="false" tabindex="-1">恐慌加投</button>
+        <span id="strategy-aux-label" data-i18n="guide.auxGroup">辅策略</span>
+        <button type="button" role="tab" id="strategy-tab-fear" aria-controls="strategy-fear-panel" aria-selected="false" tabindex="-1" data-i18n="guide.tabFear">恐慌加投</button>
       </div>
     </div>
-    <p id="strategy-diagram-note" class="strategy-diagram-note">月度买入可按加权K或月跌幅金字塔确定金额。恐慌加投默认倍数为 0（不启用），可按需叠加到任一种主策略。</p>
+    <p id="strategy-diagram-note" class="strategy-diagram-note" data-i18n="guide.note">月度买入可按加权K或月跌幅金字塔确定金额。恐慌加投默认倍数为 0（不启用），可按需叠加到任一种主策略。</p>
     <section class="strategy-explanation" id="strategy-pyramid-panel" role="tabpanel" aria-labelledby="strategy-tab-pyramid" tabindex="0" hidden>
       <header>
-        <h3>近月回撤越深，月度买入越多</h3>
+        <h3 data-i18n="guide.pyrHeading">近月回撤越深，月度买入越多</h3>
         <p id="strategy-pyramid-parameters"></p>
       </header>
       <ol class="strategy-explanation-steps">
-        <li><span>01 / 确定定投日</span><h4>每个自然月安排一笔</h4><p>按设置的日期安排定投。当月没有该日期时取月底，遇休市顺延到首个交易日。跨月顺延时，每个月的计划各自保留。</p></li>
-        <li><span>02 / 计算回撤</span><h4>比较近月最高价和判断日收盘价</h4><p>窗口从上月对应日（月底对齐）到判断日，首尾均包含。取窗口内最高的复权日内高价，与判断日的复权收盘价比较。</p><p class="strategy-explanation-formula">回撤 = 1 − 判断日收盘价 ÷ 近月最高价</p></li>
-        <li><span>03 / 确定投入</span><h4>回撤每加深 5 个百分点，进入下一档</h4><p>回撤低于 5% 买 1N，达到 5% 买 2N，达到 10% 买 4N。此后每加深 5 个百分点，买入额增加 2N，达到 95% 后单笔为 38N。</p></li>
-        <li><span>04 / 月度执行</span><h4>收盘确认，下一交易日开盘买入</h4><p>回测以信号日之后的首个交易日开盘价成交，期末仅计入已成交的订单。</p></li>
+        <li><span data-i18n="guide.pyrStep1Tag">01 / 确定定投日</span><h4 data-i18n="guide.pyrStep1Title">每个自然月安排一笔</h4><p data-i18n="guide.pyrStep1Body">按设置的日期安排定投。当月没有该日期时取月底，遇休市顺延到首个交易日。跨月顺延时，每个月的计划各自保留。</p></li>
+        <li><span data-i18n="guide.pyrStep2Tag">02 / 计算回撤</span><h4 data-i18n="guide.pyrStep2Title">比较近月最高价和判断日收盘价</h4><p data-i18n="guide.pyrStep2Body">窗口从上月对应日（月底对齐）到判断日，首尾均包含。取窗口内最高的复权日内高价，与判断日的复权收盘价比较。</p><p class="strategy-explanation-formula" data-i18n="guide.pyrStep2Formula">回撤 = 1 − 判断日收盘价 ÷ 近月最高价</p></li>
+        <li><span data-i18n="guide.pyrStep3Tag">03 / 确定投入</span><h4 data-i18n="guide.pyrStep3Title">回撤每加深 5 个百分点，进入下一档</h4><p data-i18n="guide.pyrStep3Body">回撤低于 5% 买 1N，达到 5% 买 2N，达到 10% 买 4N。此后每加深 5 个百分点，买入额增加 2N，达到 95% 后单笔为 38N。</p></li>
+        <li><span data-i18n="guide.pyrStep4Tag">04 / 月度执行</span><h4 data-i18n="guide.pyrStep4Title">收盘确认，下一交易日开盘买入</h4><p data-i18n="guide.pyrStep4Body">回测以信号日之后的首个交易日开盘价成交，期末仅计入已成交的订单。</p></li>
       </ol>
-      <aside class="strategy-explanation-example"><h4>回撤 12%，买入 4N</h4><p>近月最高价为 $100，判断日收盘价为 $88，回撤为 12%，落在 10% 至低于 15% 的档位。若 N = $50，本次买入 $200。</p></aside>
-      <div class="strategy-diagram-toolbar"><button type="button" class="strategy-diagram-original" data-image="monthly_dca_logic.svg" aria-label="查看月跌幅金字塔流程图（在新标签页打开）">查看流程图</button></div>
+      <aside class="strategy-explanation-example"><h4 data-i18n="guide.pyrExampleTitle">回撤 12%，买入 4N</h4><p data-i18n="guide.pyrExampleBody">近月最高价为 $100，判断日收盘价为 $88，回撤为 12%，落在 10% 至低于 15% 的档位。若 N = $50，本次买入 $200。</p></aside>
+      <div class="strategy-diagram-toolbar"><button type="button" class="strategy-diagram-original" data-image="monthly_dca_logic.svg" aria-label="查看月跌幅金字塔流程图（在新标签页打开）" data-i18n="guide.viewFlowchart" data-i18n-attr="aria-label:guide.pyrFlowchartAria">查看流程图</button></div>
     </section>
     <section class="strategy-explanation" id="strategy-kd-panel" role="tabpanel" aria-labelledby="strategy-tab-kd" tabindex="0">
-      <header><h3>K 越低，按档位增加月度买入金额</h3><p id="strategy-kd-parameters"></p></header>
+      <header><h3 data-i18n="guide.kdHeading">K 越低，按档位增加月度买入金额</h3><p id="strategy-kd-parameters"></p></header>
       <ol class="strategy-explanation-steps strategy-kd-steps">
-        <li><span>01 / 确认数据</span><h4>使用已完成的周线</h4><p>用日线 High / Low / Close 合成周线。每周最后一个交易日收盘后，本周周线才纳入计算。</p></li>
-        <li><span>02 / 分别计算K</span><h4>周线基准，映射月与季度日历</h4><p id="strategy-kd-calendar"></p><p>RSV 按窗口内高低价求值，再按实际周线根数递归平滑。历史不足时按每月 4 周、每季度 13 周估算，无已完成周线时按 1N 买入。</p></li>
-        <li><span>03 / 加权合成</span><h4>月K与季度K合成一个K</h4><p class="strategy-explanation-formula" id="strategy-kd-weighted"></p><p>两项权重合计 100%。分档使用完整精度，界面显示两位小数。</p></li>
-        <li><span>04 / 确定投入</span><h4>每降低10分，乘以分档系数</h4><p class="strategy-explanation-formula">本次买入额 = N × round(系数<sup>档位</sup>, 1位小数)</p><p>90–100为第0档，80–90为第1档，依次至0–10为第9档。系数可设1至3，支持小数，系数1等同每月普通1N定投。</p></li>
-        <li><span>05 / 月度执行</span><h4>计划日收盘确认，下一交易日开盘买入</h4><p>加权K定投与普通定投共用基础金额 N、每月定投日和成交日。遇休市顺延，日期超出当月天数时取月底。跨月顺延的计划分别保留，回测期末仅计入已成交的订单。</p></li>
+        <li><span data-i18n="guide.kdStep1Tag">01 / 确认数据</span><h4 data-i18n="guide.kdStep1Title">使用已完成的周线</h4><p data-i18n="guide.kdStep1Body">用日线 High / Low / Close 合成周线。每周最后一个交易日收盘后，本周周线才纳入计算。</p></li>
+        <li><span data-i18n="guide.kdStep2Tag">02 / 分别计算K</span><h4 data-i18n="guide.kdStep2Title">周线基准，映射月与季度日历</h4><p id="strategy-kd-calendar"></p><p data-i18n="guide.kdStep2Fallback">RSV 按窗口内高低价求值，再按实际周线根数递归平滑。历史不足时按每月 4 周、每季度 13 周估算，无已完成周线时按 1N 买入。</p></li>
+        <li><span data-i18n="guide.kdStep3Tag">03 / 加权合成</span><h4 data-i18n="guide.kdStep3Title">月K与季度K合成一个K</h4><p class="strategy-explanation-formula" id="strategy-kd-weighted"></p><p data-i18n="guide.kdStep3Precision">两项权重合计 100%。分档使用完整精度，界面显示两位小数。</p></li>
+        <li><span data-i18n="guide.kdStep4Tag">04 / 确定投入</span><h4 data-i18n="guide.kdStep4Title">每降低10分，乘以分档系数</h4><p class="strategy-explanation-formula"><span data-i18n="guide.kdStep4FormulaPrefix">本次买入额 = N × round(系数</span><sup data-i18n="guide.kdStep4FormulaSup">档位</sup><span data-i18n="guide.kdStep4FormulaSuffix">, 1位小数)</span></p><p data-i18n="guide.kdStep4Body">90–100为第0档，80–90为第1档，依次至0–10为第9档。系数可设1至3，支持小数，系数1等同每月普通1N定投。</p></li>
+        <li><span data-i18n="guide.kdStep5Tag">05 / 月度执行</span><h4 data-i18n="guide.kdStep5Title">计划日收盘确认，下一交易日开盘买入</h4><p data-i18n="guide.kdStep5Body">加权K定投与普通定投共用基础金额 N、每月定投日和成交日。遇休市顺延，日期超出当月天数时取月底。跨月顺延的计划分别保留，回测期末仅计入已成交的订单。</p></li>
       </ol>
-      <section class="strategy-kd-bands" aria-labelledby="strategy-kd-bands-heading"><h4 id="strategy-kd-bands-heading">当前参数对应的10档买入金额</h4><div class="table-scroll"><table class="backtest-table"><thead><tr><th>加权K区间</th><th>档位</th><th>买入倍数</th><th>买入金额</th></tr></thead><tbody id="strategy-kd-tiers"></tbody></table></div><p>每档包含下界、不包含上界，100归入顶档。例如K=80归入80–90档，K=79.999归入70–80档。系数按档位取幂后，倍率四舍五入到小数点后1位，再计算买入金额。</p></section>
-      <aside class="strategy-explanation-example"><h4>用一组 K 值算买入金额</h4><p id="strategy-kd-example"></p></aside>
-      <section class="strategy-kd-comparison"><h4>如何与普通定投比较？</h4><p>普通定投每个月买 1N，加权K定投随加权K调整金额，加权K＋恐慌在月度买入之外叠加独立恐慌信号。「各自按规则投入」允许本金不同。「同一供资计划」按五种策略当天的最高资金需求给各账户等额供资，未买入部分留作现金，按假设年化 3% 计息。期末资产包含股票和现金。</p></section>
+      <section class="strategy-kd-bands" aria-labelledby="strategy-kd-bands-heading"><h4 id="strategy-kd-bands-heading" data-i18n="guide.kdBandsHeading">当前参数对应的10档买入金额</h4><div class="table-scroll"><table class="backtest-table"><thead><tr><th data-i18n="guide.kdColRange">加权K区间</th><th data-i18n="guide.kdColTier">档位</th><th data-i18n="guide.kdColMult">买入倍数</th><th data-i18n="guide.kdColAmt">买入金额</th></tr></thead><tbody id="strategy-kd-tiers"></tbody></table></div><p data-i18n="guide.kdBandsNote">每档包含下界、不包含上界，100归入顶档。例如K=80归入80–90档，K=79.999归入70–80档。系数按档位取幂后，倍率四舍五入到小数点后1位，再计算买入金额。</p></section>
+      <aside class="strategy-explanation-example"><h4 data-i18n="guide.kdExampleTitle">用一组 K 值算买入金额</h4><p id="strategy-kd-example"></p></aside>
+      <section class="strategy-kd-comparison"><h4 data-i18n="guide.kdCompHeading">如何与普通定投比较？</h4><p data-i18n="guide.kdCompBody">普通定投每个月买 1N，加权K定投随加权K调整金额，加权K＋恐慌在月度买入之外叠加独立恐慌信号。「各自按规则投入」允许本金不同。「同一供资计划」按五种策略当天的最高资金需求给各账户等额供资，未买入部分留作现金，按假设年化 3% 计息。期末资产包含股票和现金。</p></section>
       <p id="strategy-kd-funding"></p>
     </section>
     <section class="strategy-explanation" id="strategy-fear-panel" role="tabpanel" aria-labelledby="strategy-tab-fear" tabindex="0" hidden>
       <header>
-        <h3>恐慌指数跌破阈值，额外买入一笔</h3>
+        <h3 data-i18n="guide.fearHeading">恐慌指数跌破阈值，额外买入一笔</h3>
         <p id="strategy-fear-parameters"></p>
       </header>
       <ol class="strategy-explanation-steps">
-        <li><span>01 / 确认触发</span><h4>日终指数由达标转为低于阈值</h4><p>比较相邻两条 F&amp;G 日终记录。上一条达到或高于阈值，本次低于阈值，且策略具备触发资格时，加投一次。</p></li>
-        <li><span>02 / 确定投入</span><h4>按设定倍数额外买入</h4><p class="strategy-explanation-formula">加投金额 = N × 加投倍数</p><p>信号日之后的首个交易日开盘买入。默认倍数为 0（不启用恐慌加投），如需启用可设为正整数。</p></li>
-        <li><span>03 / 恢复触发资格</span><h4>等指数回升到阈值加 5</h4><p>触发后进入冷却。指数达到或超过阈值加 5 时，恢复触发资格，等待下一次下穿。</p></li>
-        <li><span>04 / 叠加主策略</span><h4>与月度买入独立累加</h4><p>可叠加到月跌幅金字塔或加权K定投。若两笔订单在同一天成交，当天的买入金额是两笔订单之和。</p></li>
+        <li><span data-i18n="guide.fearStep1Tag">01 / 确认触发</span><h4 data-i18n="guide.fearStep1Title">日终指数由达标转为低于阈值</h4><p data-i18n="guide.fearStep1Body">比较相邻两条 F&amp;G 日终记录。上一条达到或高于阈值，本次低于阈值，且策略具备触发资格时，加投一次。</p></li>
+        <li><span data-i18n="guide.fearStep2Tag">02 / 确定投入</span><h4 data-i18n="guide.fearStep2Title">按设定倍数额外买入</h4><p class="strategy-explanation-formula" data-i18n="guide.fearStep2Formula">加投金额 = N × 加投倍数</p><p data-i18n="guide.fearStep2Body">信号日之后的首个交易日开盘买入。默认倍数为 0（不启用恐慌加投），如需启用可设为正整数。</p></li>
+        <li><span data-i18n="guide.fearStep3Tag">03 / 恢复触发资格</span><h4 data-i18n="guide.fearStep3Title">等指数回升到阈值加 5</h4><p data-i18n="guide.fearStep3Body">触发后进入冷却。指数达到或超过阈值加 5 时，恢复触发资格，等待下一次下穿。</p></li>
+        <li><span data-i18n="guide.fearStep4Tag">04 / 叠加主策略</span><h4 data-i18n="guide.fearStep4Title">与月度买入独立累加</h4><p data-i18n="guide.fearStep4Body">可叠加到月跌幅金字塔或加权K定投。若两笔订单在同一天成交，当天的买入金额是两笔订单之和。</p></li>
       </ol>
-      <aside class="strategy-explanation-example"><h4>从 12 跌到 9，触发一次加投</h4><p>设阈值为 10、倍数为 3，指数从 12 跌到 9 时触发 3N 加投。回升到 15 后恢复触发资格。如果加投成交当天还有一笔 4N 的月度买入，合计买入 7N。</p></aside>
-      <div class="strategy-diagram-toolbar"><button type="button" class="strategy-diagram-original" data-image="fear_dca_logic.svg" aria-label="查看恐慌加投流程图（在新标签页打开）">查看流程图</button></div>
+      <aside class="strategy-explanation-example"><h4 data-i18n="guide.fearExampleTitle">从 12 跌到 9，触发一次加投</h4><p data-i18n="guide.fearExampleBody">设阈值为 10、倍数为 3，指数从 12 跌到 9 时触发 3N 加投。回升到 15 后恢复触发资格。如果加投成交当天还有一笔 4N 的月度买入，合计买入 7N。</p></aside>
+      <div class="strategy-diagram-toolbar"><button type="button" class="strategy-diagram-original" data-image="fear_dca_logic.svg" aria-label="查看恐慌加投流程图（在新标签页打开）" data-i18n="guide.viewFlowchart" data-i18n-attr="aria-label:guide.fearFlowchartAria">查看流程图</button></div>
     </section>
   </dialog>
 

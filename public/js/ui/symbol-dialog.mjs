@@ -3,6 +3,7 @@ import { appEvents, events } from '../services/events.mjs';
 import { SYMBOLS } from '../domain/market.mjs';
 import { invalidateSymbolCache } from '../features/market/chart.mjs';
 import { bindDialogExitFallback } from './dialog-utils.mjs';
+import { isEn } from '../i18n/index.mjs';
 
 export async function initSymbolDialog({ deploymentInfo } = {}) {
   const $ = id => document.getElementById(id);
@@ -36,8 +37,8 @@ export async function initSymbolDialog({ deploymentInfo } = {}) {
       row.append(label);
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = '删除';
-      button.setAttribute('aria-label', '删除 ' + symbol);
+      button.textContent = isEn() ? 'Remove' : '删除';
+      button.setAttribute('aria-label', (isEn() ? 'Remove ' : '删除 ') + symbol);
       button.disabled = busy;
       button.addEventListener('click', () => remove(symbol));
       row.append(button);
@@ -61,7 +62,9 @@ export async function initSymbolDialog({ deploymentInfo } = {}) {
       method, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ symbol })
     });
-    if (response.status === 405) throw Error('本地服务尚未更新，请停止旧服务并重新运行 start.cmd，再刷新页面后重试');
+    if (response.status === 405) throw Error(isEn()
+      ? 'Local server needs restart; stop the old process, run npm start, and refresh.'
+      : '本地服务尚未更新，请停止旧服务并重新运行 start.cmd，再刷新页面后重试');
     const result = await parseJson(response);
     if (!response.ok) throw Error(result?.error || fallbackError);
     if (!result || !Array.isArray(result.symbols) || (method === 'POST' && !result.symbol)) {
@@ -72,13 +75,13 @@ export async function initSymbolDialog({ deploymentInfo } = {}) {
   async function remove(symbol) {
     if (busy) return;
     setBusy(true);
-    message.textContent = '正在删除 ' + symbol + '…';
+    message.textContent = isEn() ? `Removing ${symbol}…` : '正在删除 ' + symbol + '…';
     try {
-      const result = await requestSymbols('DELETE', symbol, '删除失败，请稍后重试');
+      const result = await requestSymbols('DELETE', symbol, isEn() ? 'Failed to remove ticker; try again later' : '删除失败，请稍后重试');
       invalidateSymbolCache(symbol);
       sync(result.symbols);
       appEvents.dispatchEvent(new Event(events.sourceHealth));
-      message.textContent = symbol + ' 已删除';
+      message.textContent = isEn() ? `${symbol} removed` : symbol + ' 已删除';
     } catch (error) {
       message.textContent = error.message;
     } finally {
@@ -94,9 +97,9 @@ export async function initSymbolDialog({ deploymentInfo } = {}) {
     const response = await fetch('./data/custom-symbols.json', { cache: 'no-store' });
     if (response.ok) sync(await response.json());
     else if (response.status === 404) sync([]);
-    else throw Error('无法读取标的列表');
+    else throw Error(isEn() ? 'Unable to load ticker list' : '无法读取标的列表');
   } catch {
-    message.textContent = '自定义标的列表读取失败，请刷新页面后重试。';
+    message.textContent = isEn() ? 'Failed to load custom tickers; refresh and try again.' : '自定义标的列表读取失败，请刷新页面后重试。';
   }
   $('add-symbol').addEventListener('click', () => dialog.showModal());
   bindDialogExitFallback(dialog);
@@ -106,13 +109,13 @@ export async function initSymbolDialog({ deploymentInfo } = {}) {
     const symbol = input.value.trim().toUpperCase();
     input.value = symbol;
     if (Array.from(select.options).some(option => option.value === symbol)) {
-      message.textContent = symbol + ' 已在标的列表中';
+      message.textContent = isEn() ? `${symbol} is already in your ticker list` : symbol + ' 已在标的列表中';
       return;
     }
     setBusy(true);
-    message.textContent = '正在获取 ' + symbol + ' 完整历史行情，请稍候…';
+    message.textContent = isEn() ? `Fetching full history for ${symbol}…` : '正在获取 ' + symbol + ' 完整历史行情，请稍候…';
     try {
-      const result = await requestSymbols('POST', symbol, '添加失败，请稍后重试');
+      const result = await requestSymbols('POST', symbol, isEn() ? 'Failed to add ticker; try again later' : '添加失败，请稍后重试');
       invalidateSymbolCache(result.symbol);
       sync(result.symbols);
       appEvents.dispatchEvent(new Event(events.sourceHealth));
@@ -120,7 +123,7 @@ export async function initSymbolDialog({ deploymentInfo } = {}) {
       select.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { forceRefresh: true } }));
       input.value = '';
       $('floating-charts-symbol').value = result.symbol;
-      message.textContent = result.symbol + ' 已添加';
+      message.textContent = isEn() ? `${result.symbol} added` : result.symbol + ' 已添加';
     } catch (error) {
       message.textContent = error.message;
     } finally {

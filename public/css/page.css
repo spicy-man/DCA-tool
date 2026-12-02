@@ -22,6 +22,14 @@
   --border: #dfe5eb;
 }
 
+html.i18n-loading body {
+  visibility: hidden;
+}
+
+[data-locale="en"] [data-zh-only] {
+  display: none !important;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -90,10 +98,12 @@
 .allocation-symbol-label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .allocation-weight-wrap { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #607487; }
 .allocation-weight-wrap::before { content: '配比'; color: #35434e; }
+[data-locale="en"] .allocation-weight-wrap::before { content: 'Weight'; }
 .allocation-weight-input { width: 68px; height: 30px; padding: 0 7px; border: 1px solid var(--border); border-radius: 4px; font: inherit; font-size: 12px; color: #35434e; text-align: right; font-variant-numeric: tabular-nums; }
 .allocation-preview { font-size: 12px; color: #607487; text-align: right; white-space: nowrap; }
 .allocation-fear-count { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #607487; white-space: nowrap; }
 .allocation-fear-count::before { content: '恐慌加投'; color: #35434e; }
+[data-locale="en"] .allocation-fear-count::before { content: 'Fear Buy'; }
 .allocation-fear-count input { width: 58px; height: 30px; padding: 0 7px; text-align: right; }
 .allocation-fear-count input:disabled { background: #f1f3f5; color: #7d8994; }
 .allocation-list-heading { margin: 20px 0 0; font-size: 14px; }
@@ -124,6 +134,7 @@
   .allocation-preview { grid-area: preview; white-space: normal; overflow-wrap: anywhere; }
   .allocation-weight-wrap { grid-area: weight; gap: 4px; color: #35434e; font-size: 12px; white-space: nowrap; }
   .allocation-weight-wrap::before { content: '配比'; font-weight: 600; }
+  [data-locale="en"] .allocation-weight-wrap::before { content: 'Weight'; font-weight: 600; }
   .allocation-weight-input { width: 56px; height: 40px; padding: 0 5px; font-size: 16px; background: #fff; }
   .allocation-fear-count { grid-area: count; justify-self: end; font-size: 12px; }
   .allocation-fear-count input { width: 52px; height: 40px; padding: 0 5px; font-size: 16px; background: #fff; }
@@ -1244,7 +1255,7 @@ footer {
 
 .note-attribution {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   flex-wrap: wrap;
   gap: 5px 12px;
   font-size: 10px;
@@ -1253,8 +1264,9 @@ footer {
 }
 
 .note-attribution a {
-  font-size: 9px;
+  font-size: inherit;
   color: #83929b;
+  white-space: nowrap;
 }
 
 .note-attribution a:hover {
@@ -1541,6 +1553,17 @@ footer {
     margin-bottom: 5px;
   }
 
+  [data-locale="en"] .price-title-row {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+
+  [data-locale="en"] .price-title-row .symbol-control {
+    flex: 1 0 172px;
+    min-width: min(172px, 100%);
+    max-width: 100%;
+  }
+
   .price-title-row .symbol-control select {
     min-width: 0;
     max-width: 100%;
@@ -1549,6 +1572,10 @@ footer {
     padding-top: 7px;
     padding-bottom: 7px;
     font-size: 12px;
+  }
+
+  [data-locale="en"] .price-title-row .symbol-control select {
+    min-width: min(172px, 100%);
   }
 
   .price-card .chart-heading>div:first-child {
@@ -1846,6 +1873,21 @@ footer {
     min-height: 30px;
     line-height: 18px;
     padding: 5px 20px 5px 8px;
+  }
+
+  [data-locale="en"] .price-card .price-title-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  [data-locale="en"] .price-card .price-title-row .symbol-control {
+    flex: 1 0 172px;
+    min-width: min(172px, 100%);
+    max-width: 100%;
+  }
+
+  [data-locale="en"] .price-card .price-title-row .symbol-control select {
+    min-width: min(172px, 100%);
   }
 
   .price-card #add-symbol {

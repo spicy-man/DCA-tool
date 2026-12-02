@@ -67,7 +67,8 @@
   }
 
   .masthead .welcome-help,
-  .masthead .channel-nav-link {
+  .masthead .channel-nav-link,
+  .masthead .lang-toggle {
     height: 26px;
     padding: 0 7px;
     font-size: 11px;
@@ -97,9 +98,11 @@
   flex-shrink: 0;
 }
 
-.channel-nav-link {
+.channel-nav-link,
+.lang-toggle {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   height: 28px;
   padding: 0 9px;
@@ -107,15 +110,32 @@
   border-radius: 4px;
   background: #fff;
   color: var(--navy);
+  font: inherit;
   font-size: 11px;
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
-.channel-nav-link:hover {
+.channel-nav-link:hover,
+.lang-toggle:hover {
   border-color: #9aaeba;
   text-decoration: none;
+}
+
+.lang-toggle:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.channel-header-actions {
+  gap: 10px;
+}
+
+.channel-header-actions .channel-back {
+  margin-left: 0;
 }
 
 .version-badge {

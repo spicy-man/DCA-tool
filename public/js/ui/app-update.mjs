@@ -1,4 +1,5 @@
 import { getDeploymentInfo } from '../services/data-client.mjs';
+import { isEn } from '../i18n/index.mjs';
 
 const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -66,13 +67,13 @@ export function createAppUpdateWatcher({
       const reloadButton = doc.createElement('button');
       reloadButton.type = 'button';
       reloadButton.className = 'app-update-reload';
-      reloadButton.textContent = '立即更新';
+      reloadButton.textContent = isEn() ? 'Refresh Now' : '立即更新';
       reloadButton.addEventListener('click', () => reload());
 
       const dismissButton = doc.createElement('button');
       dismissButton.type = 'button';
       dismissButton.className = 'app-update-dismiss';
-      dismissButton.textContent = '稍后';
+      dismissButton.textContent = isEn() ? 'Later' : '稍后';
       dismissButton.addEventListener('click', () => {
         dismissedVersion = banner.dataset?.version || nextVersion;
         banner.hidden = true;
@@ -83,7 +84,9 @@ export function createAppUpdateWatcher({
       mountBanner(doc, banner);
     }
     if (banner.dataset) banner.dataset.version = nextVersion;
-    textNode.textContent = `发现新版本 v${nextVersion}，刷新后生效。`;
+    textNode.textContent = isEn()
+      ? `New version v${nextVersion} available. Refresh to update.`
+      : `发现新版本 v${nextVersion}，刷新后生效。`;
     banner.hidden = false;
   }
 

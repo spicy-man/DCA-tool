@@ -15,6 +15,7 @@ import { downloadCSV, formatCSV } from '../../ui/download.mjs';
 import { formatMoney } from '../../ui/format.mjs';
 import { tooltipContent, positionTooltip } from '../../ui/tooltip.mjs';
 import { initAllocationDialog } from './allocation-dialog.mjs';
+import { isEn, strategyName } from '../../i18n/index.mjs';
 import {
   activeSymbol,
   getAllocationState,
@@ -129,85 +130,141 @@ export function updateSignals(data, nextRange, { syncBacktest = true, seedStore 
 
   current = activeParams.enabled && nextRange.frequency === 'daily' ? allCurrent : [];
   candleMap = new Map(data.rows.map(r => [r.date, r]));
+  const en = isEn();
+  const stratLabel = en ? strategyName(viewStrategy) : SIGNAL_STRATEGIES[viewStrategy];
   $('signal-note').textContent =
     nextRange.frequency !== 'daily'
-      ? '买入信号仅在 1 日 K 线显示'
+      ? (en ? 'Buy signals display on Daily charts only' : '买入信号仅在 1 日 K 线显示')
       : !activeParams.enabled
-        ? '买入信号已隐藏'
+        ? (en ? 'Buy signals hidden' : '买入信号已隐藏')
         : activeParams.baseAmount === 0
-          ? '当前标的 1N = 0.00，不生成买入信号'
-          : `当前区间 ${allCurrent.length} 笔 · ${SIGNAL_STRATEGIES[viewStrategy]} · 每月 ${activeParams.buyDay} 日` +
-            (['combined', 'kdFear'].includes(viewStrategy)
-              ? (activeParams.fearEnabled ? ` + F&G 跌破 ${activeParams.fearThreshold}` : '（未启用恐慌加投）')
-              : '');
+          ? (en ? 'Base N is 0.00; no buy signals generated' : '当前标的 1N = 0.00，不生成买入信号')
+          : en
+            ? `${allCurrent.length} signals in range · ${stratLabel} · Day ${activeParams.buyDay} monthly` +
+              (['combined', 'kdFear'].includes(viewStrategy)
+                ? (activeParams.fearEnabled ? ` + F&G < ${activeParams.fearThreshold}` : ' (Fear overlay off)')
+                : '')
+            : `当前区间 ${allCurrent.length} 笔 · ${stratLabel} · 每月 ${activeParams.buyDay} 日` +
+              (['combined', 'kdFear'].includes(viewStrategy)
+                ? (activeParams.fearEnabled ? ` + F&G 跌破 ${activeParams.fearThreshold}` : '（未启用恐慌加投）')
+                : '');
   const usesKD = viewStrategy === 'kdFear';
-  $('strategy-heading').textContent = SIGNAL_STRATEGIES[viewStrategy] + '买入信号';
+  $('strategy-heading').textContent = en ? `${stratLabel} Signals` : stratLabel + '买入信号';
   $('signal-pyramid-explanation').hidden = usesKD;
-  $('signal-strategy-rule').textContent = usesKD
-    ? '按已收盘周线加权K分档，恐慌信号独立加投。月度信号收盘确认后，在下一可用交易日开盘成交。'
-    : '月跌幅金字塔与恐慌加投独立累加。月度按信号日展示，在下一可用交易日开盘成交。';
+  $('signal-strategy-rule').textContent = en
+    ? (usesKD
+        ? 'Scales monthly buys by completed-week Weighted K; Fear signals stack independently. Monthly signals confirm at close and fill next open.'
+        : 'Dip Pyramid DCA and Fear Buy-the-Dip stack independently. Signals display on trigger date and fill at the next trading day\'s open.')
+    : (usesKD
+        ? '按已收盘周线加权K分档，恐慌信号独立加投。月度信号收盘确认后，在下一可用交易日开盘成交。'
+        : '月跌幅金字塔与恐慌加投独立累加。月度按信号日展示，在下一可用交易日开盘成交。');
   renderSignalTable();
 }
 
 export function signalTooltipRows(signal) {
   if (Array.isArray(signal)) return signal.flatMap(signalTooltipRows);
+  const en = isEn();
   const amountFormatted = formatMoney(signal.amount);
   if (signal.type === 'fear') {
-    return [
-      ['信号类型', '恐慌加投'],
-      ['指数信号日', signal.signalDate],
-      ['F&G 下穿', signal.previousScore.toFixed(2) + ' → ' + signal.score.toFixed(2)],
-      ['触发 / 重置', signal.fearThreshold + ' / ' + signal.rearmThreshold],
-      ['买入（N）', signal.multiple + 'N'],
-      ['投入金额', amountFormatted]
-    ];
+    return en
+      ? [
+          ['Signal Type', 'Fear Buy-the-Dip'],
+          ['F&G Date', signal.signalDate],
+          ['F&G Cross', signal.previousScore.toFixed(2) + ' → ' + signal.score.toFixed(2)],
+          ['Trigger / Rearm', signal.fearThreshold + ' / ' + signal.rearmThreshold],
+          ['Size (N)', signal.multiple + 'N'],
+          ['Amount', amountFormatted]
+        ]
+      : [
+          ['信号类型', '恐慌加投'],
+          ['指数信号日', signal.signalDate],
+          ['F&G 下穿', signal.previousScore.toFixed(2) + ' → ' + signal.score.toFixed(2)],
+          ['触发 / 重置', signal.fearThreshold + ' / ' + signal.rearmThreshold],
+          ['买入（N）', signal.multiple + 'N'],
+          ['投入金额', amountFormatted]
+        ];
   }
   if (signal.strategy === 'regular') {
-    return [
-      ['信号类型', '普通定投'],
-      ['定投所属月份', signal.scheduledMonth],
-      ['计划定投日', signal.scheduledDate],
-      ['买入（N）', '1N'],
-      ['投入金额', amountFormatted],
-      ['成交口径', '信号收盘后，下一交易日开盘']
-    ];
+    return en
+      ? [
+          ['Signal Type', 'Regular DCA'],
+          ['Plan Month', signal.scheduledMonth],
+          ['Scheduled Date', signal.scheduledDate],
+          ['Size (N)', '1N'],
+          ['Amount', amountFormatted],
+          ['Execution', 'Confirm at close, fill next open']
+        ]
+      : [
+          ['信号类型', '普通定投'],
+          ['定投所属月份', signal.scheduledMonth],
+          ['计划定投日', signal.scheduledDate],
+          ['买入（N）', '1N'],
+          ['投入金额', amountFormatted],
+          ['成交口径', '信号收盘后，下一交易日开盘']
+        ];
   }
   if (signal.strategy === 'kd') {
-    return [
-      ['信号类型', '加权K定投'],
-      ['定投所属月份', signal.scheduledMonth],
-      ['计划定投日', signal.scheduledDate],
-      ['使用的周收盘', signal.signalWeek ?? '无已完成周线'],
-      ['月K', signal.monthK?.toFixed(2) ?? '—'],
-      ['季度K', signal.quarterK?.toFixed(2) ?? '—'],
-      ['加权K', signal.weightedK?.toFixed(2) ?? '—'],
-      ['买入（N）', formatMultiple(signal.multiple) + 'N'],
-      ['投入金额', amountFormatted],
-      ['成交口径', '信号收盘后，下一交易日开盘']
-    ];
+    return en
+      ? [
+          ['Signal Type', 'Weighted K DCA'],
+          ['Plan Month', signal.scheduledMonth],
+          ['Scheduled Date', signal.scheduledDate],
+          ['Weekly Bar', signal.signalWeek ?? 'No completed weeks'],
+          ['Monthly K', signal.monthK?.toFixed(2) ?? '—'],
+          ['Quarterly K', signal.quarterK?.toFixed(2) ?? '—'],
+          ['Weighted K', signal.weightedK?.toFixed(2) ?? '—'],
+          ['Size (N)', formatMultiple(signal.multiple) + 'N'],
+          ['Amount', amountFormatted],
+          ['Execution', 'Confirm at close, fill next open']
+        ]
+      : [
+          ['信号类型', '加权K定投'],
+          ['定投所属月份', signal.scheduledMonth],
+          ['计划定投日', signal.scheduledDate],
+          ['使用的周收盘', signal.signalWeek ?? '无已完成周线'],
+          ['月K', signal.monthK?.toFixed(2) ?? '—'],
+          ['季度K', signal.quarterK?.toFixed(2) ?? '—'],
+          ['加权K', signal.weightedK?.toFixed(2) ?? '—'],
+          ['买入（N）', formatMultiple(signal.multiple) + 'N'],
+          ['投入金额', amountFormatted],
+          ['成交口径', '信号收盘后，下一交易日开盘']
+        ];
   }
-  return [
-    ['信号类型', '月度定投'],
-    ['定投所属月份', signal.scheduledMonth],
-    ['计划定投日', signal.scheduledDate],
-    ['近月高点', signal.monthHigh.toFixed(2)],
-    ['距高点回撤', (signal.drawdown * 100).toFixed(2) + '%'],
-    ['买入（N）', signal.multiple + 'N'],
-    ['投入金额', amountFormatted]
-  ];
+  return en
+    ? [
+        ['Signal Type', 'Monthly DCA'],
+        ['Plan Month', signal.scheduledMonth],
+        ['Scheduled Date', signal.scheduledDate],
+        ['1M Rolling High', signal.monthHigh.toFixed(2)],
+        ['Drawdown', (signal.drawdown * 100).toFixed(2) + '%'],
+        ['Size (N)', signal.multiple + 'N'],
+        ['Amount', amountFormatted]
+      ]
+    : [
+        ['信号类型', '月度定投'],
+        ['定投所属月份', signal.scheduledMonth],
+        ['计划定投日', signal.scheduledDate],
+        ['近月高点', signal.monthHigh.toFixed(2)],
+        ['距高点回撤', (signal.drawdown * 100).toFixed(2) + '%'],
+        ['买入（N）', signal.multiple + 'N'],
+        ['投入金额', amountFormatted]
+      ];
 }
 
 export function showMarketTooltip(tip, row, { x, y, width, symbol, frequency, signal = signalForDate(row.date) }) {
+  const en = isEn();
   tooltipContent(tip, {
     title: symbol + ' · ' + row.date,
     rows: [
-      ['开盘价', row.open.toFixed(2)],
-      ['最高价', row.high.toFixed(2)],
-      ['最低价', row.low.toFixed(2)],
-      ['收盘价', row.close.toFixed(2)],
+      [en ? 'Open' : '开盘价', row.open.toFixed(2)],
+      [en ? 'High' : '最高价', row.high.toFixed(2)],
+      [en ? 'Low' : '最低价', row.low.toFixed(2)],
+      [en ? 'Close' : '收盘价', row.close.toFixed(2)],
       ...(signal ? signalTooltipRows(signal) : [])
     ],
-    footer: '前复权 · ' + (frequency === 'daily' ? '日线' : frequency === 'weekly' ? '周线' : '月线')
+    footer: en
+      ? 'Adjusted · ' + (frequency === 'daily' ? 'Daily' : frequency === 'weekly' ? 'Weekly' : 'Monthly')
+      : '前复权 · ' + (frequency === 'daily' ? '日线' : frequency === 'weekly' ? '周线' : '月线')
   });
   positionTooltip(tip, x, y, width);
 }
@@ -260,7 +317,9 @@ export function drawSignalMarkers(frame) {
     marker.dataset.multiple = p.signal.multiple;
     marker.setAttribute(
       'aria-label',
-      `${p.signal.date} ${signalName(p.signal)} 买入 ${formatMultiple(p.signal.multiple)}N，${p.signal.amount.toFixed(2)}`
+      isEn()
+        ? `${p.signal.date} ${p.signal.type === 'fear' ? 'Fear Buy' : p.signal.strategy === 'kd' ? 'Weighted K' : 'Monthly Dip'} buy ${formatMultiple(p.signal.multiple)}N, $${p.signal.amount.toFixed(2)}`
+        : `${p.signal.date} ${signalName(p.signal)} 买入 ${formatMultiple(p.signal.multiple)}N，${p.signal.amount.toFixed(2)}`
     );
     marker.style.left = p.x + 'px';
     marker.style.top = (floating
@@ -292,6 +351,7 @@ export function drawSignalMarkers(frame) {
 
 function renderSignalTable() {
   if (!$('signal-table').closest('details').open) return;
+  const en = isEn();
   $('signal-table').replaceChildren(
     ...allCurrent
       .slice()
@@ -301,15 +361,18 @@ function renderSignalTable() {
         const metricLabel = signal.type === 'fear'
           ? '—'
           : signal.strategy === 'kd'
-            ? '加权K ' + (signal.weightedK?.toFixed(2) ?? '无周线，按1N')
+            ? (en ? 'Weighted K ' : '加权K ') + (signal.weightedK?.toFixed(2) ?? (en ? 'No weekly bar, 1N' : '无周线，按1N'))
             : signal.strategy === 'regular'
-              ? '固定1N'
+              ? (en ? 'Fixed 1N' : '固定1N')
               : (signal.drawdown * 100).toFixed(2) + '%';
+        const typeLabel = signal.type === 'fear'
+          ? (en ? 'Fear Buy · F&G ' : '恐慌加投 · F&G ') + signal.score.toFixed(2)
+          : (en
+              ? (signal.strategy === 'kd' ? 'Weighted K' : signal.strategy === 'regular' ? 'Regular' : 'Monthly Dip')
+              : signalName(signal)) + ' · ' + signal.scheduledMonth;
         const cells = [
           signal.date,
-          signal.type === 'fear'
-            ? '恐慌加投 · F&G ' + signal.score.toFixed(2)
-            : signalName(signal) + ' · ' + signal.scheduledMonth,
+          typeLabel,
           metricLabel,
           formatMultiple(signal.multiple) + 'N',
           formatMoney(signal.amount)
@@ -323,10 +386,13 @@ function renderSignalTable() {
       })
   );
   const totalAmount = formatMoney(allCurrent.reduce((sum, s) => sum + s.amount, 0));
-  $('signal-total').textContent = `当前区间 ${allCurrent.length} 笔 · 合计 ${totalAmount}`;
+  $('signal-total').textContent = en
+    ? `${allCurrent.length} signals in range · Total ${totalAmount}`
+    : `当前区间 ${allCurrent.length} 笔 · 合计 ${totalAmount}`;
 }
 
 function apply() {
+  const en = isEn();
   const rawBaseAmount = String($('base-amount').value ?? '').trim();
   const rawFearInput = String($('fear-buy-count').value ?? '').trim();
   const buyDay = Number($('buy-day').value);
@@ -334,19 +400,21 @@ function apply() {
   const fearThreshold = Number($('fear-threshold').value);
   const rawFearCount = Number(rawFearInput);
   if (!Number.isInteger(buyDay) || buyDay < 1 || buyDay > 31) {
-    $('signal-error').textContent = '定投日须为 1–31 的整数';
+    $('signal-error').textContent = en ? 'Monthly DCA Day must be an integer from 1 to 31' : '定投日须为 1–31 的整数';
     return;
   }
   if (!rawBaseAmount || !validBaseAmount(baseAmount)) {
-    $('signal-error').textContent = 'N 请输入 0 或不小于 0.01 的有效金额';
+    $('signal-error').textContent = en ? 'Enter 0 or a valid amount ≥ 0.01 for N' : 'N 请输入 0 或不小于 0.01 的有效金额';
     return;
   }
   if (!Number.isFinite(fearThreshold) || fearThreshold <= 0 || fearThreshold > 95) {
-    $('signal-error').textContent = 'F&G 阈值请输入大于 0 且不超过 95 的数值';
+    $('signal-error').textContent = en ? 'Fear Threshold must be > 0 and ≤ 95' : 'F&G 阈值请输入大于 0 且不超过 95 的数值';
     return;
   }
   if (!rawFearInput || (rawFearCount !== 0 && !validFearBuyCount(rawFearCount, baseAmount))) {
-    $('signal-error').textContent = '恐慌加投倍数须为 0（不启用）或不小于 1 的整数，且加投金额须在可计算范围内';
+    $('signal-error').textContent = en
+      ? 'Fear Multiplier must be 0 (off) or an integer ≥ 1 within computable range'
+      : '恐慌加投倍数须为 0（不启用）或不小于 1 的整数，且加投金额须在可计算范围内';
     return;
   }
   $('signal-error').textContent = '';
@@ -399,6 +467,11 @@ export function initStrategyOverlay({ includeSubmodules = true } = {}) {
   $('price-tooltip').addEventListener('pointerleave', () => { $('price-tooltip').hidden = true; });
   $('signal-table').closest('details').addEventListener('toggle', renderSignalTable);
 
+  if (isEn() && $('buy-day')?.options) {
+    for (const option of Array.from($('buy-day').options)) {
+      option.textContent = option.value;
+    }
+  }
   $('fear-threshold').value = initialParams.fearThreshold;
   $('fear-buy-count').value = initialParams.fearEnabled ? initialParams.fearBuyCount : 0;
   $('buy-day').value = initialParams.buyDay;
