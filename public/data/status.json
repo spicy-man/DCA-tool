@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "checkedAt": "2026-12-03T20:59:04.343Z",
-  "expectedDate": "2026-12-02",
+  "checkedAt": "2026-12-03T21:34:00.065Z",
+  "expectedDate": "2026-12-03",
   "requestedSources": [
     "Fear & Greed",
     "SPY",
@@ -20,64 +20,64 @@
       "source": "CNN",
       "ok": true,
       "fresh": true,
-      "expectedDate": "2026-12-02",
-      "checkedAt": "2026-12-03T20:59:04.343Z",
-      "lastSuccessAt": "2026-12-03T20:59:04.343Z"
+      "expectedDate": "2026-12-03",
+      "checkedAt": "2026-12-03T21:34:00.065Z",
+      "lastSuccessAt": "2026-12-03T21:34:00.065Z"
     },
     {
       "symbol": "SPY",
-      "date": "2026-12-02",
-      "count": 8519,
+      "date": "2026-12-03",
+      "count": 8520,
       "source": "Yahoo Finance",
       "ok": true,
       "fresh": true,
-      "expectedDate": "2026-12-02",
-      "checkedAt": "2026-12-03T20:59:04.343Z",
-      "lastSuccessAt": "2026-12-03T20:59:04.343Z"
+      "expectedDate": "2026-12-03",
+      "checkedAt": "2026-12-03T21:34:00.065Z",
+      "lastSuccessAt": "2026-12-03T21:34:00.065Z"
     },
     {
       "symbol": "QQQ",
-      "date": "2026-12-02",
-      "count": 6977,
+      "date": "2026-12-03",
+      "count": 6978,
       "source": "Yahoo Finance",
       "ok": true,
       "fresh": true,
-      "expectedDate": "2026-12-02",
-      "checkedAt": "2026-12-03T20:59:04.343Z",
-      "lastSuccessAt": "2026-12-03T20:59:04.343Z"
+      "expectedDate": "2026-12-03",
+      "checkedAt": "2026-12-03T21:34:00.065Z",
+      "lastSuccessAt": "2026-12-03T21:34:00.065Z"
     },
     {
       "symbol": "VGT",
-      "date": "2026-12-02",
-      "count": 5747,
+      "date": "2026-12-03",
+      "count": 5748,
       "source": "Yahoo Finance",
       "ok": true,
       "fresh": true,
-      "expectedDate": "2026-12-02",
-      "checkedAt": "2026-12-03T20:59:04.343Z",
-      "lastSuccessAt": "2026-12-03T20:59:04.343Z"
+      "expectedDate": "2026-12-03",
+      "checkedAt": "2026-12-03T21:34:00.065Z",
+      "lastSuccessAt": "2026-12-03T21:34:00.065Z"
     },
     {
       "symbol": "SMH",
-      "date": "2026-12-02",
-      "count": 3759,
+      "date": "2026-12-03",
+      "count": 3760,
       "source": "Yahoo Finance",
       "ok": true,
       "fresh": true,
-      "expectedDate": "2026-12-02",
-      "checkedAt": "2026-12-03T20:59:04.343Z",
-      "lastSuccessAt": "2026-12-03T20:59:04.343Z"
+      "expectedDate": "2026-12-03",
+      "checkedAt": "2026-12-03T21:34:00.065Z",
+      "lastSuccessAt": "2026-12-03T21:34:00.065Z"
     },
     {
       "symbol": "BRK-B",
-      "date": "2026-12-02",
-      "count": 7691,
+      "date": "2026-12-03",
+      "count": 7692,
       "source": "Yahoo Finance",
       "ok": true,
       "fresh": true,
-      "expectedDate": "2026-12-02",
-      "checkedAt": "2026-12-03T20:59:04.343Z",
-      "lastSuccessAt": "2026-12-03T20:59:04.343Z"
+      "expectedDate": "2026-12-03",
+      "checkedAt": "2026-12-03T21:34:00.065Z",
+      "lastSuccessAt": "2026-12-03T21:34:00.065Z"
     }
   ]
 }
