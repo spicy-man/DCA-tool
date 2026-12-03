@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checkedAt": "2026-12-03T11:53:28.626Z",
+  "checkedAt": "2026-12-03T17:17:58.838Z",
   "expectedDate": "2026-12-02",
   "requestedSources": [
     "Fear & Greed"
@@ -16,8 +16,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-12-02",
-      "checkedAt": "2026-12-03T11:53:28.626Z",
-      "lastSuccessAt": "2026-12-03T11:53:28.626Z"
+      "checkedAt": "2026-12-03T17:17:58.838Z",
+      "lastSuccessAt": "2026-12-03T17:17:58.838Z"
     },
     {
       "symbol": "SPY",
