@@ -318,7 +318,8 @@ test('组合使用完整复盘前行情，刷新时丢弃旧请求并等待新�
   const newerRows = [...freshRows, { ...rows[0], date: '2025-04-03' }];
   spyRequests[3].resolve({ ok: true, json: async () => ({ ...data, symbol: 'SPY', rows: newerRows }) });
   await new Promise(resolve => setImmediate(resolve));
-  assert.match($('allocation-backtest-period').textContent, /2025-04-03/);
+  assert.equal($('allocation-backtest-wrap').hidden, false);
+  assert.match($('allocation-backtest-period').textContent, /2025-01-02 — 2025-02-03/);
 });
 
 test('K 线图与回测曲线图右下角对数切换按钮各自生效并记住偏好', t => {
@@ -1283,7 +1284,8 @@ test('market-store 快照优先且拦截陈旧在途请求；切策略不回写�
   assert.deepEqual(downloaded, ['SPY-combined-dca-signals.csv', 'SPY-kdFear-dca-signals.csv']);
 });
 
-test('allocation-dialog 0x恐慌且缺少情绪数据时展示全历史测算，清零或切换时重置统计标签', async t => {
+test('allocation-dialog 关闭恐慌时可回测，开启后区分缺少情绪与无重叠区间', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const store = await import('../public/js/services/market-store.mjs');
   const { initAllocationDialog } = await import('../public/js/features/strategy/allocation-dialog.mjs');
   const $ = dom(t);
@@ -1321,27 +1323,27 @@ test('allocation-dialog 0x恐慌且缺少情绪数据时展示全历史测算，
   store.setMarketSnapshot('SPY', { symbol: 'SPY', anchorDate: '2009-12-15', fetchedAt: '2009-12-15T00:00:00Z', rows });
   setSignalSentiment([]);
   $('allocation-open').listeners.click();
-  assert.equal($('allocation-average-label').textContent, '月均买入（全历史）');
-  assert.equal($('allocation-peak-label').textContent, '单月最大买入（全历史）');
   assert.notEqual($('allocation-estimate-average').textContent, '暂无数据');
   assert.match($('allocation-backtest-period').textContent, /2009-01-02/);
 
-  // 启用恐慌加投（>0）且情绪为空时，标签切到 FNG 起始至今并提示等待情绪数据
   const listRows = $('allocation-list').children;
   const weightInput = listRows[0].children[1].children[0];
   const fearInput = listRows[0].children[3].children[0];
   fearInput.value = '2';
   fearInput.listeners.input();
-  await new Promise(resolve => setTimeout(resolve, 180));
-  assert.equal($('allocation-average-label').textContent, '月均买入（FNG 起始至今）');
-  assert.equal($('allocation-peak-label').textContent, '单月最大买入（FNG 起始至今）');
+  t.mock.timers.tick(150);
   assert.equal($('allocation-estimate-average').textContent, '暂无数据');
+  assert.match($('allocation-estimate-note').textContent, /等待恐慌指数/);
 
-  // 将配比清零进入提前 return 分支时，标签须复位回全历史
+  setSignalSentiment([{ date: '2011-01-03', score: 60 }]);
+  fearInput.listeners.input();
+  t.mock.timers.tick(150);
+  assert.match($('allocation-estimate-note').textContent, /没有共同的可回测区间/);
+  assert.equal($('allocation-backtest-wrap').hidden, true);
+
   weightInput.value = '0';
   weightInput.listeners.input();
-  await new Promise(resolve => setTimeout(resolve, 180));
-  assert.equal($('allocation-average-label').textContent, '月均买入（全历史）');
-  assert.equal($('allocation-peak-label').textContent, '单月最大买入（全历史）');
+  t.mock.timers.tick(150);
+  assert.match($('allocation-estimate-average').textContent, /0\.00/);
   $('allocation-cancel').listeners.click();
 });

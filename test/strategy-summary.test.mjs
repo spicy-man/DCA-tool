@@ -253,6 +253,34 @@ test('组合年度峰值合计各标的成交金额，跨年成交归入次年',
   assert.deepEqual(funding.peakYears, ['2026']);
 });
 
+test('组合资金与回测共用投入标的的重叠区间，起点保留跨界成交', () => {
+  const items = [
+    { symbol: 'SPY', rows: market(['2026-01-02', '2026-01-05', '2026-02-02', '2026-02-03', '2026-03-02', '2026-03-03']), baseAmount: 100, fearBuyCount: 0 },
+    { symbol: 'SMH', rows: market(['2026-02-03', '2026-03-02']), baseAmount: 50, fearBuyCount: 0 },
+    { symbol: 'QQQ', rows: market(['2026-04-01']), baseAmount: 0, fearBuyCount: 1 }
+  ];
+  const funding = summarizePortfolioFunding({ items, sentiment: [], mode: 'actual' });
+  assert.equal(funding.start, '2026-02-03');
+  assert.equal(funding.end, '2026-03-02');
+  assert.equal(funding.months, 2);
+  assert.equal(funding.backtest.start, funding.start);
+  assert.equal(funding.backtest.end, funding.end);
+  const regular = funding.backtest.results.find(result => result.id === 'regular');
+  assert.deepEqual(regular.curve.map(({ date }) => date), ['2026-02-03', '2026-03-02']);
+  assert.equal(regular.curve[0].invested, 100);
+  assert.equal(funding.total, funding.backtest.results.find(result => result.id === 'combined').monthlyBought);
+
+  const withFear = [items[0], { ...items[1], fearBuyCount: 1 }];
+  for (const [date, start] of [['2026-01-02', '2026-02-03'], ['2026-02-28', '2026-03-02']]) {
+    const clipped = summarizePortfolioFunding({ items: withFear, sentiment: [{ date, score: 60 }] });
+    assert.equal(clipped.start, start);
+    assert.equal(clipped.backtest.start, start);
+    assert.equal(clipped.end, '2026-03-02');
+  }
+  assert.equal(summarizePortfolioFunding({ items: withFear, sentiment: [{ date: '2026-03-03', score: 60 }] }), null);
+  assert.equal(summarizePortfolioFunding({ items: [items[0], { ...items[1], rows: market(['2026-04-01']) }] }), null);
+});
+
 test('组合方案切换使预算和峰值跟随跌幅＋恐慌或KD＋恐慌，回测仍保留全部策略', () => {
   const rows=['2024-01-02','2024-01-03','2024-01-04','2024-02-01','2024-02-02','2024-02-05'].map(date=>({date,open:100,high:110,low:90,close:100}));
   const base={items:[{symbol:'SPY',rows,baseAmount:1000,fearBuyCount:2}],sentiment:[{date:'2024-01-02',score:20},{date:'2024-01-03',score:8}],buyDay:1,fearThreshold:10,mode:'actual',totalBaseAmount:1000,kdOptions:{monthWeight:80,quarterWeight:20,period:9,signal:3,tierFactor:1.5}};

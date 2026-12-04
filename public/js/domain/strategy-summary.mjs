@@ -151,20 +151,18 @@ export function summarizePortfolioFunding({ items, sentiment, buyDay = 1, fearTh
   if (!activeItems.length) return null;
   const needsFear = activeItems.some(item => (item.fearBuyCount ?? 1) > 0);
   if (needsFear && !sentiment?.length) return null;
-  const fngStart = needsFear ? sentiment[0].date : null;
-  let start = null;
-  let end = null;
+  let startDate = needsFear ? sentiment[0].date : activeItems[0].rows[0].date;
+  let endDate = activeItems[0].rows.at(-1).date;
+  for (const { rows } of activeItems) {
+    if (rows[0].date > startDate) startDate = rows[0].date;
+    if (rows.at(-1).date < endDate) endDate = rows.at(-1).date;
+  }
+  if (startDate > endDate) return null;
   const monthly = new Map();
   const byMonthSymbol = new Map();
-  const backtestItems = [];
   let total = 0;
   let count = 0;
-  for (const { symbol, rows, baseAmount, fearBuyCount = 1 } of activeItems) {
-    const itemStart = fngStart && rows[0].date < fngStart ? fngStart : rows[0].date;
-    const itemEnd = rows.at(-1).date;
-    if (itemStart > itemEnd) continue;
-    if (!start || itemStart < start) start = itemStart;
-    if (!end || itemEnd > end) end = itemEnd;
+  const backtestItems = activeItems.map(({ symbol, rows, baseAmount, fearBuyCount = 1 }) => {
     const monthlySignals = calculatePyramidSignals(rows, { buyDay, baseAmount });
     const fearSignals = fearBuyCount > 0
       ? evaluateFearStrategy(rows, sentiment, { baseAmount, fearThreshold, fearBuyCount }).signals
@@ -172,9 +170,14 @@ export function summarizePortfolioFunding({ items, sentiment, buyDay = 1, fearTh
     const kdSignals = kdOptions === null
       ? null
       : calculateKDSignals(rows, monthlySignals, { ...kdOptions, baseAmount });
-    backtestItems.push({ symbol, rows, monthlySignals, fearSignals, baseAmount, kdSignals });
+    return { symbol, rows, monthlySignals, fearSignals, baseAmount, kdSignals };
+  });
+  const backtest = comparePortfolioStrategies({ items: backtestItems, startDate, endDate, mode, totalBaseAmount });
+  if (!backtest) return null;
+  const { start, end } = backtest;
+  for (const { symbol, rows, monthlySignals, fearSignals, kdSignals } of backtestItems) {
     const selectedSignals = plan === 'kdFear' ? kdSignals : monthlySignals;
-    const orders = buildPortfolioOrders({ rows, monthlySignals: selectedSignals, fearSignals, start: itemStart, end: itemEnd });
+    const orders = buildPortfolioOrders({ rows, monthlySignals: selectedSignals, fearSignals, start, end });
     for (const order of [...orders.monthly, ...orders.fear]) {
       const month = order.date.slice(0, 7);
       monthly.set(month, (monthly.get(month) || 0) + order.amount);
@@ -185,7 +188,6 @@ export function summarizePortfolioFunding({ items, sentiment, buyDay = 1, fearTh
       count++;
     }
   }
-  if (!start || !end || start > end) return null;
   const monthIndex = date => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
   const months = monthIndex(end) - monthIndex(start) + 1;
   const peak = Math.max(0, ...monthly.values());
@@ -198,6 +200,5 @@ export function summarizePortfolioFunding({ items, sentiment, buyDay = 1, fearTh
         .map(({ symbol }) => ({ symbol, amount: byMonthSymbol.get(peakMonth)?.get(symbol) || 0 }))
         .filter(entry => entry.amount > 0)
     : [];
-  const backtest = comparePortfolioStrategies({ items: backtestItems, startDate: fngStart || start, mode, totalBaseAmount });
   return { plan, constrainedByFear: needsFear, start, end, months, count, total, average: total / months, peak, peakMonths, peakBreakdown, ...summarizeAnnualPeak(monthly), backtest };
 }

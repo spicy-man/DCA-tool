@@ -339,18 +339,6 @@ export function initAllocationDialog() {
     };
 
     const needsFear = activeItems.some(item => item.fearBuyCount > 0);
-    const averageLabel = $('allocation-average-label');
-    const peakLabel = $('allocation-peak-label');
-    if (averageLabel) {
-      averageLabel.textContent = en
-        ? (needsFear ? 'Monthly Avg (Since F&G Start)' : 'Monthly Avg (Full History)')
-        : (needsFear ? '月均买入（FNG 起始至今）' : '月均买入（全历史）');
-    }
-    if (peakLabel) {
-      peakLabel.textContent = en
-        ? (needsFear ? 'Max Monthly Buy (Since F&G Start)' : 'Max Monthly Buy (Full History)')
-        : (needsFear ? '单月最大买入（FNG 起始至今）' : '单月最大买入（全历史）');
-    }
 
     if (!totalValid || !settingsValid || hasInvalid) {
       renderAllocationStatus([], buyDay, fearThreshold, en ? 'Check portfolio inputs' : '请检查组合参数', selectedPlan);
@@ -406,7 +394,9 @@ export function initAllocationDialog() {
     });
     if (!funding) {
       const noData = en ? 'Unavailable' : '暂无数据';
-      setEstimate(noData, noData, noData, en ? 'Unable to compute over selected market range' : '当前行情区间无法测算');
+      setEstimate(noData, noData, noData, en
+        ? 'No overlapping history for the portfolio under the current settings.'
+        : '当前设置下，组合标的没有共同的可回测区间。');
       return;
     }
     const otherId = selectedPlan === 'kdFear' ? 'combined' : 'kdFear';

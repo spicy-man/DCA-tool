@@ -248,7 +248,7 @@ export function buildPortfolioOrders({ rows, monthlySignals = [], fearSignals = 
   return { monthly, fear };
 }
 
-export function comparePortfolioStrategies({ items, startDate, mode = 'equal', totalBaseAmount = 0 }) {
+export function comparePortfolioStrategies({ items, startDate, endDate = null, mode = 'equal', totalBaseAmount = 0 }) {
   if (!['actual', 'equal'].includes(mode)) throw Error('回测供资口径无效');
   if (!items?.length || !startDate) return null;
   const active = [];
@@ -257,8 +257,8 @@ export function comparePortfolioStrategies({ items, startDate, mode = 'equal', t
     const { symbol, rows, monthlySignals = [], fearSignals = [], kdSignals = null, baseAmount } = item;
     if (!rows?.length || !Number.isFinite(baseAmount) || baseAmount < 0.01) continue;
     validateMarketRows(rows, { allowFallbackOpen: true });
-    const daily = rows.filter(row => row.date >= startDate);
-    if (!daily.length) continue;
+    const daily = rows.filter(row => row.date >= startDate && (!endDate || row.date <= endDate));
+    if (!daily.length) return null;
     const start = daily[0].date;
     const end = daily.at(-1).date;
     const { monthly, fear } = buildPortfolioOrders({ rows, monthlySignals, fearSignals, start, end });
