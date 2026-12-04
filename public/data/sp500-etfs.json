@@ -1,111 +1,111 @@
 {
   "version": 1,
-  "source": "东方财富 / 天天基金",
-  "quoteSource": "东方财富",
-  "checkedAt": "2026-12-03T09:08:54.233Z",
-  "lastAttemptAt": "2026-12-03T09:08:54.233Z",
+  "source": "腾讯财经 / 天天基金",
+  "quoteSource": "腾讯财经",
+  "checkedAt": "2026-12-04T01:58:03.100Z",
+  "lastAttemptAt": "2026-12-04T01:58:03.100Z",
   "ok": true,
   "rows": [
     {
       "code": "513500",
       "manager": "博时",
       "price": 2.589,
-      "change": 0.9,
-      "iopv": 2.3477,
-      "premium": 10.278144567023029,
-      "amount": 236812839,
-      "shares": 10684638720,
-      "quoteDate": "2026-12-03",
-      "quoteTime": "2026-12-03T08:12:01.000Z",
+      "change": 0,
+      "iopv": 2.3482,
+      "premium": 10.254663146239684,
+      "amount": 0,
+      "shares": 10684638600,
+      "quoteDate": "2026-12-04",
+      "quoteTime": "2026-12-04T01:58:01.000Z",
       "netAssets": 25181000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.8,
-      "profileCheckedAt": "2026-12-02T22:41:03.299Z"
+      "profileCheckedAt": "2026-12-04T01:58:03.100Z"
     },
     {
       "code": "513650",
       "manager": "南方",
-      "price": 1.945,
-      "change": 0.88,
-      "iopv": 1.7891,
-      "premium": 8.713878486389802,
-      "amount": 365695161,
-      "shares": 5401733888,
-      "quoteDate": "2026-12-03",
-      "quoteTime": "2026-12-03T08:11:35.000Z",
+      "price": 1.953,
+      "change": 0.41,
+      "iopv": 1.7896,
+      "premium": 9.130531962449705,
+      "amount": 76399148,
+      "shares": 5411734000,
+      "quoteDate": "2026-12-04",
+      "quoteTime": "2026-12-04T01:58:00.000Z",
       "netAssets": 8711000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-02T22:41:03.299Z"
+      "profileCheckedAt": "2026-12-04T01:58:03.100Z"
     },
     {
       "code": "159612",
       "manager": "国泰",
-      "price": 2.016,
-      "change": 1.2,
-      "iopv": 1.8417,
-      "premium": 9.464082098061578,
-      "amount": 25452542.556,
-      "shares": 510898656,
-      "quoteDate": "2026-12-03",
-      "quoteTime": "2026-12-03T07:34:57.000Z",
+      "price": 2.024,
+      "change": 0.4,
+      "iopv": 1.842,
+      "premium": 9.880564603691644,
+      "amount": 2261087,
+      "shares": 510898651,
+      "quoteDate": "2026-12-04",
+      "quoteTime": "2026-12-04T01:58:00.000Z",
       "netAssets": 977999999.9999999,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-03T09:08:54.233Z"
+      "profileCheckedAt": "2026-12-04T01:58:03.100Z"
     },
     {
       "code": "159655",
       "manager": "华夏",
-      "price": 1.954,
-      "change": 1.24,
-      "iopv": 1.7953,
-      "premium": 8.839748231493338,
-      "amount": 220809324.214,
-      "shares": 2307143040,
-      "quoteDate": "2026-12-03",
-      "quoteTime": "2026-12-03T07:34:21.000Z",
+      "price": 1.964,
+      "change": 0.51,
+      "iopv": 1.7972,
+      "premium": 9.2811039394614,
+      "amount": 22562851,
+      "shares": 2308143045,
+      "quoteDate": "2026-12-04",
+      "quoteTime": "2026-12-04T01:58:03.000Z",
       "netAssets": 4171000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-03T09:08:54.233Z"
+      "profileCheckedAt": "2026-12-04T01:58:03.100Z"
     }
   ],
   "performance": {
     "version": 2,
     "ok": true,
     "complete": true,
-    "endDate": "2026-12-01",
-    "checkedAt": "2026-12-03T09:08:54.233Z",
-    "lastAttemptAt": "2026-12-03T09:08:54.233Z",
+    "endDate": "2026-12-02",
+    "checkedAt": "2026-12-04T01:58:03.100Z",
+    "lastAttemptAt": "2026-12-04T01:58:03.100Z",
     "source": "Yahoo Finance",
     "currency": "native",
     "benchmark": {
       "code": "SPY",
       "currency": "USD",
-      "price": 738.8599853515625,
-      "quoteDate": "2026-12-02",
+      "price": 739.1799926757812,
+      "quoteDate": "2026-12-03",
       "periods": {
         "1": {
           "status": "ok",
           "years": 1,
-          "startDate": "2025-12-01",
-          "endDate": "2026-12-01",
-          "return": 9.812778775216003
+          "startDate": "2025-12-02",
+          "endDate": "2026-12-02",
+          "return": 9.581574372420398
         },
         "3": {
           "status": "ok",
           "years": 3,
           "startDate": "2023-12-01",
-          "endDate": "2026-12-01",
-          "return": 66.9199935871023
+          "endDate": "2026-12-02",
+          "return": 66.8770916100834
         },
         "5": {
           "status": "ok",
           "years": 5,
-          "startDate": "2021-12-01",
-          "endDate": "2026-12-01",
-          "return": 75.39894309512498
+          "startDate": "2021-12-02",
+          "endDate": "2026-12-02",
+          "return": 72.70857975070035
         }
       }
     },
@@ -118,23 +118,23 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-01",
-            "endDate": "2026-12-01",
-            "return": 3.414628898579841
+            "startDate": "2025-12-02",
+            "endDate": "2026-12-02",
+            "return": 4.308940851646659
           },
           "3": {
             "status": "ok",
             "years": 3,
             "startDate": "2023-12-01",
-            "endDate": "2026-12-01",
-            "return": 65.302134737013
+            "endDate": "2026-12-02",
+            "return": 66.73163921367416
           },
           "5": {
             "status": "ok",
             "years": 5,
-            "startDate": "2021-12-01",
-            "endDate": "2026-12-01",
-            "return": 83.1533336073974
+            "startDate": "2021-12-02",
+            "endDate": "2026-12-02",
+            "return": 87.29926830730554
           }
         }
       },
@@ -145,21 +145,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-01",
-            "endDate": "2026-12-01",
-            "return": 3.806419410565476
+            "startDate": "2025-12-02",
+            "endDate": "2026-12-02",
+            "return": 5.470460974118607
           },
           "3": {
             "status": "ok",
             "years": 3,
             "startDate": "2023-12-01",
-            "endDate": "2026-12-01",
-            "return": 62.468095027359304
+            "endDate": "2026-12-02",
+            "return": 64.08511076927634
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-01"
+            "endDate": "2026-12-02"
           }
         }
       },
@@ -170,21 +170,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-01",
-            "endDate": "2026-12-01",
-            "return": 4.3707184076401395
+            "startDate": "2025-12-02",
+            "endDate": "2026-12-02",
+            "return": 5.174230602874208
           },
           "3": {
             "status": "ok",
             "years": 3,
             "startDate": "2023-12-01",
-            "endDate": "2026-12-01",
-            "return": 61.92810705773548
+            "endDate": "2026-12-02",
+            "return": 62.74509975791944
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-01"
+            "endDate": "2026-12-02"
           }
         }
       },
@@ -195,21 +195,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-01",
-            "endDate": "2026-12-01",
-            "return": 3.173750203758763
+            "startDate": "2025-12-02",
+            "endDate": "2026-12-02",
+            "return": 4.550378841448421
           },
           "3": {
             "status": "ok",
             "years": 3,
             "startDate": "2023-12-01",
-            "endDate": "2026-12-01",
-            "return": 62.2673364036616
+            "endDate": "2026-12-02",
+            "return": 63.28256180956065
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-01"
+            "endDate": "2026-12-02"
           }
         }
       }
