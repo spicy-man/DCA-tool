@@ -2,8 +2,8 @@
   "version": 1,
   "source": "东方财富 / 天天基金",
   "quoteSource": "东方财富",
-  "checkedAt": "2026-12-05T08:58:32.851Z",
-  "lastAttemptAt": "2026-12-05T08:58:32.851Z",
+  "checkedAt": "2026-12-05T16:26:12.529Z",
+  "lastAttemptAt": "2026-12-05T16:26:12.529Z",
   "ok": true,
   "rows": [
     {
@@ -20,7 +20,7 @@
       "netAssets": 35053000000,
       "scaleDate": "2026-09-30",
       "annualFee": 1,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     },
     {
       "code": "159501",
@@ -36,7 +36,7 @@
       "netAssets": 13368000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.6,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     },
     {
       "code": "159696",
@@ -52,7 +52,7 @@
       "netAssets": 5705000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.6,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     },
     {
       "code": "159659",
@@ -68,7 +68,7 @@
       "netAssets": 10274000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.65,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     },
     {
       "code": "159660",
@@ -84,7 +84,7 @@
       "netAssets": 5774000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.65,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     },
     {
       "code": "159632",
@@ -100,7 +100,7 @@
       "netAssets": 11808000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.8,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     },
     {
       "code": "159513",
@@ -116,7 +116,7 @@
       "netAssets": 8247000000,
       "scaleDate": "2026-09-30",
       "annualFee": 1,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     },
     {
       "code": "513100",
@@ -132,7 +132,7 @@
       "netAssets": 19766000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.8,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     },
     {
       "code": "513300",
@@ -148,7 +148,7 @@
       "netAssets": 13913999999.999998,
       "scaleDate": "2026-09-30",
       "annualFee": 0.8,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     },
     {
       "code": "513390",
@@ -164,7 +164,7 @@
       "netAssets": 5048000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.65,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     },
     {
       "code": "513870",
@@ -180,7 +180,7 @@
       "netAssets": 2890000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.6,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     },
     {
       "code": "513110",
@@ -196,16 +196,16 @@
       "netAssets": 5206000000,
       "scaleDate": "2026-09-30",
       "annualFee": 1,
-      "profileCheckedAt": "2026-12-05T08:58:32.851Z"
+      "profileCheckedAt": "2026-12-05T16:26:12.529Z"
     }
   ],
   "performance": {
     "version": 2,
     "ok": true,
     "complete": true,
-    "endDate": "2026-12-03",
-    "checkedAt": "2026-12-05T08:58:32.851Z",
-    "lastAttemptAt": "2026-12-05T08:58:32.851Z",
+    "endDate": "2026-12-04",
+    "checkedAt": "2026-12-05T16:26:12.529Z",
+    "lastAttemptAt": "2026-12-05T16:26:12.529Z",
     "source": "Yahoo Finance",
     "currency": "native",
     "benchmark": {
@@ -217,23 +217,23 @@
         "1": {
           "status": "ok",
           "years": 1,
-          "startDate": "2025-12-03",
-          "endDate": "2026-12-03",
-          "return": 8.30736455173291
+          "startDate": "2025-12-04",
+          "endDate": "2026-12-04",
+          "return": 5.545434329551391
         },
         "3": {
           "status": "ok",
           "years": 3,
-          "startDate": "2023-12-01",
-          "endDate": "2026-12-03",
-          "return": 75.3140022597449
+          "startDate": "2023-12-04",
+          "endDate": "2026-12-04",
+          "return": 72.28382518399208
         },
         "5": {
           "status": "ok",
           "years": 5,
           "startDate": "2021-12-03",
-          "endDate": "2026-12-03",
-          "return": 80.7618504706753
+          "endDate": "2026-12-04",
+          "return": 75.98839924768113
         }
       }
     },
@@ -246,23 +246,23 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 10.01371969790501
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 8.024698726717183
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 85.21939705840754
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 81.66090855079861
           },
           "5": {
             "status": "ok",
             "years": 5,
             "startDate": "2021-12-03",
-            "endDate": "2026-12-03",
-            "return": 103.23090774719144
+            "endDate": "2026-12-04",
+            "return": 99.5565429623927
           }
         }
       },
@@ -273,21 +273,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 12.520595679857927
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 10.812295489335156
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 88.15427455618348
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 85.22935702557739
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-03"
+            "endDate": "2026-12-04"
           }
         }
       },
@@ -298,21 +298,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 12.67370330577493
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 11.512799716390631
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 91.04618006130795
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 88.97267994957032
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-03"
+            "endDate": "2026-12-04"
           }
         }
       },
@@ -323,21 +323,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 11.982667268182112
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 10.115608894758754
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 85.41831964674536
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 81.86158065641929
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-03"
+            "endDate": "2026-12-04"
           }
         }
       },
@@ -348,21 +348,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 7.415937958016805
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 3.7590555600606868
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 87.4598147771227
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 84.01605466660322
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-03"
+            "endDate": "2026-12-04"
           }
         }
       },
@@ -373,21 +373,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 10.118499684263815
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 8.554427654197983
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 84.28679700276382
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 80.73114790831725
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-03"
+            "endDate": "2026-12-04"
           }
         }
       },
@@ -398,21 +398,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 8.364311869530372
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 6.9522105406322865
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 79.93826626768347
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 77.0811991082459
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-03"
+            "endDate": "2026-12-04"
           }
         }
       },
@@ -423,23 +423,23 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 10.636131698052885
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 8.753183085142435
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 89.37282414490699
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 85.8260981067595
           },
           "5": {
             "status": "ok",
             "years": 5,
             "startDate": "2021-12-03",
-            "endDate": "2026-12-03",
-            "return": 107.99847350062555
+            "endDate": "2026-12-04",
+            "return": 104.45848677879775
           }
         }
       },
@@ -450,23 +450,23 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 9.66003506492903
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 8.101368009516928
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 85.22409176377326
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 82.0853717023178
           },
           "5": {
             "status": "ok",
             "years": 5,
             "startDate": "2021-12-03",
-            "endDate": "2026-12-03",
-            "return": 105.19782082835007
+            "endDate": "2026-12-04",
+            "return": 101.8619029316421
           }
         }
       },
@@ -477,21 +477,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 9.766165047530118
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 8.027520502630093
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 86.8852474272058
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 83.84074830303578
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-03"
+            "endDate": "2026-12-04"
           }
         }
       },
@@ -502,21 +502,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 10.947711272498161
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 9.264309142228445
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 86.70944215185996
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 83.77636904662396
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-03"
+            "endDate": "2026-12-04"
           }
         }
       },
@@ -527,21 +527,21 @@
           "1": {
             "status": "ok",
             "years": 1,
-            "startDate": "2025-12-03",
-            "endDate": "2026-12-03",
-            "return": 9.01713496534331
+            "startDate": "2025-12-04",
+            "endDate": "2026-12-04",
+            "return": 7.352282645493413
           },
           "3": {
             "status": "ok",
             "years": 3,
-            "startDate": "2023-12-01",
-            "endDate": "2026-12-03",
-            "return": 83.18180960236208
+            "startDate": "2023-12-04",
+            "endDate": "2026-12-04",
+            "return": 80.30303180819804
           },
           "5": {
             "status": "short-history",
             "years": 5,
-            "endDate": "2026-12-03"
+            "endDate": "2026-12-04"
           }
         }
       }
