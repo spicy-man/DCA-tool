@@ -7,16 +7,25 @@ const timeFormat = new Intl.DateTimeFormat('en-US', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short'
 });
 
-export function isSourceHealthy(record, expectedDate) {
+export const BUILTIN_SOURCES = Object.freeze(['Fear & Greed', ...SYMBOLS]);
+
+function isSourceRecord(record) {
+  return Boolean(record && typeof record === 'object' && typeof record.symbol === 'string');
+}
+
+export function isSourceFresh(record, expectedDate) {
   return Boolean(
     expectedDate &&
     record &&
-    record.ok &&
     record.fresh !== false &&
     !record.missingDates?.length &&
     record.date &&
     record.date >= expectedDate
   );
+}
+
+export function isSourceHealthy(record, expectedDate) {
+  return Boolean(record?.ok && isSourceFresh(record, expectedDate));
 }
 
 export function isFundsHealthy(funds) {
@@ -63,8 +72,9 @@ export function formatNewYorkTime(value, { locale = 'zh' } = {}) {
 
 export function isStatusComplete(results, expectedDate, extraSymbols = []) {
   if (!Array.isArray(results) || !expectedDate) return false;
+  if (results.some(r => !isSourceRecord(r))) return false;
   const bySymbol = new Map(results.map(r => [r.symbol, r]));
-  const required = ['Fear & Greed', ...SYMBOLS, ...extraSymbols];
+  const required = [...BUILTIN_SOURCES, ...extraSymbols];
   return required.every(symbol => isSourceHealthy(bySymbol.get(symbol), expectedDate)) &&
     results.every(result => isSourceHealthy(result, expectedDate));
 }
@@ -72,11 +82,13 @@ export function isStatusComplete(results, expectedDate, extraSymbols = []) {
 export function healthSummary(status, now = Date.now(), { locale = 'zh' } = {}) {
   const en = locale === 'en';
   const expected = latestClosedSession(now);
-  if (!status?.results?.length) {
+  if (!Array.isArray(status?.results) || !status.results.length) {
     return en
       ? `No automatic update record yet; expected data through ${expected}.`
       : '尚无自动更新记录；应有数据截至 ' + expected + '。';
   }
+  const validResults = status.results.filter(isSourceRecord);
+  const hasInvalidEntry = validResults.length !== status.results.length;
   const translateDiagnostic = text => {
     if (!en || typeof text !== 'string') return text;
     if (text.includes('第三方备用存档') || text.includes('GitHub 存档')) return 'Fallback GitHub archive used';
@@ -87,7 +99,7 @@ export function healthSummary(status, now = Date.now(), { locale = 'zh' } = {}) 
     return 'Data check warning';
   };
   const description = r => {
-    const fresh = !!r.date && r.date >= expected && r.fresh !== false && !r.missingDates?.length;
+    const fresh = isSourceFresh(r, expected);
     const state = !r.ok
       ? (en ? 'Last update failed' : '最近更新失败')
       : !fresh
@@ -107,8 +119,8 @@ export function healthSummary(status, now = Date.now(), { locale = 'zh' } = {}) 
     const suffix = detail ? (en ? ` (${detail})` : '（' + detail + '）') : '';
     return (r.date || (en ? 'No data' : '无数据')) + suffix;
   };
-  const results = [...status.results];
-  for (const symbol of ['Fear & Greed', ...SYMBOLS]) {
+  const results = [...validResults];
+  for (const symbol of BUILTIN_SOURCES) {
     if (!results.some(r => r.symbol === symbol)) {
       results.push({ symbol, ok: false, date: null, checkedAt: null, error: en ? 'Not checked yet; refresh data' : '尚无检查记录，请更新数据' });
     }
@@ -145,12 +157,11 @@ export function healthSummary(status, now = Date.now(), { locale = 'zh' } = {}) 
   if (fundsIssues.length) {
     lines.push('场内基金：' + fundsIssues.join('；'));
   }
-  const hasAllSymbols = ['Fear & Greed', ...SYMBOLS].every(symbol =>
-    status.results.some(r => r.symbol === symbol));
-  const allFresh = hasAllSymbols && status.results.every(r =>
-    !!r.date && r.date >= expected && r.fresh !== false && !r.missingDates?.length);
+  const hasAllSymbols = BUILTIN_SOURCES.every(symbol =>
+    validResults.some(r => r.symbol === symbol));
+  const allFresh = !hasInvalidEntry && hasAllSymbols && validResults.every(r => isSourceFresh(r, expected));
   const fundsOk = !fundsIssues.length;
-  const complete = allFresh && status.results.every(r => r.ok) && fundsOk;
+  const complete = allFresh && validResults.every(r => r.ok) && fundsOk;
   const overall = en
     ? (complete
         ? 'All current'
@@ -171,10 +182,11 @@ export function healthSummary(status, now = Date.now(), { locale = 'zh' } = {}) 
 }
 
 export function hasBlockingDataGap(status, now = Date.now(), graceMinutes = 120) {
-  if (!status?.results?.length) return true;
+  if (!Array.isArray(status?.results) || !status.results.length) return true;
+  if (status.results.some(r => !isSourceRecord(r))) return true;
   const requiredDate = latestClosedSession(now, graceMinutes);
   const bySymbol = new Map(status.results.map(r => [r.symbol, r]));
-  for (const symbol of ['Fear & Greed', ...SYMBOLS]) {
+  for (const symbol of BUILTIN_SOURCES) {
     if (!bySymbol.has(symbol)) return true;
   }
   return status.results.some(r => !isSourceHealthy(r, requiredDate));

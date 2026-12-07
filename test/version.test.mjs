@@ -40,5 +40,11 @@ test('拒绝版本漂移，同步脚本修复生成字段并保留人工版本�
  await syncVersion({root,date:'2026-10-17'});assert.equal(await checkVersion(root),'99.8.7');
  const synced=await readFile(path.join(root,'CHANGELOG.md'),'utf8');await writeFile(path.join(root,'CHANGELOG.md'),synced.replace(/^(## [^\n]* )v99\.8\.7 /m,'$1v1.0.0 '));
  await assert.rejects(checkVersion(root),/最新版本条目/);
+ await writeFile(path.join(root,'CHANGELOG.md'),synced.replace(/更新日期: \d{4}-\d{2}-\d{2}/,'更新日期: 2026-02-30'));
+ await assert.rejects(checkVersion(root),/更新日期/);
+ await writeFile(path.join(root,'CHANGELOG.md'),synced.replace(/ \[(NEW|FIX|BREAKING)\]$/m,''));
+ await assert.rejects(checkVersion(root),/类型标签/);
+ await writeFile(path.join(root,'CHANGELOG.md'),synced.replace(/^## [^\s]+ (v99\.8\.7 .+ )\[(NEW|FIX|BREAKING)\]$/m,'## ✨ $1[FIX]'));
+ await assert.rejects(checkVersion(root),/图标或类型标签/);
  await writeFile(path.join(root,'package.json'),JSON.stringify({version:'099.8.7'}));await assert.rejects(readVersion(root),/MAJOR/);
 });

@@ -50,7 +50,7 @@ Requires only **Node.js 20+**, with no `npm install`.
 - Open `http://127.0.0.1:4173` in your browser (or `http://127.0.0.1:4173/?lang=en` to force English).
 
 > [!TIP]
-> The server binds strictly to loopback `127.0.0.1` by default. See [Deployment & Data Update Guide](docs/deployment.md) for LAN hosting or GitHub Pages setup.
+> The server binds strictly to loopback `127.0.0.1` by default. Configure `HOST` / `PORT` for LAN hosting or run `npm run build` for GitHub Pages (never expose the local write endpoints to the public internet).
 
 ### Common Developer Commands
 
@@ -92,9 +92,7 @@ npm run build              # Validate version metadata and build static site int
 
 - **Market & Sentiment Data**: US equity/ETF bars come from Yahoo Finance; Fear & Greed Index data from `2021-02-01` onward prefers the official CNN API, while `2011–2021` history comes from [whit3rabbit/fear-greed-data](https://github.com/whit3rabbit/fear-greed-data). When CNN is unreachable and fallback archive rows cover post-`2021-02-01` gaps, the tool explicitly preserves **Fallback archive** provenance in tooltips and divider markers until CNN recovers with matching values.
 - **Engineering Docs**:
-  - [Architecture Guide](docs/architecture.md) — directory layout, data pipelines, module boundaries, and testing
-  - [Deployment & Data Updates](docs/deployment.md) — sources, GitHub Actions schedules, Pages deployment, troubleshooting
-  - [Collaboration & Release Rules](AGENTS.md) · [Code Review Ledger](docs/code-review.md) · [Tech Debt](docs/tech-debt.md) · [Changelog](CHANGELOG.md) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+  - [Collaboration & Release Rules](AGENTS.md) · [Changelog](CHANGELOG.md) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
 
 ---
 

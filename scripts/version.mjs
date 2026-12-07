@@ -6,6 +6,14 @@ export const projectRoot=fileURLToPath(new URL('../',import.meta.url));
 const semver=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const fundStylePages=['public/funds.html','public/channel.html'];
 const appVersionMeta=version=>`<meta name="app-version" content="${version}">`;
+const changelogTypes={ '✨':'NEW', '🔧':'FIX', '💥':'BREAKING' };
+function isValidIsoDate(date){
+ const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+ if(!match)return false;
+ const [,y,m,d]=match.map(Number);
+ const parsed=new Date(Date.UTC(y,m-1,d));
+ return parsed.getUTCFullYear()===y&&parsed.getUTCMonth()===m-1&&parsed.getUTCDate()===d;
+}
 export async function readVersion(root=projectRoot){
  const pkg=JSON.parse(await readFile(path.join(root,'package.json'),'utf8'));
  if(!semver.test(pkg.version))throw Error('package.json 版本须为 MAJOR.MINOR.PATCH');
@@ -23,9 +31,11 @@ export async function checkVersion(root=projectRoot){
  if(!html.includes('style.css?v='+version+'"')||fundPages.some(page=>!page.includes('style.css?v='+version+'"'))||!imports.length||imports.some(([,url])=>!url.endsWith('?v='+version)))throw Error('CSS 缓存版本与 package.json 不一致');
  const meta=appVersionMeta(version);
  if(!html.includes(meta)||fundPages.some(page=>!page.includes(meta)))throw Error('HTML 应用版本元数据与 package.json 不一致');
- if(!changelog.includes('目前系统版本为 **v'+version+'**'))throw Error('CHANGELOG 顶部版本声明不一致');
- const entry=changelog.match(/^## [^\n]* v(\d+\.\d+\.\d+) /m);
- if(entry?.[1]!==version)throw Error('CHANGELOG 最新版本条目不一致');
+ const declMatch=changelog.match(new RegExp(`目前系统版本为 \\*\\*v${version.replaceAll('.','\\.')}\\*\\* \\(更新日期: (\\d{4}-\\d{2}-\\d{2})\\)。`));
+ if(!declMatch||!isValidIsoDate(declMatch[1]))throw Error('CHANGELOG 顶部版本声明或更新日期不一致');
+ const entry=changelog.match(/^## ([^\s]+) v(\d+\.\d+\.\d+) .+ \[(NEW|FIX|BREAKING)\]$/m);
+ const rawHeading=changelog.match(/^## [^\n]+$/m)?.[0]||'';
+ if(!entry||entry[2]!==version||changelogTypes[entry[1]]!==entry[3]||rawHeading!==entry[0])throw Error('CHANGELOG 最新版本条目、图标或类型标签不一致');
  try{const lock=JSON.parse(await readFile(path.join(root,'package-lock.json'),'utf8'));if(lock.version!==version||lock.packages?.['']?.version!==version)throw Error('package-lock.json 版本不一致');}
  catch(error){if(error.code!=='ENOENT')throw error;}
  return version;

@@ -344,3 +344,15 @@ test('全 0 倍恐慌加投不强制截断至 F&G 起点，且无情绪数据时
     buyDay: 1
   }), null);
 });
+
+test('nextMonthlyPlan 拒绝非法 buyDay 或空行情，且信号缺少 scheduledMonth 时不误跳月', () => {
+  const rows = market(['2026-01-02']);
+  assert.equal(nextMonthlyPlan([], [], 15), null);
+  assert.equal(nextMonthlyPlan(null, [], 15), null);
+  for (const badDay of [0, 32, 1.5, NaN, '15']) {
+    assert.equal(nextMonthlyPlan(rows, [], badDay), null);
+  }
+  const malformedSignal = nextMonthlyPlan(rows, [{}], 15);
+  assert.equal(malformedSignal?.scheduledMonth, '2026-01');
+  assert.equal(nextMonthlyPlan(rows, null, 15)?.scheduledMonth, '2026-01');
+});

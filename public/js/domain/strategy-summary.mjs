@@ -67,10 +67,16 @@ export function estimateMonthlyBuy(rows, baseAmount, expectedDate, lastExecution
 
 // Next unrepresented monthly plan and its calendar estimate, subject to available data.
 export function nextMonthlyPlan(rows, monthlySignals, buyDay) {
-  if (!rows.length) return null;
-  const last = monthlySignals.at(-1);
-  let [year, month] = (last?.scheduledMonth || rows[0].date.slice(0, 7)).split('-').map(Number);
-  if (last) {
+  if (!Array.isArray(rows) || !rows.length || !Number.isInteger(buyDay) || buyDay < 1 || buyDay > 31) return null;
+  const last = Array.isArray(monthlySignals) ? monthlySignals.at(-1) : null;
+  const sourceMonth = typeof last?.scheduledMonth === 'string' && /^\d{4}-\d{2}$/.test(last.scheduledMonth)
+    ? last.scheduledMonth
+    : typeof rows[0]?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rows[0].date)
+      ? rows[0].date.slice(0, 7)
+      : null;
+  if (!sourceMonth) return null;
+  let [year, month] = sourceMonth.split('-').map(Number);
+  if (last?.scheduledMonth) {
     month++;
     if (month === 13) { year++; month = 1; }
   }

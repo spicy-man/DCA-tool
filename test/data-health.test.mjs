@@ -110,3 +110,14 @@ test('isSourceHealthy 拒绝空 expectedDate，describeFundsIssues 缺 groupId �
  assert.equal(isFundsHealthy(mixedTopFail), false);
  assert.deepEqual(describeFundsIssues(mixedTopFail), ['场内基金更新失败，已保留本地数据']);
 });
+
+test('status.results 含 null 或畸形项时不崩溃且不误判为完整到齐', () => {
+ const base = status();
+ for (const malformed of [null, undefined, 42, { ok: true }]) {
+  const polluted = { results: [...base.results, malformed] };
+  assert.equal(isStatusComplete(polluted.results, '2026-10-20'), false);
+  assert.equal(hasBlockingDataGap(polluted, now), true);
+  assert.match(healthSummary(polluted, now), /整体数据：未全部到齐/);
+  assert.match(healthSummary(polluted, now, { locale: 'en' }), /Overall status: Incomplete/);
+ }
+});

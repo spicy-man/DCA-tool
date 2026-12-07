@@ -50,7 +50,7 @@
 - 打开浏览器访问：`http://127.0.0.1:4173`
 
 > [!TIP]
-> 默认仅监听本地回环地址 `127.0.0.1`。需要部署到局域网或静态发布到 GitHub Pages 时，见 [数据更新与部署说明](docs/deployment.md)。
+> 默认仅监听本地回环地址 `127.0.0.1`。可通过 `HOST` / `PORT` 环境变量调整监听地址，或使用 `npm run build` 构建静态站点发布到 GitHub Pages（不要直接暴露本地写接口到公网）。
 
 ### 开发者常用命令
 
@@ -93,10 +93,7 @@ npm run build              # 校验版本并构建静态站点到 dist/
 
 - **行情与情绪数据**：美股 K 线来自 Yahoo Finance；F&G 指数 2021-02-01 起优先取自 CNN 官方接口，2011–2021 历史取自 [whit3rabbit/fear-greed-data](https://github.com/whit3rabbit/fear-greed-data)；当 CNN 接口不可达并由第三方存档补齐近期缺口时，系统保留「第三方备用存档（Fallback archive）」来源标注并随图表分割线如实展示，直至 CNN 官方恢复验证。国内场内 ETF 行情与费率来自东方财富、腾讯财经与天天基金，历史收益取自 Yahoo Finance。
 - **工程与维护文档**：
-  - [系统架构说明](docs/architecture.md) — 目录结构、前后端数据流、模块边界与测试
-  - [数据更新与部署说明](docs/deployment.md) — 数据源配置、定时调度表、GitHub Pages 发布与排障
-  - [协作与发版规范](AGENTS.md) — 验证尺度、提交/打标/发版 Checklist
-  - [代码审查台账](docs/code-review.md) · [技术债清单](docs/tech-debt.md) · [版本变更历史](CHANGELOG.md) · [第三方来源声明](THIRD_PARTY_NOTICES.md)
+  - [协作与发版规范](AGENTS.md) · [版本变更历史](CHANGELOG.md) · [第三方来源声明](THIRD_PARTY_NOTICES.md)
 
 ---
 

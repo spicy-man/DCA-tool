@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test test/*.test.mjs",
+    "lint": "node --test test/architecture.test.mjs test/version.test.mjs test/repo-hygiene.test.mjs",
     "update-data": "node scripts/update-data.mjs",
     "build": "node scripts/build-site.mjs",
     "version:sync": "node scripts/sync-version.mjs",
