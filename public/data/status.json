@@ -1,13 +1,9 @@
 {
   "version": 1,
-  "checkedAt": "2026-12-08T03:01:59.904Z",
+  "checkedAt": "2026-12-08T04:22:45.325Z",
   "expectedDate": "2026-12-07",
   "requestedSources": [
-    "SPY",
-    "QQQ",
-    "VGT",
-    "SMH",
-    "BRK-B"
+    "Fear & Greed"
   ],
   "requestedComplete": true,
   "complete": true,
@@ -19,9 +15,9 @@
       "source": "CNN",
       "ok": true,
       "fresh": true,
-      "expectedDate": "2026-12-04",
-      "checkedAt": "2026-12-07T13:21:07.976Z",
-      "lastSuccessAt": "2026-12-07T13:21:07.976Z"
+      "expectedDate": "2026-12-07",
+      "checkedAt": "2026-12-08T04:22:45.325Z",
+      "lastSuccessAt": "2026-12-08T04:22:45.325Z"
     },
     {
       "symbol": "SPY",
