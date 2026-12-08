@@ -1,6 +1,5 @@
 import path from 'node:path';
-import { unlink } from 'node:fs/promises';
-import { readOptional, readJsonOptional, atomicWrite, withDataLock } from './storage.mjs';
+import { readOptional, atomicWrite, unlinkIfExists, withDataLock } from './storage.mjs';
 import { SYMBOLS, validSymbol } from '../public/js/domain/market.mjs';
 import { FUND_GROUPS } from '../public/js/domain/funds.mjs';
 import { isStatusComplete } from '../public/js/domain/data-health.mjs';
@@ -27,23 +26,23 @@ export async function readCustomSymbols(dataDir) {
   return symbols.filter(symbol => !SYMBOLS.includes(symbol));
 }
 
+export async function restoreSnapshotFile(file, prevText) {
+  if (prevText !== null) await atomicWrite(file, prevText).catch(() => {});
+  else await unlinkIfExists(file).catch(() => {});
+}
+
 export async function writeCustomSymbolsWithStatus(dataDir, nextSymbols, updateStatus, { baseDataDir = null } = {}) {
   const customFile = path.join(dataDir, 'custom-symbols.json');
-  const statusFile = path.join(dataDir, 'status.json');
   const prevCustomText = await readOptional(customFile);
   await atomicWrite(customFile, JSON.stringify(nextSymbols) + '\n');
   try {
     const status = await readMergedStatus(dataDir, baseDataDir);
     if (status) {
       updateStatus(status, nextSymbols);
-      await atomicWrite(statusFile, JSON.stringify(status, null, 2) + '\n');
+      await atomicWrite(path.join(dataDir, 'status.json'), JSON.stringify(status, null, 2) + '\n');
     }
   } catch (error) {
-    if (prevCustomText !== null) {
-      await atomicWrite(customFile, prevCustomText).catch(() => {});
-    } else {
-      await unlink(customFile).catch(() => {});
-    }
+    await restoreSnapshotFile(customFile, prevCustomText);
     throw error;
   }
 }
@@ -58,9 +57,7 @@ export async function removeCustomSymbol(symbol, { dataDir, baseDataDir = null }
     const symbols = currentSymbols.filter(value => value !== symbol);
     const cacheFile = path.join(dataDir, symbol.toLowerCase() + '.json');
     const prevCacheText = await readOptional(cacheFile);
-    await unlink(cacheFile).catch(error => {
-      if (error.code !== 'ENOENT') throw error;
-    });
+    await unlinkIfExists(cacheFile);
     try {
       await writeCustomSymbolsWithStatus(dataDir, symbols, status => {
         status.results = (status.results || []).filter(result => result.symbol !== symbol);
@@ -71,7 +68,7 @@ export async function removeCustomSymbol(symbol, { dataDir, baseDataDir = null }
         syncRequestedComplete(status);
       }, { baseDataDir });
     } catch (error) {
-      if (prevCacheText !== null) await atomicWrite(cacheFile, prevCacheText).catch(() => {});
+      await restoreSnapshotFile(cacheFile, prevCacheText);
       throw error;
     }
     return { symbol, symbols };

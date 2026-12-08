@@ -240,3 +240,81 @@ export function paintCandle(c, bar, metrics, dpr) {
     );
   }
 }
+
+export function setupCanvas(canvas, { requireSize = false } = {}) {
+  const dpr = (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1;
+  const w = canvas?.clientWidth || 0;
+  const h = canvas?.clientHeight || 0;
+  if (requireSize && !(w > 0 && h > 0)) return null;
+  const pw = Math.round(w * dpr);
+  const ph = Math.round(h * dpr);
+  if (!requireSize || canvas.width !== pw) canvas.width = pw;
+  if (!requireSize || canvas.height !== ph) canvas.height = ph;
+  const c = canvas?.getContext?.('2d');
+  if (!c) return null;
+  if (typeof c.setTransform === 'function') c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  else c.scale(dpr, dpr);
+  return { c, w, h, dpr, pixelWidth: pw, pixelHeight: ph };
+}
+
+export function drawCrosshair(c, x, top, bottom, left, right, y = null, color = '#7f949d') {
+  c.save();
+  c.setLineDash([3, 4]);
+  c.strokeStyle = color;
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(x, top);
+  c.lineTo(x, bottom);
+  if (Number.isFinite(y)) {
+    c.moveTo(left, y);
+    c.lineTo(right, y);
+  }
+  c.stroke();
+  c.restore();
+}
+
+export function drawXTicks(c, ticks, h, yOffset = 9, color = '#8b959c') {
+  c.fillStyle = color;
+  for (const tick of ticks) {
+    c.textAlign = 'center';
+    c.fillText(tick.label, Math.max(c.measureText(tick.label).width / 2 + 2, tick.x), h - yOffset);
+  }
+}
+
+// Fritsch-Carlson monotone cubic Hermite tangents prevent curve overshoot across [0, 100].
+export function monotoneTangents(xs, ys) {
+  const n = xs.length;
+  const tangents = new Float64Array(n);
+  if (n < 2) return tangents;
+  const dx = new Float64Array(n - 1);
+  const slopes = new Float64Array(n - 1);
+  for (let i = 0; i < n - 1; i++) {
+    dx[i] = xs[i + 1] - xs[i];
+    slopes[i] = dx[i] > 0 ? (ys[i + 1] - ys[i]) / dx[i] : 0;
+  }
+  tangents[0] = slopes[0];
+  tangents[n - 1] = slopes[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    const d0 = slopes[i - 1], d1 = slopes[i];
+    if (d0 * d1 <= 0 || dx[i - 1] <= 0 || dx[i] <= 0) tangents[i] = 0;
+    else {
+      const w1 = 2 * dx[i] + dx[i - 1], w2 = dx[i] + 2 * dx[i - 1];
+      tangents[i] = (w1 + w2) / (w1 / d0 + w2 / d1);
+    }
+  }
+  for (let i = 0; i < n - 1; i++) {
+    const d = slopes[i];
+    if (d === 0 || dx[i] <= 0) {
+      tangents[i] = 0;
+      tangents[i + 1] = 0;
+      continue;
+    }
+    const a = tangents[i] / d, b = tangents[i + 1] / d, sum = a * a + b * b;
+    if (sum > 9) {
+      const scale = 3 / Math.sqrt(sum);
+      tangents[i] = scale * a * d;
+      tangents[i + 1] = scale * b * d;
+    }
+  }
+  return tangents;
+}

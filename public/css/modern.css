@@ -1,158 +1,31 @@
-/* Modern Web Platform enhancements & subtle motion. */
-
-/* Modern modal scroll containment avoids toggling body overflow and root scrollbar shifts. */
-dialog:modal {
-  overscroll-behavior: contain;
-}
-
-dialog::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-
-/* Smooth top-layer dialog fade-in/fade-out with @starting-style & discrete transitions. */
-dialog {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  opacity: 0;
-  transition-property: opacity, display, overlay;
-  transition-duration: 0.18s;
-  transition-timing-function: ease-out;
-  transition-behavior: allow-discrete;
-}
-
-dialog[open]:where(:not([data-closing])) {
-  opacity: 1;
-
-  @starting-style {
-    opacity: 0;
-  }
-}
-
-dialog::backdrop {
-  transition-property: background-color, display, overlay;
-  transition-duration: 0.18s;
-  transition-timing-function: ease-out;
-  transition-behavior: allow-discrete;
-}
-
-:is(#symbol-dialog, #allocation-dialog, dialog):where(:not([open]), [data-closing])::backdrop {
-  background-color: transparent;
-}
-
-dialog[open]:where(:not([data-closing]))::backdrop {
-  @starting-style {
-    background-color: transparent;
-  }
-}
-
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+dialog { position: fixed; inset: 0; margin: auto; opacity: 0; transition-property: opacity, display, overlay; transition-duration: 0.18s; transition-timing-function: ease-out; transition-behavior: allow-discrete; }
+dialog[open]:where(:not([data-closing])) { opacity: 1; @starting-style { opacity: 0; } }
+dialog::backdrop { transition-property: background-color, display, overlay; transition-duration: 0.18s; transition-timing-function: ease-out; transition-behavior: allow-discrete; }
+:is(#symbol-dialog, #allocation-dialog, dialog):where(:not([open]), [data-closing])::backdrop { background-color: transparent; }
+dialog[open]:where(:not([data-closing]))::backdrop { @starting-style { background-color: transparent; } }
 @media (prefers-reduced-motion: reduce) {
-  dialog,
-  dialog::backdrop {
-    transition-duration: 0.1s;
-  }
+  dialog, dialog::backdrop { transition-duration: 0.1s; }
 }
-
-/* Smooth intrinsic height transition for native <details> accordions/disclosures. */
-details::details-content {
-  interpolate-size: allow-keywords;
-  overflow: clip;
-  contain: layout;
-}
-
-details:not([open])::details-content {
-  block-size: 0;
-}
-
+details::details-content { interpolate-size: allow-keywords; overflow: clip; contain: layout; }
+details:not([open])::details-content { block-size: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  details::details-content {
-    transition: block-size, content-visibility, display;
-    transition-duration: 0.26s;
-    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-    transition-behavior: allow-discrete;
-  }
-
-  .sentiment-chart-toggle svg {
-    transition: rotate 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .chart-card .navigator {
-    transition: margin-top 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  }
+  details::details-content { transition: block-size, content-visibility, display; transition-duration: 0.26s; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); transition-behavior: allow-discrete; }
+  .sentiment-chart-toggle svg { transition: rotate 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+  .chart-card .navigator { transition: margin-top 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
 }
-
-/* Smooth expand/collapse reveal for the sentiment chart while keeping the timeline bar visible. */
-.sentiment-chart-collapse {
-  contain: layout;
-  opacity: 1;
-}
-
-.sentiment-chart-collapse:is([hidden], [data-closing]) {
-  grid-template-rows: minmax(0, 0fr);
-  margin-top: 0;
-  opacity: 0;
-}
-
+.sentiment-chart-collapse { contain: layout; opacity: 1; }
+.sentiment-chart-collapse:is([hidden], [data-closing]) { grid-template-rows: minmax(0, 0fr); margin-top: 0; opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .sentiment-chart-collapse {
-    transition-property: grid-template-rows, margin-top, opacity, display;
-    transition-duration: 0.28s;
-    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-    transition-behavior: allow-discrete;
-  }
-
-  @starting-style {
-    .sentiment-chart-collapse:where(:not([hidden], [data-closing])) {
-      grid-template-rows: minmax(0, 0fr);
-      margin-top: 0;
-      opacity: 0;
-    }
-  }
+  .sentiment-chart-collapse { transition-property: grid-template-rows, margin-top, opacity, display; transition-duration: 0.28s; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); transition-behavior: allow-discrete; }
+  @starting-style { .sentiment-chart-collapse:where(:not([hidden], [data-closing])) { grid-template-rows: minmax(0, 0fr); margin-top: 0; opacity: 0; } }
 }
-
-/* Subtle color/border transitions for interactive controls without layout shift. */
-:is(
-  button,
-  select,
-  .strategy-status-switch button,
-  .strategy-explanation-tabs button,
-  .backtest-chart-tab
-) {
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
-}
-
-/* Keep standalone / edge-to-edge PWA UI clear of notches and system bars. */
-body {
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: env(safe-area-inset-left, 0px);
-}
-
-dialog:is(#symbol-dialog, #allocation-dialog, #strategy-dialog, #welcome-dialog) {
-  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-  max-width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-}
-
-#symbol-dialog {
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
+:is(button, select, .strategy-status-switch button, .strategy-explanation-tabs button, .backtest-chart-tab) { transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease; }
+body { padding-top: env(safe-area-inset-top, 0px); padding-right: env(safe-area-inset-right, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); }
+dialog:is(#symbol-dialog, #allocation-dialog, #strategy-dialog, #welcome-dialog) { inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); max-width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+#symbol-dialog { overflow: auto; overscroll-behavior: contain; }
 @media (pointer: coarse) {
-  .welcome-close,
-  .title-actions #refresh,
-  #add-symbol {
-    position: relative;
-  }
-
-  .welcome-close::after,
-  .title-actions #refresh::after,
-  #add-symbol::after {
-    content: "";
-    position: absolute;
-    inset: -6px;
-  }
+  .welcome-close, .title-actions #refresh, #add-symbol { position: relative; }
+  .welcome-close::after, .title-actions #refresh::after, #add-symbol::after { content: ""; position: absolute; inset: -6px; }
 }

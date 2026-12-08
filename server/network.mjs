@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { validSymbol } from '../public/js/domain/market.mjs';
 
 const run = promisify(execFile);
+const withScheme = (target, scheme = 'http://') => (/^[a-z0-9+.-]+:\/\//i.test(target) ? target : scheme + target);
 
 export function yahooURL(symbol) {
   if (!validSymbol(symbol)) throw Error('Unsupported symbol');
@@ -13,34 +14,18 @@ export function parseWindowsProxy(stdout) {
   if (!/ProxyEnable\s+REG_DWORD\s+0x1\b/i.test(stdout)) return '';
   const server = stdout.match(/ProxyServer\s+REG_SZ\s+([^\r\n]+)/i)?.[1]?.trim();
   if (!server) return '';
-  if (!server.includes('=')) {
-    return /^[a-z0-9+.-]+:\/\//i.test(server) ? server : 'http://' + server;
-  }
-  const httpTarget =
-    server.match(/(?:^|;)https=([^;]+)/i)?.[1]?.trim() ||
-    server.match(/(?:^|;)http=([^;]+)/i)?.[1]?.trim();
-  if (httpTarget) {
-    return /^[a-z0-9+.-]+:\/\//i.test(httpTarget) ? httpTarget : 'http://' + httpTarget;
-  }
+  if (!server.includes('=')) return withScheme(server);
+  const httpTarget = server.match(/(?:^|;)https=([^;]+)/i)?.[1]?.trim() || server.match(/(?:^|;)http=([^;]+)/i)?.[1]?.trim();
+  if (httpTarget) return withScheme(httpTarget);
   const socksTarget = server.match(/(?:^|;)socks=([^;]+)/i)?.[1]?.trim();
-  if (socksTarget) {
-    return /^[a-z0-9+.-]+:\/\//i.test(socksTarget) ? socksTarget : 'socks5h://' + socksTarget;
-  }
-  return '';
+  return socksTarget ? withScheme(socksTarget, 'socks5h://') : '';
 }
 
 async function networkProxy() {
-  const explicit =
-    process.env.MARKET_DATA_PROXY ||
-    process.env.HTTPS_PROXY ||
-    process.env.https_proxy ||
-    process.env.HTTP_PROXY ||
-    process.env.http_proxy ||
-    process.env.ALL_PROXY ||
-    process.env.all_proxy;
+  const explicit = process.env.MARKET_DATA_PROXY || process.env.HTTPS_PROXY || process.env.https_proxy ||
+    process.env.HTTP_PROXY || process.env.http_proxy || process.env.ALL_PROXY || process.env.all_proxy;
   if (explicit) return explicit === 'direct' ? '' : explicit;
   if (process.platform !== 'win32') return '';
-
   try {
     const { stdout } = await run(
       'reg.exe',
@@ -71,12 +56,10 @@ export async function fetchPublicText(url) {
   const timeoutSeconds = headers.Origin === 'https://www.cnn.com' ? 30 : 25;
   if (proxy) {
     // Keep proxy credentials out of command arguments and error messages.
-    const env = { ...process.env };
+    const env = { ...process.env, HTTPS_PROXY: proxy, HTTP_PROXY: proxy };
     for (const key of Object.keys(env)) {
-      if (/^(https?|all)_proxy$/i.test(key)) delete env[key];
+      if (/^(https?|all)_proxy$/i.test(key) && key !== 'HTTPS_PROXY' && key !== 'HTTP_PROXY') delete env[key];
     }
-    env.HTTPS_PROXY = proxy;
-    env.HTTP_PROXY = proxy;
     try {
       const { stdout } = await run(
         process.platform === 'win32' ? 'curl.exe' : 'curl',
@@ -91,10 +74,7 @@ export async function fetchPublicText(url) {
     }
   }
 
-  const response = await fetch(url, {
-    headers,
-    signal: AbortSignal.timeout(timeoutSeconds * 1000)
-  });
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutSeconds * 1000) });
   if (!response.ok) throw Error('数据接口返回 ' + response.status);
   return response.text();
 }

@@ -1,62 +1,26 @@
 import { appEvents, events } from '../services/events.mjs';
-import { isEn } from '../i18n/index.mjs';
+import { readStorage, writeStorage } from './format.mjs';
+import { bi } from '../i18n/index.mjs';
 
 const storageKey = 'seeker.priceChartRevealed.v1';
 
-function readRevealed() {
-  try {
-    return localStorage.getItem(storageKey) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function saveRevealed(revealed) {
-  try {
-    localStorage.setItem(storageKey, revealed ? '1' : '0');
-  } catch {}
-}
-
 export function initChartVisibility() {
-  const $ = id => document.getElementById(id);
-  const button = $('price-visibility-toggle');
-  const revealButton = $('price-visibility-reveal');
-  const note = $('price-visibility-note');
-  let revealed = readRevealed();
+  const $ = id => document.getElementById(id), button = $('price-visibility-toggle'), note = $('price-visibility-note');
+  let revealed = readStorage(storageKey) === '1';
 
   function apply() {
-    $('price-wrap').classList.toggle('is-concealed', !revealed);
-    $('price-chart').inert = !revealed;
-    $('signal-layer').inert = !revealed;
-    const scaleToggle = $('price-scale-toggle');
-    if (scaleToggle) scaleToggle.inert = !revealed;
-    $('price-quote').classList.toggle('is-concealed', !revealed);
+    for (const id of ['price-chart', 'signal-layer', 'price-scale-toggle', 'price-quote']) if ($(id)) $(id).inert = !revealed;
+    for (const id of ['price-wrap', 'price-quote']) $(id).classList.toggle('is-concealed', !revealed);
     $('price-quote').setAttribute('aria-hidden', String(!revealed));
-    $('price-quote').inert = !revealed;
-    if (note) {
-      note.inert = revealed;
-      note.setAttribute('aria-hidden', String(revealed));
-    }
+    if (note) { note.inert = revealed; note.setAttribute('aria-hidden', String(revealed)); }
     $('price-tooltip').hidden = true;
     button.setAttribute('aria-pressed', String(revealed));
-    const label = isEn()
-      ? (revealed ? 'Hide Market Chart' : 'Show Market Chart')
-      : (revealed ? '隐藏主图' : '显示主图');
-    button.setAttribute('aria-label', label);
-    button.title = label;
+    const label = revealed ? bi('隐藏主图', 'Hide Market Chart') : bi('显示主图', 'Show Market Chart');
+    button.setAttribute('aria-label', label); button.title = label;
     appEvents.dispatchEvent(new Event(events.chartVisibility));
   }
 
-  button.addEventListener('click', () => {
-    revealed = !revealed;
-    saveRevealed(revealed);
-    apply();
-  });
-  revealButton?.addEventListener('click', () => {
-    if (revealed) return;
-    revealed = true;
-    saveRevealed(true);
-    apply();
-  });
+  button.addEventListener('click', () => { revealed = !revealed; writeStorage(storageKey, revealed ? '1' : '0'); apply(); });
+  $('price-visibility-reveal')?.addEventListener('click', () => { if (!revealed) { revealed = true; writeStorage(storageKey, '1'); apply(); } });
   apply();
 }

@@ -1,10 +1,9 @@
 import path from 'node:path';
-import { unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fetchPublicText, yahooURL } from './network.mjs';
 import { normalizeYahoo, SYMBOLS, validSymbol, filterMarketHistory, HISTORY_STARTS, findMissingTradingDays } from '../public/js/domain/market.mjs';
-import { readCustomSymbols, writeCustomSymbolsWithStatus, syncRequestedComplete, isReservedSymbolFile } from './symbols.mjs';
+import { readCustomSymbols, writeCustomSymbolsWithStatus, syncRequestedComplete, isReservedSymbolFile, restoreSnapshotFile } from './symbols.mjs';
 import { parseCSV, rating, OFFICIAL_START, SOURCE_CNN, SOURCE_HISTORY, SOURCE_FALLBACK } from '../public/js/domain/sentiment.mjs';
 import { isStatusComplete, isSourceHealthy } from '../public/js/domain/data-health.mjs';
 import { latestClosedSession } from '../public/js/domain/trading-calendar.mjs';
@@ -17,12 +16,24 @@ import { readBuiltinDataText, readBuiltinDataJson, readMergedStatus } from './da
 
 export const DEFAULT_DATA_DIR = fileURLToPath(new URL('../public/data/', import.meta.url));
 export const LOCAL_DATA_DIR = fileURLToPath(new URL('../.local-data/', import.meta.url));
-export const ARCHIVE_URL =
-  'https://raw.githubusercontent.com/whit3rabbit/fear-greed-data/main/fear-greed.csv';
-export const CNN_URL =
-  'https://production.dataviz.cnn.io/index/fearandgreed/graphdata/2021-02-01';
+export const ARCHIVE_URL = 'https://raw.githubusercontent.com/whit3rabbit/fear-greed-data/main/fear-greed.csv';
+export const CNN_URL = 'https://production.dataviz.cnn.io/index/fearandgreed/graphdata/2021-02-01';
 
 const pending = new Map();
+const latestDateStr = (groups, field) => groups.map(g => g[field]).filter(v => typeof v === 'string' && v).sort().at(-1) ?? null;
+
+export function summarizeFundGroups(groups) {
+  const fundErrors = groups.map(g => g.error).filter(Boolean);
+  return {
+    ok: groups.every(g => g.ok !== false),
+    checkedAt: latestDateStr(groups, 'checkedAt'),
+    count: groups.reduce((sum, g) => sum + g.count, 0),
+    performanceDate: latestDateStr(groups, 'performanceDate'),
+    performanceOk: groups.every(g => g.performanceOk !== false),
+    performanceComplete: groups.every(g => g.performanceOk !== false && g.performanceComplete !== false),
+    ...(fundErrors.length ? { error: fundErrors.join('；') } : {})
+  };
+}
 
 async function updateFundGroup({ dataDir, baseDataDir = null, fetchText = fetchPublicText, now = Date.now() }, group) {
   const file = path.join(dataDir, group.snapshotFile);
@@ -30,16 +41,20 @@ async function updateFundGroup({ dataDir, baseDataDir = null, fetchText = fetchP
   let next;
   try {
     next = await fetchFundSnapshot({ fetchText, now, previous, funds: group.funds });
-    next.performance = await fetchFundPerformance({ fetchText, now, previous: previous?.performance,
+    next.performance = await fetchFundPerformance({
+      fetchText, now, previous: previous?.performance,
       quoteDate: next.rows.map(row => row.quoteDate).sort()[0], funds: group.funds,
-      benchmarkSymbol: group.benchmark.symbol, loadBenchmarkSnapshot: async () => {
+      benchmarkSymbol: group.benchmark.symbol,
+      loadBenchmarkSnapshot: async () => {
         const text = await readBuiltinDataText(dataDir, baseDataDir, (group.homeSymbol || group.benchmark.symbol).toLowerCase() + '.json');
         return text ? JSON.parse(text) : null;
-      } });
+      }
+    });
   } catch {
-    next = { ...(previous || { version: 1, source: '东方财富 / 天天基金', rows: [], checkedAt: null }),
-      ok: false, lastAttemptAt: new Date(now).toISOString(),
-      error: '本次基金更新失败，已保留上次有效快照' };
+    next = {
+      ...(previous || { version: 1, source: '东方财富 / 天天基金', rows: [], checkedAt: null }),
+      ok: false, lastAttemptAt: new Date(now).toISOString(), error: '本次基金更新失败，已保留上次有效快照'
+    };
   }
   next.groupId = group.id;
   await atomicWrite(file, JSON.stringify(next, null, 2) + '\n');
@@ -50,12 +65,15 @@ async function updateFunds(options) {
   const groups = options.group ? [getFundGroup(options.group)] : Object.values(FUND_GROUPS);
   const snapshots = [];
   for (const group of groups) snapshots.push(await updateFundGroup(options, group));
-  return { ...snapshots[0], complete: snapshots.every(s => s.ok && s.performance?.ok && s.performance?.complete),
-    groups: snapshots.map(s => ({ groupId: s.groupId, ok: s.ok, count: s.rows.length,
-      checkedAt: s.checkedAt ?? null,
+  return {
+    ...snapshots[0],
+    complete: snapshots.every(s => s.ok && s.performance?.ok && s.performance?.complete),
+    groups: snapshots.map(s => ({
+      groupId: s.groupId, ok: s.ok, count: s.rows.length, checkedAt: s.checkedAt ?? null,
       performanceDate: s.performance?.endDate, performanceOk: s.performance?.ok ?? null,
-      performanceComplete: s.performance?.complete,
-      error: s.error || s.performance?.error })) };
+      performanceComplete: s.performance?.complete, error: s.error || s.performance?.error
+    }))
+  };
 }
 
 export function refreshFunds(options = {}) {
@@ -63,41 +81,31 @@ export function refreshFunds(options = {}) {
   const baseDataDir = options.baseDataDir ? path.resolve(options.baseDataDir) : null;
   return withDataLock(dataDir, () => updateFunds({ ...options, dataDir, baseDataDir }));
 }
+
 const legacySentimentSource = date => (date >= OFFICIAL_START ? SOURCE_CNN : SOURCE_HISTORY);
 const csv = rows => {
   const includeSource = rows.some(r => r.source && r.source !== legacySentimentSource(r.date));
   const header = includeSource ? 'Date,Fear Greed,Rating,Source\n' : 'Date,Fear Greed,Rating\n';
-  return header +
-    rows.map(r => (includeSource
-      ? [r.date, r.score, r.label || rating(r.score), r.source || legacySentimentSource(r.date)]
-      : [r.date, r.score, r.label || rating(r.score)]).join(',')).join('\n') +
-    '\n';
+  return header + rows.map(r => (includeSource
+    ? [r.date, r.score, r.label || rating(r.score), r.source || legacySentimentSource(r.date)]
+    : [r.date, r.score, r.label || rating(r.score)]).join(',')).join('\n') + '\n';
 };
 
 export function parseCNN(payload, now = Date.now()) {
   const entries = payload?.fear_and_greed_historical?.data;
   if (!Array.isArray(entries) || !entries.length) throw Error('CNN 缺少历史数据');
   const today = new Date(now).toISOString().slice(0, 10);
-  // Match fetch_cnn.py (UTC dates, including intraday points) followed by
-  // build_combined.py (stable date sort, keep the last entry for each date).
-  // Validate every entry before deduplication so a bad point cannot be hidden.
+  // Match fetch_cnn.py (UTC dates) + build_combined.py (keep last entry per date); validate before dedup.
   const byDate = new Map();
   for (const entry of entries) {
-    if (!Number.isFinite(entry?.x) || !Number.isFinite(entry?.y) ||
-        !Number.isFinite(new Date(entry.x).getTime())) throw Error('CNN 日期或分数无效');
-    if (entry.y < 0 || entry.y > 100) throw Error('CNN 日期或分数无效');
+    if (!Number.isFinite(entry?.x) || !Number.isFinite(entry?.y) || !Number.isFinite(new Date(entry.x).getTime()) ||
+        entry.y < 0 || entry.y > 100) throw Error('CNN 日期或分数无效');
     const date = new Date(entry.x).toISOString().slice(0, 10);
     if (date > today) throw Error('指数数据包含未来日期');
-    const rawLabel = typeof entry.rating === 'string'
-      ? entry.rating.replace(/[\r\n,]+/g, ' ').replace(/\s+/g, ' ').trim()
-      : '';
-    const row = {
-      date,
-      score: entry.y,
-      label: rawLabel || rating(entry.y),
-      source: SOURCE_CNN
-    };
-    if (date >= OFFICIAL_START) byDate.set(date, row);
+    const rawLabel = typeof entry.rating === 'string' ? entry.rating.replace(/[\r\n,]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
+    if (date >= OFFICIAL_START) {
+      byDate.set(date, { date, score: entry.y, label: rawLabel || rating(entry.y), source: SOURCE_CNN });
+    }
   }
   const rows = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   if (!rows.length) throw Error('CNN 没有可用历史数据');
@@ -106,12 +114,8 @@ export function parseCNN(payload, now = Date.now()) {
 
 function validateSentimentAge(rows, now) {
   const today = new Date(now).toISOString().slice(0, 10);
-  if (rows.at(-1).date > today) {
-    throw Error('指数数据包含未来日期');
-  }
-  if ((Date.parse(today) - Date.parse(rows.at(-1).date)) / 86400000 > 7) {
-    throw Error('指数数据已超过 7 天未更新');
-  }
+  if (rows.at(-1).date > today) throw Error('指数数据包含未来日期');
+  if ((Date.parse(today) - Date.parse(rows.at(-1).date)) / 86400000 > 7) throw Error('指数数据已超过 7 天未更新');
 }
 
 async function retry(task, wait) {
@@ -125,37 +129,32 @@ async function retry(task, wait) {
   }
 }
 
+const readMarketJson = (dataDir, baseDataDir, symbol) => {
+  const fileName = symbol.toLowerCase() + '.json';
+  return SYMBOLS.includes(symbol)
+    ? readBuiltinDataJson(dataDir, baseDataDir, fileName)
+    : readJsonOptional(path.join(dataDir, fileName));
+};
+
 async function snapshot(dataDir, symbol, now = Date.now(), baseDataDir = null) {
-  const fileName = symbol === 'Fear & Greed' ? 'fear-greed.csv' : symbol.toLowerCase() + '.json';
-  const file = path.join(dataDir, fileName);
   if (symbol === 'Fear & Greed') {
-    const text = await readBuiltinDataText(dataDir, baseDataDir, fileName);
+    const text = await readBuiltinDataText(dataDir, baseDataDir, 'fear-greed.csv');
     if (!text) return null;
     const today = new Date(now).toISOString().slice(0, 10);
     const rows = parseCSV(text).filter(row => row.date <= today);
-    if (!rows.length) return null;
-    return { date: rows.at(-1).date, count: rows.length };
+    return rows.length ? { date: rows.at(-1).date, count: rows.length } : null;
   }
-  const data = SYMBOLS.includes(symbol)
-    ? await readBuiltinDataJson(dataDir, baseDataDir, fileName)
-    : await readJsonOptional(file);
+  const data = await readMarketJson(dataDir, baseDataDir, symbol);
   if (!data) return null;
   if (data.symbol !== symbol || !data.rows?.length) throw Error('本地行情格式无效');
   const rows = filterMarketHistory(symbol, data.rows);
   const missingDates = SYMBOLS.includes(symbol) ? findMissingTradingDays(rows) : [];
-  return {
-    date: data.anchorDate,
-    count: rows.length,
-    ...(missingDates.length ? { missingDates } : {})
-  };
+  return { date: data.anchorDate, count: rows.length, ...(missingDates.length ? { missingDates } : {}) };
 }
 
 async function updateETF(symbol, { dataDir, baseDataDir = null, fetchText, now }) {
-  const fileName = symbol.toLowerCase() + '.json';
-  const file = path.join(dataDir, fileName);
-  const previous = SYMBOLS.includes(symbol)
-    ? await readBuiltinDataJson(dataDir, baseDataDir, fileName)
-    : await readJsonOptional(file);
+  const file = path.join(dataDir, symbol.toLowerCase() + '.json');
+  const previous = await readMarketJson(dataDir, baseDataDir, symbol);
   let text;
   try {
     text = await fetchText(yahooURL(symbol));
@@ -163,21 +162,17 @@ async function updateETF(symbol, { dataDir, baseDataDir = null, fetchText, now }
     error.publicMessage = sourceFailure('Yahoo Finance', error) + '；已保留上次有效数据';
     throw error;
   }
-  let payload, next, incompleteDates, missingDates;
+  let next, incompleteDates, missingDates;
   const latest = latestClosedSession(now, 0);
   try {
-    payload = JSON.parse(text);
+    const payload = JSON.parse(text);
     next = normalizeYahoo(payload, symbol, now);
-    const result = payload.chart.result[0];
-    const completeDates = new Set(next.rows.map(r => r.date));
+    const result = payload.chart.result[0], completeDates = new Set(next.rows.map(r => r.date));
     incompleteDates = (result.timestamp || []).flatMap((timestamp, i) => {
-      const date = new Date(timestamp * 1000).toLocaleDateString('en-CA', {
-        timeZone: 'America/New_York'
-      });
+      const date = new Date(timestamp * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
       if (completeDates.has(date)) return [];
       const quote = result.indicators.quote[0];
-      const values = [quote.open?.[i], quote.high?.[i], quote.low?.[i], quote.close?.[i],
-        result.indicators.adjclose[0].adjclose?.[i]];
+      const values = [quote.open?.[i], quote.high?.[i], quote.low?.[i], quote.close?.[i], result.indicators.adjclose[0].adjclose?.[i]];
       return date <= latest && (!HISTORY_STARTS[symbol] || date >= HISTORY_STARTS[symbol]) && values.some(v => v == null) ? [date] : [];
     });
     if (previous?.rows) {
@@ -187,14 +182,8 @@ async function updateETF(symbol, { dataDir, baseDataDir = null, fetchText, now }
         preserveHistory(previousRows.filter(r => !tailIncomplete.has(r.date)), next.rows);
         const retainedMissing = SYMBOLS.includes(symbol) ? findMissingTradingDays(previousRows) : [];
         return {
-          date: previous.anchorDate,
-          count: previousRows.length,
-          source: 'Yahoo Finance',
-          retained: true,
-          ...(retainedMissing.length ? {
-            missingDates: retainedMissing,
-            warning: 'Yahoo 日线缺失交易日：' + retainedMissing.slice(-5).join('、')
-          } : {})
+          date: previous.anchorDate, count: previousRows.length, source: 'Yahoo Finance', retained: true,
+          ...(retainedMissing.length ? { missingDates: retainedMissing, warning: 'Yahoo 日线缺失交易日：' + retainedMissing.slice(-5).join('、') } : {})
         };
       }
       preserveHistory(previousRows, next.rows);
@@ -206,15 +195,11 @@ async function updateETF(symbol, { dataDir, baseDataDir = null, fetchText, now }
     throw error;
   }
   await atomicWrite(file, JSON.stringify(next));
-  const missingSet = new Set(missingDates);
-  const extraIncomplete = incompleteDates.filter(date => !missingSet.has(date));
-  const warnings = [];
+  const missingSet = new Set(missingDates), extraIncomplete = incompleteDates.filter(date => !missingSet.has(date)), warnings = [];
   if (missingDates.length) warnings.push('Yahoo 日线缺失交易日：' + missingDates.slice(-5).join('、'));
   if (extraIncomplete.length) warnings.push('Yahoo 日线价格或复权价格缺失：' + extraIncomplete.slice(-5).join('、'));
   return {
-    date: next.anchorDate,
-    count: next.rows.length,
-    source: 'Yahoo Finance',
+    date: next.anchorDate, count: next.rows.length, source: 'Yahoo Finance',
     ...(missingDates.length ? { missingDates } : {}),
     ...(warnings.length ? { warning: warnings.join('；') } : {})
   };
@@ -226,18 +211,19 @@ function sourceFailure(name, error) {
   return name + (/timeout|timed out|超时/i.test(error.message) ? ' 请求超时' : ' 网络连接失败');
 }
 
+const VALIDATION_REASONS = new Set([
+  'CNN 缺少历史数据', 'CNN 日期或分数无效', 'CNN 没有可用历史数据',
+  'CSV 列名不匹配', 'CSV 数据无效或日期重复', '没有可用数据',
+  '上游缺失已有历史日期，已保留原数据', '指数数据包含未来日期', '指数数据已超过 7 天未更新',
+  '缺少 2021 年以前历史存档，请先使用 archive 初始化',
+  'Yahoo 行情标识或币种不匹配', '行情缺少 OHLC 或复权因子',
+  '行情价格无效或日期重复', 'OHLC 范围异常', '成交量异常', '无完整交易日数据'
+]);
+
 function validationFailure(name, error) {
   // These diagnostics come from our parsers, never from an upstream response.
-  const reasons = new Set([
-    'CNN 缺少历史数据', 'CNN 日期或分数无效', 'CNN 没有可用历史数据',
-    'CSV 列名不匹配', 'CSV 数据无效或日期重复', '没有可用数据',
-    '上游缺失已有历史日期，已保留原数据', '指数数据包含未来日期', '指数数据已超过 7 天未更新',
-    '缺少 2021 年以前历史存档，请先使用 archive 初始化',
-    'Yahoo 行情标识或币种不匹配', '行情缺少 OHLC 或复权因子',
-    '行情价格无效或日期重复', 'OHLC 范围异常', '成交量异常', '无完整交易日数据'
-  ]);
-  const reason = error instanceof SyntaxError ? '响应不是有效 JSON' :
-    reasons.has(error.message) ? error.message : '数据格式无效';
+  const reason = error instanceof SyntaxError ? '响应不是有效 JSON'
+    : VALIDATION_REASONS.has(error.message) ? error.message : '数据格式无效';
   return name + ' 数据校验失败：' + reason;
 }
 
@@ -254,8 +240,7 @@ async function updateSentiment({ dataDir, baseDataDir = null, fetchText, now, se
   const today = new Date(now).toISOString().slice(0, 10);
   const previous = saved ? parseCSV(saved).filter(row => row.date <= today) : [];
   const supplement = await loadHistoricalSupplement();
-  let selected;
-  let cnnNetworkFailed = false;
+  let selected, cnnNetworkFailed = false;
   const warnings = [];
 
   if (sentimentSource !== 'archive') {
@@ -270,15 +255,9 @@ async function updateSentiment({ dataDir, baseDataDir = null, fetchText, now, se
     if (!cnnNetworkFailed) {
       try {
         const tail = parseCNN(JSON.parse(text), now);
-        // Keep earlier local history if CNN returns a shorter window, and
-        // reject missing dates inside the returned window.
         preserveHistory(previous.filter(r => r.date >= tail[0].date), tail);
-        if (!previous.some(r => r.date < OFFICIAL_START)) {
-          throw Error('缺少 2021 年以前历史存档，请先使用 archive 初始化');
-        }
-        const rows = mergeHistoricalSupplement(
-          [...previous.filter(r => r.date < tail[0].date), ...tail], supplement
-        );
+        if (!previous.some(r => r.date < OFFICIAL_START)) throw Error('缺少 2021 年以前历史存档，请先使用 archive 初始化');
+        const rows = mergeHistoricalSupplement([...previous.filter(r => r.date < tail[0].date), ...tail], supplement);
         validateSentimentAge(rows, now);
         selected = { rows, source: 'CNN' };
       } catch (error) {
@@ -287,10 +266,7 @@ async function updateSentiment({ dataDir, baseDataDir = null, fetchText, now, se
     }
   }
 
-  if (
-    sentimentSource === 'archive' ||
-    (sentimentSource === 'auto' && cnnNetworkFailed)
-  ) {
+  if (sentimentSource === 'archive' || (sentimentSource === 'auto' && cnnNetworkFailed)) {
     let text;
     try {
       text = await retry(() => fetchText(ARCHIVE_URL), wait);
@@ -316,17 +292,30 @@ async function updateSentiment({ dataDir, baseDataDir = null, fetchText, now, se
 
   const { rows, source } = selected;
   await atomicWrite(file, csv(rows));
-  return { date: rows.at(-1).date, count: rows.length, source,
-    ...(warnings.length ? { warning: warnings.join('；') + '；已使用 GitHub 存档' } : {}) };
+  return {
+    date: rows.at(-1).date, count: rows.length, source,
+    ...(warnings.length ? { warning: warnings.join('；') + '；已使用 GitHub 存档' } : {})
+  };
+}
+
+function buildSuccessEntry(symbol, value, expectedDate, checkedAt, last) {
+  const { retained, ...rest } = value;
+  const fresh = value.date >= expectedDate && !value.missingDates?.length;
+  return {
+    symbol, ...rest, ok: true, fresh,
+    ...(value.date < expectedDate ? {
+      message: (value.warning ? value.warning + '；' : '') + '来源有效数据截至 ' + value.date + '，尚缺 ' + expectedDate + ' 的完整数据'
+    } : {}),
+    expectedDate, checkedAt,
+    lastSuccessAt: retained && last?.lastSuccessAt ? last.lastSuccessAt : checkedAt
+  };
 }
 
 export function refreshAll(options = {}) {
   const dataDir = path.resolve(options.dataDir || DEFAULT_DATA_DIR);
   const baseDataDir = options.baseDataDir ? path.resolve(options.baseDataDir) : null;
   if (pending.has(dataDir)) return pending.get(dataDir);
-  const promise = withDataLock(dataDir, () => run({ ...options, dataDir, baseDataDir })).finally(() =>
-    pending.delete(dataDir)
-  );
+  const promise = withDataLock(dataDir, () => run({ ...options, dataDir, baseDataDir })).finally(() => pending.delete(dataDir));
   pending.set(dataDir, promise);
   return promise;
 }
@@ -352,22 +341,13 @@ export async function addCustomSymbol(symbol, options = {}) {
     try {
       await writeCustomSymbolsWithStatus(dataDir, nextSymbols, status => {
         const expectedDate = status.expectedDate || latestClosedSession(now);
-        const checkedAt = new Date(now).toISOString();
-        const entry = {
-          symbol, ...value, ok: true, fresh: value.date >= expectedDate,
-          ...(value.date < expectedDate ? {
-            message: (value.warning ? value.warning + '；' : '') +
-              '来源有效数据截至 ' + value.date + '，尚缺 ' + expectedDate + ' 的完整数据'
-          } : {}),
-          expectedDate, checkedAt, lastSuccessAt: checkedAt
-        };
+        const entry = buildSuccessEntry(symbol, value, expectedDate, new Date(now).toISOString());
         status.results = [...(status.results || []).filter(r => r.symbol !== symbol), entry];
         status.complete = isStatusComplete(status.results, expectedDate, nextSymbols);
         syncRequestedComplete(status);
       }, { baseDataDir });
     } catch (error) {
-      if (prevCacheText !== null) await atomicWrite(cacheFile, prevCacheText).catch(() => {});
-      else await unlink(cacheFile).catch(() => {});
+      await restoreSnapshotFile(cacheFile, prevCacheText);
       throw error;
     }
     return { symbol, symbols: nextSymbols };
@@ -375,137 +355,61 @@ export async function addCustomSymbol(symbol, options = {}) {
 }
 
 async function run({
-  dataDir,
-  baseDataDir = null,
-  fetchText = fetchPublicText,
-  now = Date.now(),
-  wait = sleep,
-  skipFresh = false,
-  catchUp = false,
-  includeFunds = false,
-  sources,
+  dataDir, baseDataDir = null, fetchText = fetchPublicText, now = Date.now(), wait = sleep,
+  skipFresh = false, catchUp = false, includeFunds = false, sources,
   sentimentSource = process.env.FEAR_GREED_SOURCE || 'auto'
 }) {
   const customSymbols = await readCustomSymbols(dataDir);
   const symbols = [...SYMBOLS, ...customSymbols];
-  sources = sources ? [...new Set([...sources,
-    ...(SYMBOLS.every(s => sources.includes(s)) ? symbols : [])])] : ['Fear & Greed', ...symbols];
-  if (!['auto', 'cnn', 'archive'].includes(sentimentSource)) {
-    throw Error('FEAR_GREED_SOURCE 必须为 auto、cnn 或 archive');
-  }
-  if (!sources.length || sources.some(symbol => !['Fear & Greed', ...symbols].includes(symbol))) {
-    throw Error('更新来源无效');
-  }
-  const expectedDate = latestClosedSession(now);
-  const checkedAt = new Date(now).toISOString();
+  sources = sources ? [...new Set([...sources, ...(SYMBOLS.every(s => sources.includes(s)) ? symbols : [])])] : ['Fear & Greed', ...symbols];
+  if (!['auto', 'cnn', 'archive'].includes(sentimentSource)) throw Error('FEAR_GREED_SOURCE 必须为 auto、cnn 或 archive');
+  if (!sources.length || sources.some(symbol => !['Fear & Greed', ...symbols].includes(symbol))) throw Error('更新来源无效');
+  const expectedDate = latestClosedSession(now), checkedAt = new Date(now).toISOString();
   const old = await readMergedStatus(dataDir, baseDataDir, customSymbols);
   if (catchUp) {
     for (const symbol of ['Fear & Greed', ...symbols]) {
       if (sources.includes(symbol)) continue;
-      const last = old?.results?.find(r => r.symbol === symbol);
-      if (!isSourceHealthy(last, expectedDate)) {
-        sources.push(symbol);
-      }
+      if (!isSourceHealthy(old?.results?.find(r => r.symbol === symbol), expectedDate)) sources.push(symbol);
     }
   }
   const context = { dataDir, baseDataDir, fetchText, now, expectedDate, sentimentSource, wait };
 
-  const results = await Promise.all(
-    ['Fear & Greed', ...symbols].map(async symbol => {
-      const last = old?.results?.find(r => r.symbol === symbol);
-      if (!sources.includes(symbol)) {
-        return last || { symbol, ok: false, fresh: false, date: null, checkedAt: null };
+  const results = await Promise.all(['Fear & Greed', ...symbols].map(async symbol => {
+    const last = old?.results?.find(r => r.symbol === symbol);
+    if (!sources.includes(symbol)) return last || { symbol, ok: false, fresh: false, date: null, checkedAt: null };
+    try {
+      const current = await snapshot(dataDir, symbol, now, baseDataDir);
+      if (skipFresh && symbol !== 'Fear & Greed' && current?.date >= expectedDate && !current?.missingDates?.length &&
+          last?.ok && last.fresh !== false && !last.missingDates?.length && last.date === current.date && last.expectedDate === expectedDate) {
+        return { ...last, ...current, skipped: true };
       }
-      try {
-        const current = await snapshot(dataDir, symbol, now, baseDataDir);
-        if (
-          skipFresh &&
-          symbol !== 'Fear & Greed' &&
-          current?.date >= expectedDate &&
-          !current?.missingDates?.length &&
-          last?.ok &&
-          last.fresh !== false &&
-          !last.missingDates?.length &&
-          last.date === current.date &&
-          last.expectedDate === expectedDate
-        ) {
-          return { ...last, ...current, skipped: true };
-        }
-        const value =
-          symbol === 'Fear & Greed'
-            ? await updateSentiment(context)
-            : await retry(() => updateETF(symbol, context), wait);
-        const { retained, ...rest } = value;
-        const fresh = value.date >= expectedDate && !value.missingDates?.length;
-        return {
-          symbol,
-          ...rest,
-          ok: true,
-          fresh,
-          ...(value.date < expectedDate ? {
-            message: (value.warning ? value.warning + '；' : '') +
-              '来源有效数据截至 ' + value.date + '，尚缺 ' + expectedDate + ' 的完整数据'
-          } : {}),
-          expectedDate,
-          checkedAt,
-          lastSuccessAt: retained && last?.lastSuccessAt ? last.lastSuccessAt : checkedAt
-        };
-      } catch (error) {
-        let cached;
-        try {
-          cached = await snapshot(dataDir, symbol, now, baseDataDir);
-        } catch {}
-        return {
-          symbol,
-          ok: false,
-          fresh: !!cached && cached.date >= expectedDate && !cached.missingDates?.length,
-          ...cached,
-          expectedDate,
-          checkedAt,
-          lastSuccessAt: last?.lastSuccessAt || null,
-          source: last?.source || null,
-          error: error.publicMessage || '更新失败，保留上次有效数据'
-        };
-      }
-    })
-  );
+      const value = symbol === 'Fear & Greed' ? await updateSentiment(context) : await retry(() => updateETF(symbol, context), wait);
+      return buildSuccessEntry(symbol, value, expectedDate, checkedAt, last);
+    } catch (error) {
+      let cached;
+      try { cached = await snapshot(dataDir, symbol, now, baseDataDir); } catch {}
+      return {
+        symbol, ok: false, fresh: !!cached && cached.date >= expectedDate && !cached.missingDates?.length,
+        ...cached, expectedDate, checkedAt, lastSuccessAt: last?.lastSuccessAt || null,
+        source: last?.source || null, error: error.publicMessage || '更新失败，保留上次有效数据'
+      };
+    }
+  }));
 
   const status = {
-    version: 1,
-    checkedAt,
-    expectedDate,
-    requestedSources: sources,
-    requestedComplete: results.filter(r => sources.includes(r.symbol))
-      .every(r => isSourceHealthy(r, expectedDate)),
+    version: 1, checkedAt, expectedDate, requestedSources: sources,
+    requestedComplete: results.filter(r => sources.includes(r.symbol)).every(r => isSourceHealthy(r, expectedDate)),
     complete: isStatusComplete(results, expectedDate, customSymbols),
-    results,
-    ...(old?.funds ? { funds: old.funds } : {})
+    results, ...(old?.funds ? { funds: old.funds } : {})
   };
   await atomicWrite(path.join(dataDir, 'status.json'), JSON.stringify(status, null, 2) + '\n');
   if (includeFunds) {
     const funds = await updateFunds({ dataDir, baseDataDir, fetchText, now });
-    const fundErrors = funds.groups.map(g => g.error).filter(Boolean);
-    const latestFundCheckedAt = funds.groups
-      .map(g => g.checkedAt)
-      .filter(v => typeof v === 'string' && v)
-      .sort()
-      .at(-1) ?? null;
-    const latestFundPerfDate = funds.groups
-      .map(g => g.performanceDate)
-      .filter(v => typeof v === 'string' && v)
-      .sort()
-      .at(-1) ?? null;
+    const summary = summarizeFundGroups(funds.groups);
     status.funds = {
-      ok: funds.groups.every(g => g.ok !== false),
-      complete: funds.complete !== false,
-      checkedAt: latestFundCheckedAt,
-      lastAttemptAt: checkedAt,
-      performance: {
-        ok: funds.groups.every(g => g.performanceOk !== false),
-        complete: funds.groups.every(g => g.performanceComplete !== false),
-        endDate: latestFundPerfDate
-      },
-      ...(fundErrors.length ? { error: fundErrors.join('；') } : {}),
+      ok: summary.ok, complete: funds.complete !== false, checkedAt: summary.checkedAt, lastAttemptAt: checkedAt,
+      performance: { ok: summary.performanceOk, complete: summary.performanceComplete, endDate: summary.performanceDate },
+      ...(summary.error ? { error: summary.error } : {}),
       groups: funds.groups
     };
     await atomicWrite(path.join(dataDir, 'status.json'), JSON.stringify(status, null, 2) + '\n');

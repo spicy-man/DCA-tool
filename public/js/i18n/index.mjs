@@ -32,23 +32,12 @@ export function normalizeLocale(value) {
 }
 
 export function detectLocale({ search, storage, languages, language } = {}) {
-  const rawSearch = search !== undefined
-    ? search
-    : (typeof globalThis.location !== 'undefined' ? globalThis.location.search : '');
-  if (rawSearch) {
-    try {
-      const fromUrl = normalizeLocale(new URLSearchParams(rawSearch).get('lang'));
-      if (fromUrl) return fromUrl;
-    } catch {}
-  }
+  const fromUrl = explicitUrlLocale(search);
+  if (fromUrl) return fromUrl;
 
   let stored = storage;
   if (stored === undefined) {
-    try {
-      stored = globalThis.localStorage?.getItem(LOCALE_STORAGE_KEY);
-    } catch {
-      stored = null;
-    }
+    try { stored = globalThis.localStorage?.getItem(LOCALE_STORAGE_KEY); } catch { stored = null; }
   }
   const fromStorage = normalizeLocale(stored);
   if (fromStorage) return fromStorage;
@@ -56,14 +45,10 @@ export function detectLocale({ search, storage, languages, language } = {}) {
   const browserNav = typeof globalThis.window !== 'undefined' ? globalThis.window.navigator : undefined;
   const navLanguages = languages !== undefined ? languages : browserNav?.languages ?? null;
   const navLanguage = language !== undefined ? language : browserNav?.language ?? '';
-
   const primary = Array.isArray(navLanguages) && navLanguages.length
     ? navLanguages.find(item => typeof item === 'string' && item.trim())
     : navLanguage;
-
-  if (typeof primary === 'string' && primary.trim()) {
-    return /^zh(?:-|$)/i.test(primary.trim()) ? 'zh' : 'en';
-  }
+  if (typeof primary === 'string' && primary.trim()) return /^zh(?:-|$)/i.test(primary.trim()) ? 'zh' : 'en';
   return 'zh';
 }
 
@@ -90,6 +75,8 @@ export function isEn() {
   return getLocale() === 'en';
 }
 
+export const bi = (zh, en) => (isEn() ? en : zh);
+
 export function t(key, vars = {}) {
   const template = Object.hasOwn(EN_MESSAGES, key) ? EN_MESSAGES[key] : key;
   return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, name) => (
@@ -102,10 +89,10 @@ export function strategyName(id, zhFallback = '') {
   return table[id] || zhFallback || id;
 }
 
-export function explicitUrlLocale() {
-  if (typeof globalThis.location === 'undefined') return null;
+export function explicitUrlLocale(search = typeof globalThis.location !== 'undefined' ? globalThis.location.search : '') {
+  if (!search) return null;
   try {
-    return normalizeLocale(new URLSearchParams(globalThis.location.search).get('lang'));
+    return normalizeLocale(new URLSearchParams(search).get('lang'));
   } catch {
     return null;
   }
@@ -130,40 +117,28 @@ export function localizeUrl(href) {
 
 function updateToggleButton(btn, locale) {
   if (!btn) return;
-  if (locale === 'en') {
-    btn.textContent = '中文';
-    btn.setAttribute('lang', 'zh-CN');
-    btn.setAttribute('aria-label', '切换到中文');
-    btn.setAttribute('title', '切换到中文');
-  } else {
-    btn.textContent = 'EN';
-    btn.setAttribute('lang', 'en');
-    btn.setAttribute('aria-label', 'Switch to English');
-    btn.setAttribute('title', 'Switch to English');
-  }
-  if (!btn.dataset?.i18nBound) {
-    if (btn.dataset) btn.dataset.i18nBound = '1';
-    btn.addEventListener('click', () => {
-      const next = getLocale() === 'en' ? 'zh' : 'en';
-      try {
-        globalThis.localStorage?.setItem(LOCALE_STORAGE_KEY, next);
-      } catch {}
-      try {
-        if (typeof globalThis.location !== 'undefined' && typeof globalThis.history?.replaceState === 'function') {
-          const url = new URL(globalThis.location.href);
-          if (url.searchParams.has('lang')) {
-            url.searchParams.delete('lang');
-            globalThis.history.replaceState(null, '', url.pathname + url.search + url.hash);
-          }
+  const [text, lang, label] = locale === 'en' ? ['中文', 'zh-CN', '切换到中文'] : ['EN', 'en', 'Switch to English'];
+  btn.textContent = text;
+  btn.setAttribute('lang', lang);
+  btn.setAttribute('aria-label', label);
+  btn.setAttribute('title', label);
+  if (btn.dataset?.i18nBound) return;
+  if (btn.dataset) btn.dataset.i18nBound = '1';
+  btn.addEventListener('click', () => {
+    const next = getLocale() === 'en' ? 'zh' : 'en';
+    try { globalThis.localStorage?.setItem(LOCALE_STORAGE_KEY, next); } catch {}
+    try {
+      if (typeof globalThis.location !== 'undefined' && typeof globalThis.history?.replaceState === 'function') {
+        const url = new URL(globalThis.location.href);
+        if (url.searchParams.has('lang')) {
+          url.searchParams.delete('lang');
+          globalThis.history.replaceState(null, '', url.pathname + url.search + url.hash);
         }
-      } catch {}
-      if (typeof globalThis.location?.reload === 'function') {
-        globalThis.location.reload();
-      } else {
-        setLocale(next);
       }
-    });
-  }
+    } catch {}
+    if (typeof globalThis.location?.reload === 'function') globalThis.location.reload();
+    else setLocale(next);
+  });
 }
 
 export function applyStaticI18n(root = typeof globalThis.document !== 'undefined' ? globalThis.document : null) {

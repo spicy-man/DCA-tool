@@ -1,178 +1,54 @@
-import {
-  getDeploymentInfo,
-  loadMarketSnapshot,
-  loadSourceHealth,
-  requestSourceRefresh
-} from '../../services/data-client.mjs';
+import { getDeploymentInfo, loadMarketSnapshot, loadSourceHealth, requestSourceRefresh } from '../../services/data-client.mjs';
 import { createAppUpdateWatcher } from '../../ui/app-update.mjs';
 import { healthSummary } from '../../domain/data-health.mjs';
+import { bindDialogCommands, bindDialogExitFallback, closeDialog, enableDialogLightDismiss } from '../../ui/dialog-utils.mjs';
+import { el } from '../../ui/format.mjs';
+import { requestCustomSymbols } from '../../ui/symbol-dialog.mjs';
 import {
-  bindDialogCommands,
-  bindDialogExitFallback,
-  closeDialog,
-  enableDialogLightDismiss
-} from '../../ui/dialog-utils.mjs';
-import {
-  ANCHOR_MODES,
-  CHANNEL_ASSETS,
-  CHANNEL_SYMBOLS,
-  MIN_CHANNEL_VIEW_SPAN,
-  MS_PER_YEAR,
-  SAMPLE_WINDOWS,
-  buildChannelDataset,
-  buildChannelKDSeries,
-  buildChannelKDTiers,
-  classifyChannelKD,
-  classifyChannelZ,
-  constrainChannelView,
-  evaluateChannelModel,
-  formatIsoDateUtc,
-  getFullChannelViewBounds,
-  interpolateLnPrice,
-  isValidChannelSymbol,
-  panChannelView,
-  parseIsoDateUtc,
-  zoomChannelView
+  ANCHOR_MODES, CHANNEL_SYMBOLS, MS_PER_YEAR, SAMPLE_WINDOWS,
+  buildChannelDataset, buildChannelKDSeries, buildChannelKDTiers, classifyChannelKD, classifyChannelZ,
+  constrainChannelView, evaluateChannelModel, formatIsoDateUtc, getFullChannelViewBounds,
+  interpolateLnPrice, isValidChannelSymbol, panChannelView, parseIsoDateUtc, zoomChannelView
 } from '../../domain/log-channel.mjs';
 import { kdMultiple, normalizeKDOptions } from '../../domain/kd-strategy.mjs';
 import {
-  computeBodyDragAnchor,
-  computeEndpointRotate,
-  drawLogChannelKD,
-  drawLogChannelLower,
-  drawLogChannelUpper,
-  drawValuationThermometer,
-  hitTestChannelHandle,
-  resolveChannelHover
+  computeBodyDragAnchor, computeEndpointRotate, drawLogChannelKD, drawLogChannelLower,
+  drawLogChannelUpper, drawValuationThermometer, hitTestChannelHandle, resolveChannelHover
 } from './charts.mjs';
 import {
-  KD_STORAGE_KEY,
-  STORAGE_KEY,
-  VALID_TABS,
-  createDefaultChannelState,
-  createDefaultSymbolConfig,
-  loadChannelKDOptions,
-  loadChannelState,
-  parseChannelState,
-  probeChannelStorage,
-  saveChannelKDOptions,
-  saveChannelState
+  KD_STORAGE_KEY, STORAGE_KEY, VALID_TABS, createDefaultChannelState, createDefaultSymbolConfig,
+  loadChannelKDOptions, loadChannelState, parseChannelState, probeChannelStorage, saveChannelKDOptions, saveChannelState
 } from './storage.mjs';
-import { applyStaticI18n, getLocale, isEn, t } from '../../i18n/index.mjs';
+import { applyStaticI18n, bi, getLocale } from '../../i18n/index.mjs';
 
-const FIXED_PRICE_BASIS = 'totalReturn';
-const SYMBOL_OPTION_LABELS = {
-  SPY: 'SPY · 标普 500',
-  QQQ: 'QQQ · 纳斯达克 100',
-  VGT: 'VGT · 信息技术 ETF',
-  SMH: 'SMH · 半导体 ETF',
-  'BRK-B': 'BRK-B · 伯克希尔 B'
-};
-
-const SHORT_NAMES_EN = {
-  SPY: 'S&P 500',
-  QQQ: 'Nasdaq 100',
-  VGT: 'Info Tech',
-  SMH: 'Semiconductors',
-  'BRK-B': 'Berkshire B'
-};
-
-function localizeShortName(symbol, zhName) {
-  if (!isEn()) return zhName;
-  return SHORT_NAMES_EN[symbol] || (zhName === '自定义标的' ? 'Custom Ticker' : zhName);
-}
-
-function localizePresetLabel(preset) {
-  if (!isEn()) return preset.label;
-  if (preset.isOrig) return `Hist. (${preset.value.toFixed(1)}%)`;
-  return preset.label
-    .replace('保守', 'Conservative')
-    .replace('中性', 'Neutral')
-    .replace('乐观', 'Optimistic');
-}
-
-const Z_LABELS_EN = {
-  '深度低估': 'Deep Value',
-  '击球区': 'Buy Zone',
-  '合理中枢': 'Fair Value',
-  '略偏贵': 'Rich',
-  '过热': 'Overheated'
-};
-
-function localizeZLabel(zhLabel) {
-  return isEn() ? (Z_LABELS_EN[zhLabel] || zhLabel) : zhLabel;
-}
-
+const SHORT_NAMES_EN = { SPY: 'S&P 500', QQQ: 'Nasdaq 100', VGT: 'Info Tech', SMH: 'Semiconductors', 'BRK-B': 'Berkshire B' };
+const Z_LABELS_EN = { '深度低估': 'Deep Value', '击球区': 'Buy Zone', '合理中枢': 'Fair Value', '略偏贵': 'Rich', '过热': 'Overheated' };
 const TIER_DESC_EN = {
-  '极端黄金坑': 'Extreme Bargain',
-  '优质击球区': 'Prime Buy Zone',
-  '常规回调买点': 'Standard Pullback',
-  '温和左侧': 'Mild Discount',
-  '合理中枢': 'Fair Value',
-  '偏贵警戒': 'Elevated / Caution',
-  '过热减仓': 'Overheated'
+  '极端黄金坑': 'Extreme Bargain', '优质击球区': 'Prime Buy Zone', '常规回调买点': 'Standard Pullback',
+  '温和左侧': 'Mild Discount', '合理中枢': 'Fair Value', '偏贵警戒': 'Elevated / Caution', '过热减仓': 'Overheated'
 };
+const localizeMap = (map, key, fallback = key) => bi(fallback, map[key] || fallback);
+const localizePreset = p => bi(p.label, p.isOrig ? `Hist. (${p.value.toFixed(1)}%)` : p.label.replace('保守', 'Conservative').replace('中性', 'Neutral').replace('乐观', 'Optimistic'));
 
-function localizeTierDesc(zhDesc) {
-  return isEn() ? (TIER_DESC_EN[zhDesc] || zhDesc) : zhDesc;
-}
-
-function el(tag, attrs = null, children = []) {
-  const node = document.createElement(tag);
-  if (attrs) {
-    for (const [k, v] of Object.entries(attrs)) {
-      if (v === null || v === undefined || v === false) continue;
-      if (k === 'className') node.className = v;
-      else if (k === 'textContent') node.textContent = v;
-      else if (k === 'dataset' && typeof v === 'object') {
-        for (const [dk, dv] of Object.entries(v)) node.dataset[dk] = String(dv);
-      } else if (v === true) node.setAttribute(k, '');
-      else node.setAttribute(k, String(v));
-    }
-  }
-  if (children.length) node.append(...children);
-  return node;
-}
-
-function fmtPrice(v) {
-  return Number.isFinite(v) ? '$' + v.toFixed(2) : '—';
-}
-
-function fmtPct(v, showPlus = true) {
+const fmtPrice = v => (Number.isFinite(v) ? '$' + v.toFixed(2) : '—');
+const fmtPct = (v, showPlus = true) => (Number.isFinite(v) ? `${showPlus && v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%` : '—');
+const fmtSigned = (v, digits = 2) => (Number.isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(digits) : '—');
+const fmtRate = (v, signed = false) => {
   if (!Number.isFinite(v)) return '—';
-  const sign = showPlus && v > 0 ? '+' : '';
-  return `${sign}${(v * 100).toFixed(1)}%`;
-}
-
-function fmtSigned(v, digits = 2) {
-  if (!Number.isFinite(v)) return '—';
-  return (v >= 0 ? '+' : '') + v.toFixed(digits);
-}
-
-function fmtBandSigned(v) {
-  if (!Number.isFinite(v)) return '—';
-  const rounded = Math.round(v * 10) / 10;
-  if (Math.abs(rounded) < 0.05) return '0.0%';
-  return `${rounded > 0 ? '+' : '−'}${Math.abs(rounded).toFixed(1)}%`;
-}
-
-function fmtRatePct(v) {
-  if (!Number.isFinite(v)) return '—';
-  const rounded = Math.round(v * 10) / 10;
-  if (Math.abs(rounded) < 0.05) return '0.0%';
-  return `${rounded < 0 ? '−' : ''}${Math.abs(rounded).toFixed(1)}%`;
-}
-
-function fmtKDMultiple(v) {
-  return Number.isFinite(v) ? `${v.toLocaleString('en-US', { maximumFractionDigits: 1 })}N` : '—';
-}
+  const r = Math.round(v * 10) / 10;
+  if (Math.abs(r) < 0.05) return '0.0%';
+  return `${r < 0 ? '−' : (signed && r > 0 ? '+' : '')}${Math.abs(r).toFixed(1)}%`;
+};
+const fmtKDMult = v => (Number.isFinite(v) ? `${v.toLocaleString('en-US', { maximumFractionDigits: 1 })}N` : '—');
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const tryRelease = (canvas, pid) => {
+  try { if (pid !== undefined && canvas?.hasPointerCapture?.(pid)) canvas.releasePointerCapture(pid); } catch {}
+};
 
 function resolveTabFromQuery(search) {
   const param = new URLSearchParams(search || '').get('symbol');
-  if (!param) return null;
-  const upper = param.trim().toUpperCase();
-  if (VALID_TABS.has(upper) || isValidChannelSymbol(upper)) return upper;
-  return null;
+  const upper = param?.trim().toUpperCase();
+  return upper && (VALID_TABS.has(upper) || isValidChannelSymbol(upper)) ? upper : null;
 }
 
 function syncQuerySymbol(tab) {
@@ -181,9 +57,7 @@ function syncQuerySymbol(tab) {
     const url = new URL(globalThis.location.href);
     url.searchParams.set('symbol', tab);
     globalThis.history.replaceState(null, '', url.pathname + url.search + url.hash);
-  } catch {
-    // Ignore restricted location contexts.
-  }
+  } catch {}
 }
 
 export function initLogChannelPage() {
@@ -194,122 +68,35 @@ export function initLogChannelPage() {
   const { state, loadedFromKey, storageReadable } = loadChannelState();
   let storageAvailable = storageReadable && probeChannelStorage();
   const queryTab = resolveTabFromQuery(globalThis.location?.search);
-  let openCompareOnReady = false;
-  if (queryTab === 'COMPARE') {
-    state.activeTab = CHANNEL_SYMBOLS.includes(state.activeTab) || isValidChannelSymbol(state.activeTab) ? state.activeTab : 'SPY';
-    openCompareOnReady = true;
-  } else if (queryTab && (CHANNEL_SYMBOLS.includes(queryTab) || isValidChannelSymbol(queryTab))) {
-    state.activeTab = queryTab;
-  } else if (!CHANNEL_SYMBOLS.includes(state.activeTab) && !isValidChannelSymbol(state.activeTab)) {
-    state.activeTab = 'SPY';
-  }
-  if (!state.symbols[state.activeTab]) {
-    state.symbols[state.activeTab] = createDefaultSymbolConfig(state.activeTab);
-  }
-  if (loadedFromKey && loadedFromKey !== STORAGE_KEY && storageAvailable) {
-    saveChannelState(state);
-  }
+  let openCompareOnReady = queryTab === 'COMPARE';
+  if (queryTab && queryTab !== 'COMPARE') state.activeTab = queryTab;
+  else if (!CHANNEL_SYMBOLS.includes(state.activeTab) && !isValidChannelSymbol(state.activeTab)) state.activeTab = 'SPY';
+  if (!state.symbols[state.activeTab]) state.symbols[state.activeTab] = createDefaultSymbolConfig(state.activeTab);
+  if (loadedFromKey && loadedFromKey !== STORAGE_KEY && storageAvailable) saveChannelState(state);
 
-  const rawSnapshots = new Map();
-  const datasets = new Map();
-  const kdSeriesMap = new Map();
-  const loadErrors = new Map();
-  let customSymbols = [];
-  let customSymbolsReady = false;
-  let pendingInitialSymbol = !CHANNEL_SYMBOLS.includes(state.activeTab) && isValidChannelSymbol(state.activeTab)
-    ? state.activeTab
-    : null;
+  const rawSnapshots = new Map(), datasets = new Map(), kdSeriesMap = new Map(), loadErrors = new Map(), activeTouches = new Map();
+  let customSymbols = [], customSymbolsReady = false;
+  let pendingInitialSymbol = !CHANNEL_SYMBOLS.includes(state.activeTab) && isValidChannelSymbol(state.activeTab) ? state.activeTab : null;
   const getAllSymbols = () => [...CHANNEL_SYMBOLS, ...customSymbols];
-  let kdOptions = loadChannelKDOptions();
-  let hoverDate = null;
-  let viewRange = null;
-  let lastGeom = null;
-  let dragState = null;
-  let panState = null;
-  let pinchState = null;
-  const activeTouches = new Map();
-  let wheelPendingView = null;
-  let wheelRaf = 0;
-  let clearHoverTimer = null;
-  let hoverHandle = null;
-  let lastResumeCheck = 0;
-  let resumeChecking = false;
-  let initialSettled = false;
-  let moreSettingsOpen = false;
-  let resetConfirmTimer = null;
+  let kdOptions = loadChannelKDOptions(), hoverDate = null, viewRange = null, lastGeom = null;
+  let dragState = null, panState = null, pinchState = null, wheelPendingView = null, wheelRaf = 0;
+  let clearHoverTimer = null, hoverHandle = null, lastResumeCheck = 0, resumeChecking = false, initialSettled = false;
+  let moreSettingsOpen = false, resetConfirmTimer = null, customBusy = false, snapshotLoadId = 0;
   const appUpdates = createAppUpdateWatcher();
 
-  const symbolSelect = $('channel-symbol');
-  const btnAddSymbol = $('add-symbol');
-  const addSymbolHint = $('add-symbol-hint');
-  const symbolDialog = $('symbol-dialog');
-  const symbolForm = $('symbol-form');
-  const customSymbolInput = $('custom-symbol');
-  const customSymbolList = $('custom-symbol-list');
-  const symbolMessage = $('symbol-message');
-  const symbolSubmitBtn = $('symbol-submit');
-  const btnCompareOpen = $('btn-compare-open');
-  const compareDialog = $('channel-compare-dialog');
-  const statusEl = $('status');
-  const refreshBtn = $('refresh');
-  const refreshHint = $('refresh-hint');
-  const channelAsof = $('channel-asof');
-  const priceCloseEl = $('channel-price-close');
-  const priceSubEl = $('channel-price-sub');
-  const storageBadge = $('channel-storage-badge');
-  const btnSymbolReset = $('btn-symbol-reset');
-  const btnResetAll = $('btn-reset-slopes');
-  const tooltipEl = $('channel-tooltip');
-  const chartCard = $('channel-chart-card');
-  const upperCanvas = $('channel-upper-canvas');
-  const lowerCanvas = $('channel-lower-canvas');
-  const kdCanvas = $('channel-kd-canvas');
-  const thermoCanvas = $('channel-thermo-canvas');
-
-  const slopeSlider = $('channel-slope-slider');
-  const slopeBadge = $('channel-slope-badge');
-  const presetRow = $('channel-preset-row');
-  const windowSelect = $('channel-window-select');
-  const btnMoreSettings = $('btn-more-settings');
-  const drawerEl = $('channel-more-settings');
-  const btnAnchorRecent = $('btn-anchor-recent');
-  const btnAnchorFull = $('btn-anchor-full');
-  const anchorNote = $('channel-anchor-note');
-  const offsetSlider = $('channel-offset-slider');
-  const offsetVal = $('channel-offset-val');
-  const offsetPill = $('channel-offset-pill');
-  const offsetPillText = $('channel-offset-pill-text');
-  const chkShowOrigLine = $('chk-show-orig-line');
-  const chkShowPivot = $('chk-show-pivot');
-  const chkShowProj = $('chk-show-proj');
-  const btnResidualToggle = $('btn-residual-toggle');
-  const residualWrap = $('channel-residual-wrap');
-  const btnKDToggle = $('btn-kd-toggle');
-  const kdWrap = $('channel-kd-wrap');
-  const kdTiersEl = $('channel-kd-tiers');
-  const kdFactorInput = $('channel-kd-factor');
-  const kdFactorError = $('channel-kd-factor-error');
-  const btnZoomReset = $('btn-zoom-reset');
-  const zoomRangeEl = $('channel-zoom-range');
+  const symbolSelect = $('channel-symbol'), compareDialog = $('channel-compare-dialog'), statusEl = $('status');
+  const refreshBtn = $('refresh'), refreshHint = $('refresh-hint'), tooltipEl = $('channel-tooltip');
+  const upperCanvas = $('channel-upper-canvas'), lowerCanvas = $('channel-lower-canvas'), kdCanvas = $('channel-kd-canvas');
+  const thermoCanvas = $('channel-thermo-canvas'), slopeSlider = $('channel-slope-slider'), offsetSlider = $('channel-offset-slider');
   const chartCanvases = [upperCanvas, lowerCanvas, kdCanvas].filter(Boolean);
 
-  const compWindowSelect = $('comp-window-select');
-  const compAnchorSelect = $('comp-anchor-select');
-  const compKDFactorInput = $('comp-kd-factor');
-  const compKDFactorError = $('comp-kd-factor-error');
-
-  function syncKDFactorInputs(preserveSourceId = null) {
-    for (const [id, input, errEl] of [
-      ['channel-kd-factor', kdFactorInput, kdFactorError],
-      ['comp-kd-factor', compKDFactorInput, compKDFactorError]
-    ]) {
+  function syncKDFactorInputs(preserveId = null) {
+    for (const id of ['channel-kd-factor', 'comp-kd-factor']) {
+      const input = $(id), errEl = $(id + '-error');
       if (!input) continue;
-      if (preserveSourceId !== id) input.value = String(kdOptions.tierFactor);
+      if (preserveId !== id) input.value = String(kdOptions.tierFactor);
       input.setAttribute('aria-invalid', 'false');
-      if (errEl) {
-        errEl.hidden = true;
-        errEl.textContent = '';
-      }
+      if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
     }
   }
 
@@ -317,11 +104,7 @@ export function initLogChannelPage() {
     for (const [sym, ds] of datasets.entries()) {
       const snap = rawSnapshots.get(sym);
       if (!snap?.rows?.length) continue;
-      try {
-        kdSeriesMap.set(sym, buildChannelKDSeries(snap.rows, ds, kdOptions));
-      } catch {
-        kdSeriesMap.delete(sym);
-      }
+      try { kdSeriesMap.set(sym, buildChannelKDSeries(snap.rows, ds, kdOptions)); } catch { kdSeriesMap.delete(sym); }
     }
   }
 
@@ -332,60 +115,35 @@ export function initLogChannelPage() {
       const snap = rawSnapshots.get(sym);
       if (!snap?.rows?.length) continue;
       try {
-        const ds = buildChannelDataset(sym, snap.rows, {
-          windowId: state.windowId,
-          priceBasis: FIXED_PRICE_BASIS,
-          rollingAnchorYears: 7
-        });
+        const ds = buildChannelDataset(sym, snap.rows, { windowId: state.windowId, priceBasis: 'totalReturn', rollingAnchorYears: 7 });
         datasets.set(sym, ds);
-        try {
-          kdSeriesMap.set(sym, buildChannelKDSeries(snap.rows, ds, kdOptions));
-        } catch {
-          kdSeriesMap.delete(sym);
-        }
+        try { kdSeriesMap.set(sym, buildChannelKDSeries(snap.rows, ds, kdOptions)); } catch { kdSeriesMap.delete(sym); }
         loadErrors.delete(sym);
       } catch (err) {
-        loadErrors.set(sym, err?.message || (isEn() ? 'Calculation failed' : '计算失败'));
+        loadErrors.set(sym, err?.message || bi('计算失败', 'Calculation failed'));
       }
     }
   }
 
-  function isHistFollowActive(sym) {
+  const isHistFollowActive = sym => {
     const cfg = state.symbols[sym];
-    return Boolean(
-      cfg?.followHistSlope &&
-      cfg.customAnchor === null &&
-      Math.abs(cfg.offsetPct) < 0.05 &&
-      cfg.anchorMode === ANCHOR_MODES.fullPivot
-    );
-  }
+    return Boolean(cfg?.followHistSlope && cfg.customAnchor === null && Math.abs(cfg.offsetPct) < 0.05 && cfg.anchorMode === ANCHOR_MODES.fullPivot);
+  };
 
   function freezeHistSlope(sym) {
     const cfg = state.symbols[sym];
-    if (!cfg || !cfg.followHistSlope) return;
+    if (!cfg?.followHistSlope) return;
     const ds = datasets.get(sym);
-    if (ds) {
-      cfg.slopePct = Math.max(ds.minSlope, Math.min(ds.maxSlope, Math.round(ds.orig.slopePct * 10) / 10));
-    }
+    if (ds) cfg.slopePct = clamp(Math.round(ds.orig.slopePct * 10) / 10, ds.minSlope, ds.maxSlope);
     cfg.followHistSlope = false;
   }
 
-  function isSymbolCustomized(sym) {
-    return !isHistFollowActive(sym);
-  }
-
   function updateStorageBadge() {
-    if (!storageBadge) return;
-    if (!storageAvailable) {
-      storageBadge.hidden = false;
-      storageBadge.textContent = isEn()
-        ? 'Local storage disabled in this browser; adjustments apply to this session only'
-        : '当前浏览器禁止本地缓存，调整仅本次有效';
-      storageBadge.className = 'channel-storage-badge is-warn';
-      return;
-    }
-    storageBadge.hidden = true;
-    storageBadge.textContent = '';
+    const badge = $('channel-storage-badge');
+    if (!badge) return;
+    badge.hidden = storageAvailable;
+    badge.textContent = storageAvailable ? '' : bi('当前浏览器禁止本地缓存，调整仅本次有效', 'Local storage disabled in this browser; adjustments apply to this session only');
+    if (!storageAvailable) badge.className = 'channel-storage-badge is-warn';
   }
 
   function persistState() {
@@ -398,32 +156,26 @@ export function initLogChannelPage() {
   function clearResetConfirm() {
     clearTimeout(resetConfirmTimer);
     resetConfirmTimer = null;
-    if (!btnResetAll) return;
-    delete btnResetAll.dataset.confirming;
-    btnResetAll.classList.remove('is-confirming');
-    btnResetAll.textContent = isEn() ? 'Reset Defaults' : '恢复默认';
+    const btn = $('btn-reset-slopes');
+    if (!btn) return;
+    delete btn.dataset.confirming;
+    btn.classList.remove('is-confirming');
+    btn.textContent = bi('恢复默认', 'Reset Defaults');
   }
 
   function evaluateSymbol(sym) {
     const ds = datasets.get(sym);
     if (!ds) return null;
     const cfg = state.symbols[sym] || createDefaultSymbolConfig(sym);
-    const rawSlope = isHistFollowActive(sym)
-      ? ds.orig.slopePct
-      : (Number.isFinite(cfg.slopePct) ? cfg.slopePct : ds.defaultSlope);
-    const clampedSlope = Math.max(ds.minSlope, Math.min(ds.maxSlope, rawSlope));
+    const rawSlope = isHistFollowActive(sym) ? ds.orig.slopePct : (Number.isFinite(cfg.slopePct) ? cfg.slopePct : ds.defaultSlope);
     return evaluateChannelModel(ds, {
-      slopePct: clampedSlope,
-      anchorMode: cfg.anchorMode,
-      keepOrigSigma: true,
-      offsetPct: cfg.offsetPct,
-      customAnchor: cfg.customAnchor
+      slopePct: clamp(rawSlope, ds.minSlope, ds.maxSlope),
+      anchorMode: cfg.anchorMode, keepOrigSigma: true, offsetPct: cfg.offsetPct, customAnchor: cfg.customAnchor
     });
   }
 
   function clearCanvas(canvas) {
-    if (!canvas?.getContext) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas?.getContext?.('2d');
     if (!ctx) return;
     ctx.save?.();
     ctx.setTransform?.(1, 0, 0, 1, 0, 0);
@@ -431,388 +183,232 @@ export function initLogChannelPage() {
     ctx.restore?.();
   }
 
-  function clearSingleView(sym) {
-    lastGeom = null;
-    dragState = null;
-    panState = null;
-    pinchState = null;
+  const cancelPendingWheel = () => {
+    if (wheelRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(wheelRaf);
+    wheelRaf = 0;
+    wheelPendingView = null;
+  };
+  const clearScheduledHover = () => { if (clearHoverTimer) { clearTimeout(clearHoverTimer); clearHoverTimer = null; } };
+  const clearHoverState = () => { state.hoverT = null; hoverDate = null; if (tooltipEl) tooltipEl.hidden = true; };
+
+  function resetInteractionState() {
+    lastGeom = dragState = panState = pinchState = hoverHandle = viewRange = null;
     activeTouches.clear();
     cancelPendingWheel();
     clearScheduledHover();
-    hoverHandle = null;
-    viewRange = null;
-    state.hoverT = null;
-    hoverDate = null;
-    for (const c of chartCanvases) {
-      c.classList.remove('is-handle-hover', 'is-dragging', 'is-panning', 'is-pannable');
-    }
-    if (tooltipEl) tooltipEl.hidden = true;
+    clearHoverState();
+    for (const c of chartCanvases) c.classList.remove('is-handle-hover', 'is-dragging', 'is-panning', 'is-pannable');
+  }
+
+  function clearSingleView(sym) {
+    resetInteractionState();
     updateZoomUI();
-
-    clearCanvas(upperCanvas);
-    clearCanvas(lowerCanvas);
-    clearCanvas(kdCanvas);
-
-    if (priceCloseEl) priceCloseEl.textContent = '$—';
-    if (priceSubEl) priceSubEl.textContent = '—';
-    if ($('kpi2-fit')) $('kpi2-fit').textContent = '—';
-    if ($('kpi2-foot')) $('kpi2-foot').textContent = '—';
-    const kpi3Dev = $('kpi3-dev');
-    if (kpi3Dev) {
-      kpi3Dev.textContent = '—';
-      kpi3Dev.className = '';
-    }
-    if ($('kpi3-foot')) $('kpi3-foot').textContent = '—';
-    if ($('kpi4-buy')) $('kpi4-buy').textContent = '—';
-    if ($('kpi4-foot')) $('kpi4-foot').textContent = '—';
-
-    if ($('channel-chart-title')) {
-      $('channel-chart-title').textContent = isEn() ? `${sym} Price Channel` : `${sym} 价格通道`;
-    }
-    if (slopeBadge) slopeBadge.textContent = '—';
-    if (presetRow) presetRow.replaceChildren();
-    if (btnSymbolReset) btnSymbolReset.hidden = true;
-    if (offsetVal) offsetVal.textContent = '—';
-    if (offsetPill) offsetPill.hidden = true;
-    if (anchorNote) anchorNote.textContent = '';
-
-    if (kdTiersEl) kdTiersEl.replaceChildren();
-    if ($('channel-table-subtitle')) $('channel-table-subtitle').textContent = '—';
-    if ($('th-now-date')) $('th-now-date').textContent = isEn() ? 'Current Ref' : '当下参考价';
-    if ($('th-6m-date')) $('th-6m-date').textContent = isEn() ? 'In 6 Months' : '6 个月后';
-    if ($('th-12m-date')) $('th-12m-date').textContent = isEn() ? 'In 12 Months' : '12 个月后';
-    if ($('channel-entry-tbody')) $('channel-entry-tbody').replaceChildren();
-    if ($('channel-method-summary')) $('channel-method-summary').textContent = '—';
-    if ($('channel-method-stats')) $('channel-method-stats').textContent = '';
+    for (const c of chartCanvases) clearCanvas(c);
+    const texts = [
+      ['channel-price-close', '$—'], ['channel-price-sub', '—'], ['kpi2-fit', '—'], ['kpi2-foot', '—'],
+      ['kpi3-dev', '—'], ['kpi3-foot', '—'], ['kpi4-buy', '—'], ['kpi4-foot', '—'],
+      ['channel-chart-title', bi(`${sym} 价格通道`, `${sym} Price Channel`)],
+      ['channel-slope-badge', '—'], ['channel-offset-val', '—'], ['channel-anchor-note', ''],
+      ['channel-table-subtitle', '—'], ['th-now-date', bi('当下参考价', 'Current Ref')],
+      ['th-6m-date', bi('6 个月后', 'In 6 Months')], ['th-12m-date', bi('12 个月后', 'In 12 Months')],
+      ['channel-method-summary', '—'], ['channel-method-stats', '']
+    ];
+    for (const [id, val] of texts) { const n = $(id); if (n) n.textContent = val; }
+    if ($('kpi3-dev')) $('kpi3-dev').className = '';
+    for (const id of ['channel-preset-row', 'channel-kd-tiers', 'channel-entry-tbody']) $(id)?.replaceChildren();
+    for (const id of ['btn-symbol-reset', 'channel-offset-pill']) { const n = $(id); if (n) n.hidden = true; }
   }
 
   function syncSharedControls() {
-    windowSelect.value = state.windowId;
-    compWindowSelect.value = state.windowId;
+    $('channel-window-select').value = state.windowId;
+    $('comp-window-select').value = state.windowId;
     const allSyms = getAllSymbols();
-    const awaitingPendingCustom = !customSymbolsReady && pendingInitialSymbol && state.activeTab === pendingInitialSymbol;
-    if (!allSyms.includes(state.activeTab) && !awaitingPendingCustom) {
-      state.activeTab = CHANNEL_SYMBOLS[0];
-    }
-    if (allSyms.includes(state.activeTab)) {
-      symbolSelect.value = state.activeTab;
-    }
-    const statSymbols = allSyms.filter(sym => {
+    const awaiting = !customSymbolsReady && pendingInitialSymbol && state.activeTab === pendingInitialSymbol;
+    if (!allSyms.includes(state.activeTab) && !awaiting) state.activeTab = CHANNEL_SYMBOLS[0];
+    if (allSyms.includes(state.activeTab)) symbolSelect.value = state.activeTab;
+
+    const statSyms = allSyms.filter(sym => {
       const cfg = state.symbols[sym] || (state.symbols[sym] = createDefaultSymbolConfig(sym));
       return cfg.customAnchor === null && Math.abs(cfg.offsetPct) < 0.05;
     });
-    const statModes = new Set(statSymbols.map(sym => state.symbols[sym].anchorMode));
-    compAnchorSelect.disabled = statSymbols.length === 0;
-    compAnchorSelect.value = statModes.size === 1 ? [...statModes][0] : 'mixed';
-    const hasLoadedActive = datasets.has(state.activeTab);
-    slopeSlider.disabled = !hasLoadedActive;
-    offsetSlider.disabled = !hasLoadedActive;
-    if (btnAnchorRecent) btnAnchorRecent.disabled = !hasLoadedActive;
-    if (btnAnchorFull) btnAnchorFull.disabled = !hasLoadedActive;
-    const btnOffsetResetDrawer = $('btn-offset-reset-drawer');
-    if (btnOffsetResetDrawer) btnOffsetResetDrawer.disabled = !hasLoadedActive;
+    const statModes = new Set(statSyms.map(sym => state.symbols[sym].anchorMode));
+    $('comp-anchor-select').disabled = statSyms.length === 0;
+    $('comp-anchor-select').value = statModes.size === 1 ? [...statModes][0] : 'mixed';
+
+    const loaded = datasets.has(state.activeTab);
+    for (const id of ['channel-slope-slider', 'channel-offset-slider', 'btn-anchor-recent', 'btn-anchor-full', 'btn-offset-reset-drawer']) {
+      const n = $(id); if (n) n.disabled = !loaded;
+    }
   }
 
   function updateLoadStatus() {
-    if (!channelAsof) return;
-    if (!datasets.size && !loadErrors.size) {
-      channelAsof.textContent = isEn() ? 'Loading local market snapshot…' : '正在读取本地行情快照…';
-      return;
-    }
-    const sym = state.activeTab;
-    const ds = datasets.get(sym);
-    if (ds) {
-      channelAsof.textContent = isEn()
-        ? `Yahoo Finance · As of ${ds.endDate}`
-        : `Yahoo Finance · 数据截至 ${ds.endDate}`;
-    } else if (loadErrors.has(sym)) {
-      channelAsof.textContent = isEn()
-        ? `${sym} failed to load: ${loadErrors.get(sym)}`
-        : `${sym} 读取失败：${loadErrors.get(sym)}`;
-    } else {
-      channelAsof.textContent = isEn() ? 'Loading local market snapshot…' : '正在读取本地行情快照…';
-    }
+    const asof = $('channel-asof');
+    if (!asof) return;
+    const ds = datasets.get(state.activeTab), err = loadErrors.get(state.activeTab);
+    asof.textContent = ds
+      ? bi(`Yahoo Finance · 数据截至 ${ds.endDate}`, `Yahoo Finance · As of ${ds.endDate}`)
+      : (err ? bi(`${state.activeTab} 读取失败：${err}`, `${state.activeTab} failed to load: ${err}`) : bi('正在读取本地行情快照…', 'Loading local market snapshot…'));
   }
 
   function renderSingleView(sym, { lockedYBounds = null } = {}) {
     const m = evaluateSymbol(sym);
-    if (!m) {
-      clearSingleView(sym);
-      return;
-    }
-
-    const ds = m.dataset;
-    const st = classifyChannelZ(m.zEnd);
+    if (!m) { clearSingleView(sym); return; }
+    const ds = m.dataset, st = classifyChannelZ(m.zEnd), cfg = state.symbols[sym], histActive = isHistFollowActive(sym);
 
     slopeSlider.min = String(ds.minSlope);
     slopeSlider.max = String(ds.maxSlope);
-    const isHalfMultiple = Math.abs(m.slopePct * 2 - Math.round(m.slopePct * 2)) < 0.01;
-    slopeSlider.step = isHalfMultiple ? '0.5' : '0.1';
+    slopeSlider.step = Math.abs(m.slopePct * 2 - Math.round(m.slopePct * 2)) < 0.01 ? '0.5' : '0.1';
     slopeSlider.value = m.slopePct.toFixed(1);
-    slopeBadge.textContent = `${m.slopePct.toFixed(1)}%`;
+    $('channel-slope-badge').textContent = `${m.slopePct.toFixed(1)}%`;
 
-    const cfg = state.symbols[sym];
-    const histFollowActive = isHistFollowActive(sym);
-    const presetButtons = ds.presets.map(preset => {
+    $('channel-preset-row').replaceChildren(...ds.presets.map(preset => {
       const matched = preset.isOrig
-        ? histFollowActive
-        : (
-          !histFollowActive &&
-          !m.isCustomAnchored &&
-          Math.abs(m.offsetPct) < 0.05 &&
-          Math.abs(preset.value - m.slopePct) < 0.06
-        );
-      const btn = el('button', {
-        type: 'button',
-        className: `channel-chip-btn${matched ? ' is-active' : ''}`,
-        textContent: localizePresetLabel(preset)
-      });
+        ? histActive
+        : (!histActive && !m.isCustomAnchored && Math.abs(m.offsetPct) < 0.05 && Math.abs(preset.value - m.slopePct) < 0.06);
+      const btn = el('button', { type: 'button', class: `channel-chip-btn${matched ? ' is-active' : ''}`, text: localizePreset(preset) });
       btn.addEventListener('click', () => {
-        cfg.slopePct = preset.value;
-        cfg.followHistSlope = Boolean(preset.isOrig);
-        cfg.anchorMode = preset.isOrig ? ANCHOR_MODES.fullPivot : cfg.userPreferredAnchor;
-        cfg.customAnchor = null;
-        cfg.offsetPct = 0;
-        persistState();
-        renderAll();
+        Object.assign(cfg, {
+          slopePct: preset.value, followHistSlope: Boolean(preset.isOrig),
+          anchorMode: preset.isOrig ? ANCHOR_MODES.fullPivot : cfg.userPreferredAnchor,
+          customAnchor: null, offsetPct: 0
+        });
+        persistState(); renderAll();
       });
       return btn;
-    });
-    presetRow.replaceChildren(...presetButtons);
+    }));
+    if ($('btn-symbol-reset')) $('btn-symbol-reset').hidden = histActive;
 
-    if (btnSymbolReset) {
-      btnSymbolReset.hidden = !isSymbolCustomized(sym);
-    }
-
-    // Drawer controls & offset state
-    btnMoreSettings.setAttribute('aria-expanded', String(moreSettingsOpen));
-    drawerEl.hidden = !moreSettingsOpen;
-    btnAnchorRecent.setAttribute('aria-pressed', String(cfg.anchorMode === ANCHOR_MODES.recent7y));
-    btnAnchorFull.setAttribute('aria-pressed', String(cfg.anchorMode === ANCHOR_MODES.fullPivot));
+    $('btn-more-settings').setAttribute('aria-expanded', String(moreSettingsOpen));
+    $('channel-more-settings').hidden = !moreSettingsOpen;
+    $('btn-anchor-recent').setAttribute('aria-pressed', String(cfg.anchorMode === ANCHOR_MODES.recent7y));
+    $('btn-anchor-full').setAttribute('aria-pressed', String(cfg.anchorMode === ANCHOR_MODES.fullPivot));
 
     const hasCustomPos = m.isCustomAnchored || Math.abs(m.offsetPct) >= 0.05;
-    const clampedSliderOffset = Math.max(-40, Math.min(60, m.offsetPct));
-    const isHalfOffset = Math.abs(clampedSliderOffset * 2 - Math.round(clampedSliderOffset * 2)) < 0.01;
-    offsetSlider.step = isHalfOffset ? '0.5' : '0.1';
-    offsetSlider.value = clampedSliderOffset.toFixed(1);
-    offsetVal.textContent = `${m.offsetPct > 0 ? '+' : ''}${m.offsetPct.toFixed(1)}%`;
-    offsetPill.hidden = !hasCustomPos;
+    const clampedOff = clamp(m.offsetPct, -40, 60);
+    offsetSlider.step = Math.abs(clampedOff * 2 - Math.round(clampedOff * 2)) < 0.01 ? '0.5' : '0.1';
+    offsetSlider.value = clampedOff.toFixed(1);
+    $('channel-offset-val').textContent = `${m.offsetPct > 0 ? '+' : ''}${m.offsetPct.toFixed(1)}%`;
+    $('channel-offset-pill').hidden = !hasCustomPos;
     if (hasCustomPos) {
-      offsetPillText.textContent = m.isCustomAnchored
-        ? (isEn()
-          ? `Custom anchor (${fmtSigned(m.offsetPct, 1)}% vs. base)`
-          : `已手调通道（相对基准 ${fmtSigned(m.offsetPct, 1)}%）`)
-        : (isEn()
-          ? `Manual shift ${fmtSigned(m.offsetPct, 1)}%`
-          : `已手动平移 ${fmtSigned(m.offsetPct, 1)}%`);
+      $('channel-offset-pill-text').textContent = m.isCustomAnchored
+        ? bi(`已手调通道（相对基准 ${fmtSigned(m.offsetPct, 1)}%）`, `Custom anchor (${fmtSigned(m.offsetPct, 1)}% vs. base)`)
+        : bi(`已手动平移 ${fmtSigned(m.offsetPct, 1)}%`, `Manual shift ${fmtSigned(m.offsetPct, 1)}%`);
     }
 
-    anchorNote.textContent = m.isCustomAnchored
-      ? (isEn()
-        ? `Locked to absolute anchor (${m.customAnchor.anchorDate} · $${m.customAnchor.anchorPrice.toFixed(2)}); window changes or data updates will not drift it. Click a preset or Reset to restore statistical anchoring.`
-        : `当前通道已锁定绝对锚点（${m.customAnchor.anchorDate} · $${m.customAnchor.anchorPrice.toFixed(2)}），切窗口或行情更新不会漂移；点击基准按钮或「复位」可还原统计锚点。`)
+    $('channel-anchor-note').textContent = m.isCustomAnchored
+      ? bi(`当前通道已锁定绝对锚点（${m.customAnchor.anchorDate} · $${m.customAnchor.anchorPrice.toFixed(2)}），切窗口或行情更新不会漂移；点击基准按钮或「复位」可还原统计锚点。`,
+          `Locked to absolute anchor (${m.customAnchor.anchorDate} · $${m.customAnchor.anchorPrice.toFixed(2)}); window changes or data updates will not drift it. Click a preset or Reset to restore statistical anchoring.`)
       : (cfg.anchorMode === ANCHOR_MODES.recent7y
-        ? (isEn()
-          ? `Anchored to trailing 7Y mean (${ds.recentWindow.startDate} ~ ${ds.recentWindow.endDate}).`
-          : `以近 7 年均值（${ds.recentWindow.startDate} ~ ${ds.recentWindow.endDate}）作为中枢锚点。`)
-        : (isEn()
-          ? `Anchored to full-window mean (${ds.startDate} ~ ${ds.endDate}) as a conservative stress test.`
-          : `以全窗口均值（${ds.startDate} ~ ${ds.endDate}）作为保守压力测算锚点。`));
+        ? bi(`以近 7 年均值（${ds.recentWindow.startDate} ~ ${ds.recentWindow.endDate}）作为中枢锚点。`, `Anchored to trailing 7Y mean (${ds.recentWindow.startDate} ~ ${ds.recentWindow.endDate}).`)
+        : bi(`以全窗口均值（${ds.startDate} ~ ${ds.endDate}）作为保守压力测算锚点。`, `Anchored to full-window mean (${ds.startDate} ~ ${ds.endDate}) as a conservative stress test.`));
 
-    chkShowOrigLine.checked = state.showOrigLine;
-    chkShowPivot.checked = state.showPivot;
-    chkShowProj.checked = state.showProjection;
+    $('chk-show-orig-line').checked = state.showOrigLine;
+    $('chk-show-pivot').checked = state.showPivot;
+    $('chk-show-proj').checked = state.showProjection;
     $('lg-orig-wrap').hidden = !state.showOrigLine;
     $('lg-pivot-wrap').hidden = !state.showPivot;
 
-    // Top-right quote block & 4-column summary strip
-    const ddPct = m.latestPrice / ds.peakPrice - 1;
-    const zLabel = localizeZLabel(st.label);
-    if (priceCloseEl) priceCloseEl.textContent = fmtPrice(m.latestPrice);
-    if (priceSubEl) {
-      priceSubEl.textContent = isEn()
-        ? `${fmtPct(ddPct)} from peak · ${zLabel}`
-        : `距高点 ${fmtPct(ddPct)} · ${zLabel}`;
+    const zLabel = localizeMap(Z_LABELS_EN, st.label);
+    if ($('channel-price-close')) $('channel-price-close').textContent = fmtPrice(m.latestPrice);
+    if ($('channel-price-sub')) {
+      const dd = fmtPct(m.latestPrice / ds.peakPrice - 1);
+      $('channel-price-sub').textContent = bi(`距高点 ${dd} · ${zLabel}`, `${dd} from peak · ${zLabel}`);
     }
-
     $('kpi2-fit').textContent = fmtPrice(m.fitEnd);
-    const anchorTag = m.isCustomAnchored
-      ? (isEn() ? `Custom (${m.customAnchor.anchorDate})` : `手调锚定 (${m.customAnchor.anchorDate})`)
-      : (cfg.anchorMode === ANCHOR_MODES.recent7y
-        ? (isEn() ? 'Trailing 7Y mean' : '近 7 年均值')
-        : (isEn() ? 'Full-window mean' : '全周期均值'));
-    const offsetTag = !m.isCustomAnchored && hasCustomPos
-      ? (isEn() ? ` · Shift ${fmtSigned(m.offsetPct, 1)}%` : ` · 平移 ${fmtSigned(m.offsetPct, 1)}%`)
-      : '';
-    $('kpi2-foot').textContent = isEn()
-      ? `${m.slopePct.toFixed(1)}% CAGR · ${anchorTag}${offsetTag}`
-      : `按 ${m.slopePct.toFixed(1)}% 增速 · ${anchorTag}${offsetTag}`;
+    const anchorTag = m.isCustomAnchored ? bi(`手调锚定 (${m.customAnchor.anchorDate})`, `Custom (${m.customAnchor.anchorDate})`)
+      : (cfg.anchorMode === ANCHOR_MODES.recent7y ? bi('近 7 年均值', 'Trailing 7Y mean') : bi('全周期均值', 'Full-window mean'));
+    const offsetTag = !m.isCustomAnchored && hasCustomPos ? bi(` · 平移 ${fmtSigned(m.offsetPct, 1)}%`, ` · Shift ${fmtSigned(m.offsetPct, 1)}%`) : '';
+    $('kpi2-foot').textContent = bi(`按 ${m.slopePct.toFixed(1)}% 增速 · ${anchorTag}${offsetTag}`, `${m.slopePct.toFixed(1)}% CAGR · ${anchorTag}${offsetTag}`);
 
     const kpi3Dev = $('kpi3-dev');
-    const devWord = isEn()
-      ? (m.devPct >= 0 ? 'Above' : 'Below')
-      : (m.devPct >= 0 ? '偏高' : '折价');
-    kpi3Dev.textContent = `${devWord} ${fmtPct(Math.abs(m.devPct), false)}`;
+    kpi3Dev.textContent = `${m.devPct >= 0 ? bi('偏高', 'Above') : bi('折价', 'Below')} ${fmtPct(Math.abs(m.devPct), false)}`;
     kpi3Dev.className = '';
     $('kpi3-foot').textContent = `${zLabel} · z = ${fmtSigned(m.zEnd, 2)}`;
-
     $('kpi4-buy').textContent = fmtPrice(m.priceM10);
-    const spaceM10 = m.priceM10 / m.latestPrice - 1;
-    $('kpi4-foot').textContent = isEn()
-      ? `${fmtPct(spaceM10)} vs. spot · −1.5σ ${fmtPrice(m.priceM15)}`
-      : `距现价 ${fmtPct(spaceM10)} · −1.5σ ${fmtPrice(m.priceM15)}`;
+    const sp10 = fmtPct(m.priceM10 / m.latestPrice - 1);
+    $('kpi4-foot').textContent = bi(`距现价 ${sp10} · −1.5σ ${fmtPrice(m.priceM15)}`, `${sp10} vs. spot · −1.5σ ${fmtPrice(m.priceM15)}`);
 
-    const kdData = kdSeriesMap.get(sym) || null;
-    const kdLatest = kdData?.latest || null;
-
-    // Chart title & subchart visibility
-    $('channel-chart-title').textContent = isEn()
-      ? `${m.symbol} Price Channel (${m.slopePct.toFixed(1)}% · ±1σ / ±2σ)`
-      : `${m.symbol} 价格通道（${m.slopePct.toFixed(1)}% · ±1σ / ±2σ）`;
-    btnResidualToggle.setAttribute('aria-expanded', String(state.showResidual));
-    btnResidualToggle.textContent = isEn()
-      ? (state.showResidual ? 'Collapse' : 'Expand')
-      : (state.showResidual ? '收起' : '展开');
-    residualWrap.hidden = !state.showResidual;
-
-    if (btnKDToggle && kdWrap) {
-      btnKDToggle.setAttribute('aria-expanded', String(state.showKD));
-      btnKDToggle.textContent = isEn()
-        ? (state.showKD ? 'Collapse' : 'Expand')
-        : (state.showKD ? '收起' : '展开');
-      kdWrap.hidden = !state.showKD;
+    const kdLatest = kdSeriesMap.get(sym)?.latest || null;
+    $('channel-chart-title').textContent = bi(`${m.symbol} 价格通道（${m.slopePct.toFixed(1)}% · ±1σ / ±2σ）`, `${m.symbol} Price Channel (${m.slopePct.toFixed(1)}% · ±1σ / ±2σ)`);
+    for (const [btnId, wrapId, on] of [['btn-residual-toggle', 'channel-residual-wrap', state.showResidual], ['btn-kd-toggle', 'channel-kd-wrap', state.showKD]]) {
+      const btn = $(btnId), wrap = $(wrapId);
+      if (!btn || !wrap) continue;
+      btn.setAttribute('aria-expanded', String(on));
+      btn.textContent = on ? bi('收起', 'Collapse') : bi('展开', 'Expand');
+      wrap.hidden = !on;
     }
 
+    const kdTiersEl = $('channel-kd-tiers');
     if (kdTiersEl) {
-      const tiers = buildChannelKDTiers(kdOptions.tierFactor, kdLatest?.weightedK ?? null);
-      const tierNodes = tiers.map(tier => {
-        const rangeChildren = [document.createTextNode(tier.rangeLabel)];
-        if (tier.isCurrent) {
-          rangeChildren.push(el('span', { className: 'channel-now-tag', textContent: isEn() ? 'Now' : '当前' }));
-        }
-        return el('div', {
-          className: `channel-kd-tier${tier.isBuyZone ? ' is-buy-tier' : ''}${tier.isCurrent ? ' is-current' : ''}`
-        }, [
-          el('span', { className: 'channel-kd-tier-range' }, rangeChildren),
-          el('strong', { className: 'channel-kd-tier-mult', textContent: fmtKDMultiple(tier.multiple) })
-        ]);
-      });
-      kdTiersEl.replaceChildren(...tierNodes);
+      kdTiersEl.replaceChildren(...buildChannelKDTiers(kdOptions.tierFactor, kdLatest?.weightedK ?? null).map(tier => el('div', {
+        class: `channel-kd-tier${tier.isBuyZone ? ' is-buy-tier' : ''}${tier.isCurrent ? ' is-current' : ''}`
+      }, el('span', { class: 'channel-kd-tier-range' }, tier.rangeLabel, tier.isCurrent && el('span', { class: 'channel-now-tag', text: bi('当前', 'Now') })),
+      el('strong', { class: 'channel-kd-tier-mult', text: fmtKDMult(tier.multiple) }))));
     }
 
-    // Entry price matrix
-    $('channel-table-subtitle').textContent = isEn()
-      ? `Projected at ${m.slopePct.toFixed(1)}% annualized growth; blue highlight indicates the current price band.`
-      : `按 ${m.slopePct.toFixed(1)}% 年化增速外推；蓝色高亮行为当前价格所处区间。`;
-    $('th-now-date').textContent = isEn()
-      ? `Current Ref (${ds.endDate.slice(0, 7)})`
-      : `当下参考价 (${ds.endDate.slice(0, 7)})`;
-    $('th-6m-date').textContent = isEn()
-      ? `In 6 Months (${ds.proj6mDate.slice(0, 7)})`
-      : `6 个月后 (${ds.proj6mDate.slice(0, 7)})`;
-    $('th-12m-date').textContent = isEn()
-      ? `In 12 Months (${ds.proj12mDate.slice(0, 7)})`
-      : `12 个月后 (${ds.proj12mDate.slice(0, 7)})`;
+    $('channel-table-subtitle').textContent = bi(`按 ${m.slopePct.toFixed(1)}% 年化增速外推；蓝色高亮行为当前价格所处区间。`, `Projected at ${m.slopePct.toFixed(1)}% annualized growth; blue highlight indicates the current price band.`);
+    $('th-now-date').textContent = bi(`当下参考价 (${ds.endDate.slice(0, 7)})`, `Current Ref (${ds.endDate.slice(0, 7)})`);
+    $('th-6m-date').textContent = bi(`6 个月后 (${ds.proj6mDate.slice(0, 7)})`, `In 6 Months (${ds.proj6mDate.slice(0, 7)})`);
+    $('th-12m-date').textContent = bi(`12 个月后 (${ds.proj12mDate.slice(0, 7)})`, `In 12 Months (${ds.proj12mDate.slice(0, 7)})`);
 
-    const tierRows = m.tiers.map(tier => {
+    $('channel-entry-tbody').replaceChildren(...m.tiers.map(tier => {
       const rowCls = tier.isCurrent ? 'row-current' : (tier.k <= -1.0 ? 'row-buy' : '');
       const diffCls = tier.diffPct < -0.004 ? 'is-good' : (tier.diffPct > 0.004 ? 'is-hot' : '');
       const diffUsd = `${tier.diffUsd >= 0 ? '+' : ''}${tier.diffUsd.toFixed(1)}`;
+      return el('tr', { class: rowCls || null },
+        el('th', { scope: 'row' }, el('div', { class: 'channel-tier-cell' },
+          el('span', { class: 'channel-tier-dot', style: `background:${tier.color}` }),
+          el('span', { class: 'channel-tier-name', text: tier.code }),
+          el('span', { class: 'channel-tier-desc', text: localizeMap(TIER_DESC_EN, tier.desc) }),
+          tier.isCurrent && el('span', { class: 'channel-now-tag', text: bi('当前', 'Now') })
+        )),
+        el('td', { text: tier.k === 0 ? '0.0%' : fmtPct(tier.devCenter) }),
+        el('td', { class: 'is-strong', text: fmtPrice(tier.pNow) }),
+        el('td', { class: diffCls }, el('strong', { text: fmtPct(tier.diffPct) }), el('span', { class: 'channel-sub-delta', text: ` (${diffUsd})` })),
+        el('td', { class: 'is-strong', text: fmtPrice(tier.p6m) }),
+        el('td', { class: 'is-strong', text: fmtPrice(tier.p12m) })
+      );
+    }));
 
-      const tierCellChildren = [
-        el('span', { className: 'channel-tier-dot', style: `background:${tier.color}` }),
-        el('span', { className: 'channel-tier-name', textContent: tier.code }),
-        el('span', { className: 'channel-tier-desc', textContent: localizeTierDesc(tier.desc) })
-      ];
-      if (tier.isCurrent) {
-        tierCellChildren.push(el('span', { className: 'channel-now-tag', textContent: isEn() ? 'Now' : '当前' }));
-      }
-
-      return el('tr', { className: rowCls || null }, [
-        el('th', { scope: 'row' }, [
-          el('div', { className: 'channel-tier-cell' }, tierCellChildren)
-        ]),
-        el('td', { textContent: tier.k === 0 ? '0.0%' : fmtPct(tier.devCenter) }),
-        el('td', { className: 'is-strong', textContent: fmtPrice(tier.pNow) }),
-        el('td', { className: diffCls }, [
-          el('strong', { textContent: fmtPct(tier.diffPct) }),
-          el('span', { className: 'channel-sub-delta', textContent: ` (${diffUsd})` })
-        ]),
-        el('td', { className: 'is-strong', textContent: fmtPrice(tier.p6m) }),
-        el('td', { className: 'is-strong', textContent: fmtPrice(tier.p12m) })
-      ]);
-    });
-    $('channel-entry-tbody').replaceChildren(...tierRows);
-
-    // Bottom collapsed historical reference summary & empirical statistics
     const rs = ds.returnStats;
-    $('channel-method-summary').textContent = isEn()
-      ? `Sample: ${ds.startDate} to ${ds.endDate} (${ds.pointCount} trading days, ~${rs.spanYears.toFixed(1)} yrs) · Hist. trend slope ~${ds.orig.slopePct.toFixed(1)}%/yr · R² ${ds.orig.r2.toFixed(3)} · 1σ band ${fmtBandSigned(m.bandDown1sPct)} / ${fmtBandSigned(m.bandUp1sPct)} (log σ = ${m.sigmaUsed.toFixed(3)}).`
-      : `样本区间：${ds.startDate} 至 ${ds.endDate}（共 ${ds.pointCount} 个交易日，约 ${rs.spanYears.toFixed(1)} 年）· 区间趋势年化约 ${ds.orig.slopePct.toFixed(1)}% · 拟合优度 ${ds.orig.r2.toFixed(3)} · 1σ 偏离幅度 ${fmtBandSigned(m.bandDown1sPct)} / ${fmtBandSigned(m.bandUp1sPct)}（对数 σ = ${m.sigmaUsed.toFixed(3)}）。`;
+    $('channel-method-summary').textContent = bi(
+      `样本区间：${ds.startDate} 至 ${ds.endDate}（共 ${ds.pointCount} 个交易日，约 ${rs.spanYears.toFixed(1)} 年）· 区间趋势年化约 ${ds.orig.slopePct.toFixed(1)}% · 拟合优度 ${ds.orig.r2.toFixed(3)} · 1σ 偏离幅度 ${fmtRate(m.bandDown1sPct, true)} / ${fmtRate(m.bandUp1sPct, true)}（对数 σ = ${m.sigmaUsed.toFixed(3)}）。`,
+      `Sample: ${ds.startDate} to ${ds.endDate} (${ds.pointCount} trading days, ~${rs.spanYears.toFixed(1)} yrs) · Hist. trend slope ~${ds.orig.slopePct.toFixed(1)}%/yr · R² ${ds.orig.r2.toFixed(3)} · 1σ band ${fmtRate(m.bandDown1sPct, true)} / ${fmtRate(m.bandUp1sPct, true)} (log σ = ${m.sigmaUsed.toFixed(3)}).`
+    );
 
     const statsEl = $('channel-method-stats');
     if (statsEl) {
-      const curEmp = m.empirical;
-      const origEmp = ds.orig.empirical;
-      const isPureOrig =
-        !m.isCustomAnchored &&
-        Math.abs(m.offsetPct) < 0.05 &&
-        m.anchorMode === ANCHOR_MODES.fullPivot &&
-        Math.abs(m.slopePct - ds.orig.slopePct) < 0.05;
-      const coverageText = isPureOrig
-        ? (isEn()
-          ? `Current channel empirical coverage: ±1σ ${curEmp.in1sPct.toFixed(1)}% / ±2σ ${curEmp.in2sPct.toFixed(1)}% of trading days`
-          : `当前通道样本内 ±1σ / ±2σ 实际覆盖 ${curEmp.in1sPct.toFixed(1)}% / ${curEmp.in2sPct.toFixed(1)}% 交易日`)
-        : (isEn()
-          ? `Current channel coverage: ±1σ ${curEmp.in1sPct.toFixed(1)}% / ±2σ ${curEmp.in2sPct.toFixed(1)}% (pure historical trend: ${origEmp.in1sPct.toFixed(1)}% / ${origEmp.in2sPct.toFixed(1)}%)`
-          : `当前通道历史覆盖 ±1σ ${curEmp.in1sPct.toFixed(1)}% / ±2σ ${curEmp.in2sPct.toFixed(1)}%（纯历史趋势线为 ${origEmp.in1sPct.toFixed(1)}% / ${origEmp.in2sPct.toFixed(1)}%）`);
-      statsEl.textContent = isEn()
-        ? `Stats ref: endpoint CAGR ${fmtRatePct(rs.cagrPct)} (ann. vol ${rs.annVolPct.toFixed(1)}%, 95% diff-CAGR CI ${fmtRatePct(rs.cagrCiLowPct)} ~ ${fmtRatePct(rs.cagrCiHighPct)}) · Current close at ${curEmp.percentilePct.toFixed(1)}th percentile · ${coverageText}.`
-        : `统计参考：区间首尾年化复利 ${fmtRatePct(rs.cagrPct)}（日收益年化波动率 ${rs.annVolPct.toFixed(1)}%，按收益率差分估算年化复利 95% 统计置信区间 ${fmtRatePct(rs.cagrCiLowPct)} ~ ${fmtRatePct(rs.cagrCiHighPct)}）· 当前收盘位于当前通道第 ${curEmp.percentilePct.toFixed(1)}% 历史分位 · ${coverageText}。`;
+      const curEmp = m.empirical, origEmp = ds.orig.empirical;
+      const isPureOrig = !m.isCustomAnchored && Math.abs(m.offsetPct) < 0.05 && m.anchorMode === ANCHOR_MODES.fullPivot && Math.abs(m.slopePct - ds.orig.slopePct) < 0.05;
+      const cov = isPureOrig
+        ? bi(`当前通道样本内 ±1σ / ±2σ 实际覆盖 ${curEmp.in1sPct.toFixed(1)}% / ${curEmp.in2sPct.toFixed(1)}% 交易日`,
+            `Current channel empirical coverage: ±1σ ${curEmp.in1sPct.toFixed(1)}% / ±2σ ${curEmp.in2sPct.toFixed(1)}% of trading days`)
+        : bi(`当前通道历史覆盖 ±1σ ${curEmp.in1sPct.toFixed(1)}% / ±2σ ${curEmp.in2sPct.toFixed(1)}%（纯历史趋势线为 ${origEmp.in1sPct.toFixed(1)}% / ${origEmp.in2sPct.toFixed(1)}%）`,
+            `Current channel coverage: ±1σ ${curEmp.in1sPct.toFixed(1)}% / ±2σ ${curEmp.in2sPct.toFixed(1)}% (pure historical trend: ${origEmp.in1sPct.toFixed(1)}% / ${origEmp.in2sPct.toFixed(1)}%)`);
+      statsEl.textContent = bi(
+        `统计参考：区间首尾年化复利 ${fmtRate(rs.cagrPct)}（日收益年化波动率 ${rs.annVolPct.toFixed(1)}%，按收益率差分估算年化复利 95% 统计置信区间 ${fmtRate(rs.cagrCiLowPct)} ~ ${fmtRate(rs.cagrCiHighPct)}）· 当前收盘位于当前通道第 ${curEmp.percentilePct.toFixed(1)}% 历史分位 · ${cov}。`,
+        `Stats ref: endpoint CAGR ${fmtRate(rs.cagrPct)} (ann. vol ${rs.annVolPct.toFixed(1)}%, 95% diff-CAGR CI ${fmtRate(rs.cagrCiLowPct)} ~ ${fmtRate(rs.cagrCiHighPct)}) · Current close at ${curEmp.percentilePct.toFixed(1)}th percentile · ${cov}.`
+      );
     }
-
     renderDualCharts(m, { lockedYBounds });
   }
 
   function getActiveFullBounds() {
-    if (state.activeTab === 'COMPARE') return null;
-    const ds = datasets.get(state.activeTab);
+    const ds = state.activeTab === 'COMPARE' ? null : datasets.get(state.activeTab);
     return ds ? getFullChannelViewBounds(ds, state.showProjection) : null;
   }
 
   function updateZoomUI() {
     const isZoomed = Boolean(viewRange);
-    for (const canvas of chartCanvases) {
-      canvas.classList.toggle('is-pannable', isZoomed);
-    }
-    if (btnZoomReset) btnZoomReset.hidden = !isZoomed;
-    if (zoomRangeEl) {
-      const ds = datasets.get(state.activeTab);
-      if (isZoomed && ds) {
-        const startDate = formatIsoDateUtc(ds.baseMs + Math.max(0, viewRange.tMin) * MS_PER_YEAR).slice(0, 7);
-        const endDate = formatIsoDateUtc(ds.baseMs + viewRange.tMax * MS_PER_YEAR).slice(0, 7);
-        zoomRangeEl.textContent = `${startDate} ~ ${endDate}`;
-        zoomRangeEl.hidden = false;
-      } else {
-        zoomRangeEl.hidden = true;
-        zoomRangeEl.textContent = '';
-      }
-    }
-  }
-
-  function cancelPendingWheel() {
-    if (wheelRaf && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(wheelRaf);
-    }
-    wheelRaf = 0;
-    wheelPendingView = null;
-  }
-
-  function clearScheduledHover() {
-    if (clearHoverTimer) {
-      clearTimeout(clearHoverTimer);
-      clearHoverTimer = null;
-    }
+    for (const c of chartCanvases) c.classList.toggle('is-pannable', isZoomed);
+    if ($('btn-zoom-reset')) $('btn-zoom-reset').hidden = !isZoomed;
+    const zr = $('channel-zoom-range');
+    if (!zr) return;
+    const ds = datasets.get(state.activeTab);
+    if (isZoomed && ds) {
+      zr.textContent = `${formatIsoDateUtc(ds.baseMs + Math.max(0, viewRange.tMin) * MS_PER_YEAR).slice(0, 7)} ~ ${formatIsoDateUtc(ds.baseMs + viewRange.tMax * MS_PER_YEAR).slice(0, 7)}`;
+      zr.hidden = false;
+    } else { zr.hidden = true; zr.textContent = ''; }
   }
 
   function applyViewRange(nextView) {
@@ -820,235 +416,115 @@ export function initLogChannelPage() {
     viewRange = bounds ? constrainChannelView(nextView, bounds) : null;
     hoverHandle = null;
     upperCanvas.classList.remove('is-handle-hover');
-    state.hoverT = null;
-    hoverDate = null;
-    tooltipEl.hidden = true;
+    clearHoverState();
     updateZoomUI();
-    if (state.activeTab !== 'COMPARE') {
-      renderDualCharts(evaluateSymbol(state.activeTab));
-    }
+    if (state.activeTab !== 'COMPARE') renderDualCharts(evaluateSymbol(state.activeTab));
   }
 
   function renderDualCharts(model, { lockedYBounds = null } = {}) {
     if (!model) {
       lastGeom = null;
-      clearCanvas(upperCanvas);
-      clearCanvas(lowerCanvas);
-      clearCanvas(kdCanvas);
+      for (const c of chartCanvases) clearCanvas(c);
       updateZoomUI();
       return;
     }
-    updateZoomUI(model.dataset);
+    updateZoomUI();
     const dragSide = dragState?.mode === 'left' || dragState?.mode === 'right' ? dragState.mode : null;
     lastGeom = drawLogChannelUpper(upperCanvas, model, {
-      showOrigLine: state.showOrigLine,
-      showPivot: state.showPivot,
-      showProjection: state.showProjection,
-      viewRange,
-      hoverT: state.hoverT,
-      lockedYBounds,
+      showOrigLine: state.showOrigLine, showPivot: state.showPivot, showProjection: state.showProjection,
+      viewRange, hoverT: state.hoverT, lockedYBounds,
       activeHandle: dragSide || hoverHandle,
       pinnedHandle: dragSide ? (dragSide === 'left' ? 'right' : 'left') : null
     });
-    if (state.showResidual) {
-      drawLogChannelLower(lowerCanvas, model, {
-        showProjection: state.showProjection,
-        viewRange,
-        hoverT: state.hoverT,
-        geom: lastGeom
-      });
-    }
+    if (state.showResidual) drawLogChannelLower(lowerCanvas, model, { showProjection: state.showProjection, viewRange, hoverT: state.hoverT, geom: lastGeom });
     if (state.showKD && kdCanvas) {
       drawLogChannelKD(kdCanvas, model, kdSeriesMap.get(model.symbol) || null, {
-        showProjection: state.showProjection,
-        viewRange,
-        hoverT: state.hoverT,
-        hoverDate,
-        geom: lastGeom,
-        tierFactor: kdOptions.tierFactor
+        showProjection: state.showProjection, viewRange, hoverT: state.hoverT, hoverDate, geom: lastGeom, tierFactor: kdOptions.tierFactor
       });
     }
+  }
+
+  function stepSlope(sym, delta) {
+    freezeHistSlope(sym);
+    const ds = datasets.get(sym);
+    state.symbols[sym].slopePct = clamp(Math.round((state.symbols[sym].slopePct + delta) * 2) / 2, ds.minSlope, ds.maxSlope);
+    persistState();
+    renderAll();
   }
 
   function renderCompareView() {
     const models = getAllSymbols().map(evaluateSymbol).filter(Boolean);
     if (!models.length) {
       $('channel-comp-tbody')?.replaceChildren();
-      $('comp-best-summary')?.replaceChildren(
-        document.createTextNode(isEn() ? 'No available channel models for comparison.' : '暂无可用于横向对比的标的模型。')
-      );
+      $('comp-best-summary')?.replaceChildren(bi('暂无可用于横向对比的标的模型。', 'No available channel models for comparison.'));
       clearCanvas(thermoCanvas);
       return;
     }
-
-    let bestM = models[0];
+    let bestM = models[0], bestKD = null;
     for (const m of models) {
       if (m.zEnd < bestM.zEnd) bestM = m;
-    }
-    let bestKD = null;
-    for (const m of models) {
       const latest = kdSeriesMap.get(m.symbol)?.latest;
-      if (latest && (!bestKD || latest.weightedK < bestKD.latest.weightedK)) {
-        bestKD = { symbol: m.symbol, latest };
-      }
+      if (latest && (!bestKD || latest.weightedK < bestKD.latest.weightedK)) bestKD = { symbol: m.symbol, latest };
     }
-    const anyCustomized = models.some(m => isSymbolCustomized(m.symbol));
-    const bestClass = classifyChannelZ(bestM.zEnd);
-    const bestLabel = localizeZLabel(bestClass.label);
+    const anyCustomized = models.some(m => !isHistFollowActive(m.symbol));
+    const bestLabel = localizeMap(Z_LABELS_EN, classifyChannelZ(bestM.zEnd).label);
     const summaryNodes = [
-      document.createTextNode(isEn() ? 'Lowest channel deviation: ' : '相对各自通道偏离最低：'),
-      el('strong', { textContent: bestM.symbol }),
-      document.createTextNode(
-        isEn()
-          ? ` (z = ${fmtSigned(bestM.zEnd, 2)} · ${bestLabel})`
-          : `（z = ${fmtSigned(bestM.zEnd, 2)} · ${bestLabel}）`
-      )
+      bi('相对各自通道偏离最低：', 'Lowest channel deviation: '),
+      el('strong', { text: bestM.symbol }),
+      bi(`（z = ${fmtSigned(bestM.zEnd, 2)} · ${bestLabel}）`, ` (z = ${fmtSigned(bestM.zEnd, 2)} · ${bestLabel})`),
+      ...(anyCustomized ? [bi(' · 含手调参数', ' · Includes manual adjustments')] : []),
+      ...(bestKD ? [
+        bi(' ｜ 加权K最低：', ' | Lowest weighted K: '),
+        el('strong', { text: bestKD.symbol }),
+        bi(`（${bestKD.latest.weightedK.toFixed(1)} · ${fmtKDMult(bestKD.latest.multiple)}）`, ` (${bestKD.latest.weightedK.toFixed(1)} · ${fmtKDMult(bestKD.latest.multiple)})`)
+      ] : [])
     ];
-    if (anyCustomized) {
-      summaryNodes.push(
-        document.createTextNode(isEn() ? ' · Includes manual adjustments' : ' · 含手调参数')
-      );
-    }
-    if (bestKD) {
-      summaryNodes.push(
-        document.createTextNode(isEn() ? ' | Lowest weighted K: ' : ' ｜ 加权K最低：'),
-        el('strong', { textContent: bestKD.symbol }),
-        document.createTextNode(
-          isEn()
-            ? ` (${bestKD.latest.weightedK.toFixed(1)} · ${fmtKDMultiple(bestKD.latest.multiple)})`
-            : `（${bestKD.latest.weightedK.toFixed(1)} · ${fmtKDMultiple(bestKD.latest.multiple)}）`
-        )
-      );
-    }
     $('comp-best-summary').replaceChildren(...summaryNodes);
-
     drawValuationThermometer(thermoCanvas, models);
 
-    const rows = models.map(m => {
-      const st = classifyChannelZ(m.zEnd);
-      const stLabel = localizeZLabel(st.label);
-      const sp10 = m.priceM10 / m.latestPrice - 1;
-      const isBest = m.symbol === bestM.symbol;
-      const isBuyHighlight = isBest && m.zEnd <= -0.75;
+    $('channel-comp-tbody').replaceChildren(...models.map(m => {
+      const st = classifyChannelZ(m.zEnd), stLabel = localizeMap(Z_LABELS_EN, st.label);
+      const isBest = m.symbol === bestM.symbol, isBuyHighlight = isBest && m.zEnd <= -0.75;
       const hasCustomPos = m.isCustomAnchored || Math.abs(m.offsetPct) >= 0.05;
       const hasCustomSlope = !isHistFollowActive(m.symbol) && Math.abs(m.slopePct - m.dataset.orig.slopePct) >= 0.05;
-
-      const tickerBtnChildren = [
-        el('span', { className: 'channel-tier-dot', style: `background:${st.dotColor}` }),
-        el('div', { className: 'channel-ticker-meta' }, [
-          el('div', { className: 'channel-tier-name' }, [
-            document.createTextNode(`${m.symbol} ↗`),
-            isBest
-              ? el('span', {
-                  className: `channel-badge ${isBuyHighlight ? 'badge-buy-zone' : 'badge-fair'}`,
-                  textContent: isEn() ? 'Lowest z' : '偏离最低'
-                })
-              : null
-          ].filter(Boolean)),
-          el('div', { className: 'channel-tier-desc', textContent: localizeShortName(m.symbol, m.dataset.shortName) })
-        ])
-      ];
-
-      const tickerBtn = el('button', {
-        type: 'button',
-        className: 'channel-ticker-jump',
-        'aria-label': isEn() ? `View ${m.symbol} channel details` : `查看 ${m.symbol} 通道详情`
-      }, tickerBtnChildren);
-      tickerBtn.addEventListener('click', () => {
-        selectSymbol(m.symbol);
-        closeDialog(compareDialog);
-      });
-
-      const minusBtn = el('button', {
-        type: 'button',
-        className: 'channel-step-btn',
-        'aria-label': isEn() ? `Decrease expected growth for ${m.symbol}` : `降低 ${m.symbol} 预期增速`,
-        textContent: '−'
-      });
-      minusBtn.addEventListener('click', () => {
-        freezeHistSlope(m.symbol);
-        const next = Math.round((state.symbols[m.symbol].slopePct - 0.5) * 2) / 2;
-        state.symbols[m.symbol].slopePct = Math.max(m.dataset.minSlope, Math.min(m.dataset.maxSlope, next));
-        persistState();
-        renderAll();
-      });
-
-      const plusBtn = el('button', {
-        type: 'button',
-        className: 'channel-step-btn',
-        'aria-label': isEn() ? `Increase expected growth for ${m.symbol}` : `提高 ${m.symbol} 预期增速`,
-        textContent: '+'
-      });
-      plusBtn.addEventListener('click', () => {
-        freezeHistSlope(m.symbol);
-        const next = Math.round((state.symbols[m.symbol].slopePct + 0.5) * 2) / 2;
-        state.symbols[m.symbol].slopePct = Math.max(m.dataset.minSlope, Math.min(m.dataset.maxSlope, next));
-        persistState();
-        renderAll();
-      });
-
-      const fitCellChildren = [document.createTextNode(fmtPrice(m.fitEnd))];
-      if (hasCustomPos) {
-        fitCellChildren.push(el('div', {
-          className: 'channel-hist-note',
-          textContent: isEn()
-            ? `Custom ${fmtSigned(m.offsetPct, 1)}%`
-            : `手调 ${fmtSigned(m.offsetPct, 1)}%`
-        }));
-      } else if (m.anchorMode === ANCHOR_MODES.recent7y) {
-        fitCellChildren.push(el('div', {
-          className: 'channel-hist-note',
-          textContent: isEn() ? '7Y anchor' : '近7年锚点'
-        }));
-      }
-
       const kdLatest = kdSeriesMap.get(m.symbol)?.latest || null;
-      const kdCellChildren = kdLatest
-        ? [
-          el('strong', { className: classifyChannelKD(kdLatest.weightedK).valueClass || null, textContent: kdLatest.weightedK.toFixed(1) }),
-          el('span', { className: 'channel-sub-delta', textContent: ` (${fmtKDMultiple(kdLatest.multiple)})` }),
-          el('div', {
-            className: 'channel-hist-note',
-            textContent: isEn()
-              ? `M ${kdLatest.monthK.toFixed(1)} · Q ${kdLatest.quarterK.toFixed(1)}`
-              : `月 ${kdLatest.monthK.toFixed(1)} · 季 ${kdLatest.quarterK.toFixed(1)}`
-          })
-        ]
-        : [el('span', { className: 'channel-sub-delta', textContent: '—' })];
 
-      return el('tr', { className: isBuyHighlight ? 'row-buy' : null }, [
-        el('th', { scope: 'row' }, [tickerBtn]),
-        el('td', { className: 'is-center' }, [
-          el('div', { className: 'channel-inline-slope' }, [
-            minusBtn,
-            el('span', { className: 'channel-inline-val', textContent: `${m.slopePct.toFixed(1)}%` }),
-            plusBtn
-          ]),
-          el('div', {
-            className: 'channel-hist-note',
-            textContent: isEn()
-              ? `${hasCustomSlope ? 'Custom · ' : ''}Hist. ${m.dataset.orig.slopePct.toFixed(1)}%`
-              : `${hasCustomSlope ? '手调 · ' : ''}历史 ${m.dataset.orig.slopePct.toFixed(1)}%`
-          })
-        ]),
-        el('td', { className: 'is-strong', textContent: fmtPrice(m.latestPrice) }),
-        el('td', null, fitCellChildren),
-        el('td', null, [
-          el('strong', { className: st.valueClass, textContent: fmtPct(m.devPct) }),
-          el('span', { className: 'channel-sub-delta', textContent: ` (z=${fmtSigned(m.zEnd, 2)})` })
-        ]),
-        el('td', null, kdCellChildren),
-        el('td', null, [
-          el('strong', { className: 'is-good', textContent: fmtPrice(m.priceM10) }),
-          el('span', { className: 'channel-sub-delta', textContent: ` (${fmtPct(sp10)})` })
-        ]),
-        el('td', null, [
-          el('span', { className: `channel-badge ${st.badgeClass}`, textContent: stLabel })
-        ])
-      ]);
-    });
+      const tickerBtn = el('button', { type: 'button', class: 'channel-ticker-jump', 'aria-label': bi(`查看 ${m.symbol} 通道详情`, `View ${m.symbol} channel details`) },
+        el('span', { class: 'channel-tier-dot', style: `background:${st.dotColor}` }),
+        el('div', { class: 'channel-ticker-meta' },
+          el('div', { class: 'channel-tier-name' }, `${m.symbol} ↗`, isBest && el('span', { class: `channel-badge ${isBuyHighlight ? 'badge-buy-zone' : 'badge-fair'}`, text: bi('偏离最低', 'Lowest z') })),
+          el('div', { class: 'channel-tier-desc', text: localizeMap(SHORT_NAMES_EN, m.dataset.shortName) })
+        )
+      );
+      tickerBtn.addEventListener('click', () => { selectSymbol(m.symbol); closeDialog(compareDialog); });
 
-    $('channel-comp-tbody').replaceChildren(...rows);
+      const stepBtn = (delta, text, zh, en) => {
+        const b = el('button', { type: 'button', class: 'channel-step-btn', 'aria-label': bi(`${zh} ${m.symbol} 预期增速`, `${en} expected growth for ${m.symbol}`), text });
+        b.addEventListener('click', () => stepSlope(m.symbol, delta));
+        return b;
+      };
+
+      const fitNote = hasCustomPos ? bi(`手调 ${fmtSigned(m.offsetPct, 1)}%`, `Custom ${fmtSigned(m.offsetPct, 1)}%`)
+        : (m.anchorMode === ANCHOR_MODES.recent7y ? bi('近7年锚点', '7Y anchor') : null);
+
+      return el('tr', { class: isBuyHighlight ? 'row-buy' : null },
+        el('th', { scope: 'row' }, tickerBtn),
+        el('td', { class: 'is-center' },
+          el('div', { class: 'channel-inline-slope' }, stepBtn(-0.5, '−', '降低', 'Decrease'), el('span', { class: 'channel-inline-val', text: `${m.slopePct.toFixed(1)}%` }), stepBtn(0.5, '+', '提高', 'Increase')),
+          el('div', { class: 'channel-hist-note', text: `${hasCustomSlope ? bi('手调 · ', 'Custom · ') : ''}${bi('历史', 'Hist.')} ${m.dataset.orig.slopePct.toFixed(1)}%` })
+        ),
+        el('td', { class: 'is-strong', text: fmtPrice(m.latestPrice) }),
+        el('td', null, fmtPrice(m.fitEnd), fitNote && el('div', { class: 'channel-hist-note', text: fitNote })),
+        el('td', null, el('strong', { class: st.valueClass, text: fmtPct(m.devPct) }), el('span', { class: 'channel-sub-delta', text: ` (z=${fmtSigned(m.zEnd, 2)})` })),
+        el('td', null, kdLatest
+          ? [el('strong', { class: classifyChannelKD(kdLatest.weightedK).valueClass || null, text: kdLatest.weightedK.toFixed(1) }),
+            el('span', { class: 'channel-sub-delta', text: ` (${fmtKDMult(kdLatest.multiple)})` }),
+            el('div', { class: 'channel-hist-note', text: bi(`月 ${kdLatest.monthK.toFixed(1)} · 季 ${kdLatest.quarterK.toFixed(1)}`, `M ${kdLatest.monthK.toFixed(1)} · Q ${kdLatest.quarterK.toFixed(1)}`) })]
+          : el('span', { class: 'channel-sub-delta', text: '—' })),
+        el('td', null, el('strong', { class: 'is-good', text: fmtPrice(m.priceM10) }), el('span', { class: 'channel-sub-delta', text: ` (${fmtPct(m.priceM10 / m.latestPrice - 1)})` })),
+        el('td', null, el('span', { class: `channel-badge ${st.badgeClass}`, text: stLabel }))
+      );
+    }));
   }
 
   function renderAll({ lockedYBounds = null } = {}) {
@@ -1056,953 +532,484 @@ export function initLogChannelPage() {
     updateLoadStatus();
     updateStorageBadge();
     renderSingleView(state.activeTab, { lockedYBounds });
-    if (compareDialog?.open) {
-      renderCompareView();
-    }
+    if (compareDialog?.open) renderCompareView();
   }
 
   function selectSymbol(sym) {
     if (!getAllSymbols().includes(sym)) return;
     pendingInitialSymbol = null;
     if (!state.symbols[sym]) state.symbols[sym] = createDefaultSymbolConfig(sym);
-    const needsDragFlush = Boolean(dragState?.moved);
-    dragState = null;
-    panState = null;
-    pinchState = null;
-    activeTouches.clear();
-    cancelPendingWheel();
-    clearScheduledHover();
-    hoverHandle = null;
-    lastGeom = null;
-    viewRange = null;
+    resetInteractionState();
     clearResetConfirm();
     state.activeTab = sym;
-    state.hoverT = null;
-    hoverDate = null;
-    for (const c of chartCanvases) c.classList.remove('is-handle-hover', 'is-dragging', 'is-panning', 'is-pannable');
-    tooltipEl.hidden = true;
     syncQuerySymbol(sym);
-    if (needsDragFlush || getAllSymbols().includes(sym)) {
-      persistState();
-    }
+    persistState();
     renderAll();
   }
 
   function openCompareDialog() {
     if (!compareDialog) return;
-    if (!compareDialog.open) {
-      compareDialog.showModal?.();
-    }
+    if (!compareDialog.open) compareDialog.showModal?.();
     renderCompareView();
-    globalThis.requestAnimationFrame?.(() => {
-      if (compareDialog.open) renderCompareView();
-    });
+    globalThis.requestAnimationFrame?.(() => { if (compareDialog.open) renderCompareView(); });
   }
 
+  const ttRow = (label, val, cls = null, plain = false, extraCls = '') => el('div', { class: `channel-tt-row${extraCls}` },
+    el('span', { text: label }), el(plain ? 'span' : 'strong', { class: cls, text: val })
+  );
+
   function renderTooltip(model, clientX, clientY, hover) {
-    const t = hover.targetT;
-    const fitP = model.priceFit(t);
-    const pM10 = fitP * Math.exp(-model.sigmaUsed);
-    const pM20 = fitP * Math.exp(-2.0 * model.sigmaUsed);
-
-    const nodes = [
-      el('div', { className: 'channel-tt-head' }, [
-        el('span', { className: 'channel-tt-date', textContent: hover.dateStr }),
-        el('span', {
-          className: 'channel-tt-tag',
-          textContent: hover.isProjection
-            ? (isEn() ? 'Projected' : '未来推演')
-            : (isEn() ? `${model.symbol} Close` : `${model.symbol} 收盘`)
-        })
-      ])
-    ];
-
+    const t = hover.targetT, fitP = model.priceFit(t), pM10 = fitP * Math.exp(-model.sigmaUsed), pM20 = fitP * Math.exp(-2 * model.sigmaUsed);
+    const nodes = [el('div', { class: 'channel-tt-head' },
+      el('span', { class: 'channel-tt-date', text: hover.dateStr }),
+      el('span', { class: 'channel-tt-tag', text: hover.isProjection ? bi('未来推演', 'Projected') : bi(`${model.symbol} 收盘`, `${model.symbol} Close`) })
+    )];
     if (!hover.isProjection) {
       const actP = hover.snappedPoint ? hover.snappedPoint.price : Math.exp(interpolateLnPrice(model.dataset.points, t));
-      const res = Math.log(actP) - model.lnFit(t);
-      const z = model.sigmaUsed > 0 ? res / model.sigmaUsed : 0;
-      const dev = actP / fitP - 1;
-      const zCls = z <= -0.75 ? 'is-good' : (z >= 0.75 ? 'is-hot' : '');
+      const z = model.sigmaUsed > 0 ? (Math.log(actP) - model.lnFit(t)) / model.sigmaUsed : 0;
       const kdState = kdSeriesMap.get(model.symbol)?.byDate.get(hover.dateStr);
       nodes.push(
-        el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: isEn() ? `${model.symbol} Close` : `${model.symbol} 收盘价` }),
-          el('strong', { textContent: fmtPrice(actP) })
-        ]),
-        el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: isEn() ? 'Fair Trend' : '合理中枢' }),
-          el('strong', { textContent: fmtPrice(fitP) })
-        ]),
-        el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: isEn() ? 'Dev / Z-score' : '偏离 / Z 值' }),
-          el('strong', { className: zCls || null, textContent: `${fmtPct(dev)} (z=${fmtSigned(z, 2)})` })
-        ])
-      );
-      if (kdState) {
-        const kdMult = kdMultiple(kdState.weightedK, kdOptions.tierFactor);
-        const kdCls = kdState.weightedK < 40 ? 'is-good' : (kdState.weightedK >= 90 ? 'is-hot' : '');
-        nodes.push(
-          el('div', { className: 'channel-tt-row' }, [
-            el('span', { textContent: isEn() ? 'Weighted K / Mult' : '加权K / 倍率' }),
-            el('strong', { className: kdCls || null, textContent: `${kdState.weightedK.toFixed(1)} (${fmtKDMultiple(kdMult)})` })
-          ]),
-          el('div', { className: 'channel-tt-row' }, [
-            el('span', { textContent: isEn() ? 'Monthly / Quarterly K' : '月K / 季度K' }),
-            el('span', { textContent: `${kdState.monthK.toFixed(1)} / ${kdState.quarterK.toFixed(1)}` })
-          ])
-        );
-      }
-      nodes.push(
-        el('div', { className: 'channel-tt-row channel-tt-foot' }, [
-          el('span', { textContent: '−1σ / −2σ' }),
-          el('span', { textContent: `${fmtPrice(pM10)} / ${fmtPrice(pM20)}` })
-        ])
+        ttRow(bi(`${model.symbol} 收盘价`, `${model.symbol} Close`), fmtPrice(actP)),
+        ttRow(bi('合理中枢', 'Fair Trend'), fmtPrice(fitP)),
+        ttRow(bi('偏离 / Z 值', 'Dev / Z-score'), `${fmtPct(actP / fitP - 1)} (z=${fmtSigned(z, 2)})`, z <= -0.75 ? 'is-good' : (z >= 0.75 ? 'is-hot' : null)),
+        ...(kdState ? [
+          ttRow(bi('加权K / 倍率', 'Weighted K / Mult'), `${kdState.weightedK.toFixed(1)} (${fmtKDMult(kdMultiple(kdState.weightedK, kdOptions.tierFactor))})`, kdState.weightedK < 40 ? 'is-good' : (kdState.weightedK >= 90 ? 'is-hot' : null)),
+          ttRow(bi('月K / 季度K', 'Monthly / Quarterly K'), `${kdState.monthK.toFixed(1)} / ${kdState.quarterK.toFixed(1)}`, null, true)
+        ] : []),
+        ttRow('−1σ / −2σ', `${fmtPrice(pM10)} / ${fmtPrice(pM20)}`, null, true, ' channel-tt-foot')
       );
     } else {
-      const pM15 = fitP * Math.exp(-1.5 * model.sigmaUsed);
       nodes.push(
-        el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: isEn() ? 'Proj. Trend (0σ)' : '推演中枢 (0σ)' }),
-          el('strong', { textContent: fmtPrice(fitP) })
-        ]),
-        el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: isEn() ? '−1.0σ Pullback' : '−1.0σ 常规买点' }),
-          el('strong', { className: 'is-good', textContent: fmtPrice(pM10) })
-        ]),
-        el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: isEn() ? '−1.5σ Buy Zone' : '−1.5σ 击球区' }),
-          el('strong', { className: 'is-good', textContent: fmtPrice(pM15) })
-        ]),
-        el('div', { className: 'channel-tt-row' }, [
-          el('span', { textContent: isEn() ? '−2.0σ Bargain' : '−2.0σ 黄金坑' }),
-          el('strong', { className: 'is-good', textContent: fmtPrice(pM20) })
-        ])
+        ttRow(bi('推演中枢 (0σ)', 'Proj. Trend (0σ)'), fmtPrice(fitP)),
+        ttRow(bi('−1.0σ 常规买点', '−1.0σ Pullback'), fmtPrice(pM10), 'is-good'),
+        ttRow(bi('−1.5σ 击球区', '−1.5σ Buy Zone'), fmtPrice(fitP * Math.exp(-1.5 * model.sigmaUsed)), 'is-good'),
+        ttRow(bi('−2.0σ 黄金坑', '−2.0σ Bargain'), fmtPrice(pM20), 'is-good')
       );
     }
-
     tooltipEl.replaceChildren(...nodes);
     tooltipEl.hidden = false;
-
-    const cardRect = chartCard.getBoundingClientRect();
-    const tipW = tooltipEl.offsetWidth || 236;
-    const tipH = tooltipEl.offsetHeight || 128;
+    const cardRect = $('channel-chart-card').getBoundingClientRect(), tipW = tooltipEl.offsetWidth || 236, tipH = tooltipEl.offsetHeight || 128;
     let left = clientX - cardRect.left + 16;
     if (left + tipW > cardRect.width - 10) left = clientX - cardRect.left - tipW - 16;
-    left = Math.max(8, left);
-    const top = Math.max(40, Math.min(cardRect.height - tipH - 12, clientY - cardRect.top - tipH / 2));
-    tooltipEl.style.left = `${left}px`;
-    tooltipEl.style.top = `${top}px`;
+    tooltipEl.style.left = `${Math.max(8, left)}px`;
+    tooltipEl.style.top = `${clamp(clientY - cardRect.top - tipH / 2, 40, cardRect.height - tipH - 12)}px`;
   }
 
   function clearHover() {
     clearScheduledHover();
-    const hadHoverHandle = Boolean(hoverHandle);
+    const hadHandle = Boolean(hoverHandle);
     hoverHandle = null;
     upperCanvas.classList.remove('is-handle-hover');
-    if (state.hoverT === null && !hadHoverHandle) return;
-    state.hoverT = null;
-    hoverDate = null;
-    tooltipEl.hidden = true;
-    if (state.activeTab !== 'COMPARE') {
-      renderDualCharts(evaluateSymbol(state.activeTab));
-    }
+    if (state.hoverT === null && !hadHandle) return;
+    clearHoverState();
+    if (state.activeTab !== 'COMPARE') renderDualCharts(evaluateSymbol(state.activeTab));
   }
 
   function handlePointer(canvas, clientX, clientY) {
     if (state.activeTab === 'COMPARE' || dragState || panState || pinchState) return;
     clearScheduledHover();
     const model = evaluateSymbol(state.activeTab);
-    if (!model) return;
-    const hover = resolveChannelHover(canvas, lastGeom, model, clientX, state.showProjection);
-    if (!hover) {
-      clearHover();
-      return;
-    }
+    const hover = model ? resolveChannelHover(canvas, lastGeom, model, clientX, state.showProjection) : null;
+    if (!hover) { clearHover(); return; }
     state.hoverT = hover.targetT;
     hoverDate = hover.dateStr;
     renderDualCharts(model);
     renderTooltip(model, clientX, clientY, hover);
   }
 
-  function resetCurrentOffset() {
-    if (state.activeTab === 'COMPARE') return;
-    const cfg = state.symbols[state.activeTab];
-    freezeHistSlope(state.activeTab);
-    cfg.offsetPct = 0;
-    cfg.customAnchor = null;
-    persistState();
-    renderAll();
+  function updateHandleHover(clientX, clientY, model) {
+    const hit = model && lastGeom ? hitTestChannelHandle(upperCanvas, lastGeom, clientX, clientY, model) : null;
+    const nextHandle = hit === 'left' || hit === 'right' || hit === 'centerline' ? hit : null;
+    const changed = nextHandle !== hoverHandle;
+    hoverHandle = nextHandle;
+    upperCanvas.classList.toggle('is-handle-hover', Boolean(hoverHandle));
+    return { hit, changed };
   }
 
-  function resetCurrentSymbol() {
-    if (state.activeTab === 'COMPARE') return;
-    state.symbols[state.activeTab] = createDefaultSymbolConfig(state.activeTab);
-    persistState();
-    renderAll();
-  }
-
-  // Symbol dropdown & Compare modal
-  symbolSelect.addEventListener('change', event => {
-    selectSymbol(event.target.value);
-  });
-  btnCompareOpen?.addEventListener('click', openCompareDialog);
-  if (compareDialog) {
-    enableDialogLightDismiss(compareDialog);
-    bindDialogExitFallback(compareDialog);
-  }
+  symbolSelect.addEventListener('change', e => selectSymbol(e.target.value));
+  $('btn-compare-open')?.addEventListener('click', openCompareDialog);
+  if (compareDialog) { enableDialogLightDismiss(compareDialog); bindDialogExitFallback(compareDialog); }
   bindDialogCommands(document);
 
-  // Shared window selects
-  function setWindow(id) {
+  const setWindow = id => {
     if (!Object.hasOwn(SAMPLE_WINDOWS, id) || state.windowId === id) return;
-    state.windowId = id;
-    cancelPendingWheel();
-    viewRange = null;
-    persistState();
-    rebuildDatasets();
-    renderAll();
+    state.windowId = id; cancelPendingWheel(); viewRange = null; persistState(); rebuildDatasets(); renderAll();
+  };
+  $('channel-window-select').addEventListener('change', e => setWindow(e.target.value));
+  $('comp-window-select').addEventListener('change', e => setWindow(e.target.value));
+  $('btn-symbol-reset')?.addEventListener('click', () => {
+    if (state.activeTab !== 'COMPARE') { state.symbols[state.activeTab] = createDefaultSymbolConfig(state.activeTab); persistState(); renderAll(); }
+  });
+
+  for (const slider of [slopeSlider, offsetSlider]) {
+    for (const evt of ['mousedown', 'touchstart', 'keydown']) slider.addEventListener(evt, () => { slider.step = '0.5'; }, { passive: true });
   }
-  windowSelect.addEventListener('change', event => setWindow(event.target.value));
-  compWindowSelect.addEventListener('change', event => setWindow(event.target.value));
-  btnSymbolReset?.addEventListener('click', resetCurrentSymbol);
-
-  // Slope slider
-  for (const evt of ['mousedown', 'touchstart', 'keydown']) {
-    slopeSlider.addEventListener(evt, () => {
-      slopeSlider.step = '0.5';
-    }, { passive: true });
-  }
-  slopeSlider.addEventListener('input', event => {
-    if (state.activeTab === 'COMPARE' || !datasets.has(state.activeTab)) return;
-    const val = Number(event.target.value);
-    if (!Number.isFinite(val)) return;
-    state.symbols[state.activeTab].slopePct = val;
-    state.symbols[state.activeTab].followHistSlope = false;
-    persistState();
-    renderAll();
+  slopeSlider.addEventListener('input', e => {
+    const val = Number(e.target.value);
+    if (state.activeTab === 'COMPARE' || !datasets.has(state.activeTab) || !Number.isFinite(val)) return;
+    Object.assign(state.symbols[state.activeTab], { slopePct: val, followHistSlope: false });
+    persistState(); renderAll();
   });
-
-  // Drawer toggle & inside controls
-  btnMoreSettings.addEventListener('click', () => {
-    moreSettingsOpen = !moreSettingsOpen;
-    btnMoreSettings.setAttribute('aria-expanded', String(moreSettingsOpen));
-    drawerEl.hidden = !moreSettingsOpen;
-  });
-
-  btnAnchorRecent.addEventListener('click', () => {
-    if (state.activeTab === 'COMPARE') return;
-    const cfg = state.symbols[state.activeTab];
+  offsetSlider.addEventListener('input', e => {
+    const ds = state.activeTab === 'COMPARE' ? null : datasets.get(state.activeTab), val = Number(e.target.value);
+    if (!ds || !Number.isFinite(val)) return;
+    const pct = clamp(Math.round(val * 2) / 2, -40, 60), cfg = state.symbols[state.activeTab];
     freezeHistSlope(state.activeTab);
-    cfg.anchorMode = ANCHOR_MODES.recent7y;
-    cfg.userPreferredAnchor = ANCHOR_MODES.recent7y;
-    cfg.customAnchor = null;
-    cfg.offsetPct = 0;
-    persistState();
-    renderAll();
-  });
-  btnAnchorFull.addEventListener('click', () => {
-    if (state.activeTab === 'COMPARE') return;
-    const cfg = state.symbols[state.activeTab];
-    freezeHistSlope(state.activeTab);
-    cfg.anchorMode = ANCHOR_MODES.fullPivot;
-    cfg.userPreferredAnchor = ANCHOR_MODES.fullPivot;
-    cfg.customAnchor = null;
-    cfg.offsetPct = 0;
-    persistState();
-    renderAll();
-  });
-
-  for (const evt of ['mousedown', 'touchstart', 'keydown']) {
-    offsetSlider.addEventListener(evt, () => {
-      offsetSlider.step = '0.5';
-    }, { passive: true });
-  }
-  offsetSlider.addEventListener('input', event => {
-    if (state.activeTab === 'COMPARE') return;
-    const ds = datasets.get(state.activeTab);
-    if (!ds) return;
-    const val = Number(event.target.value);
-    if (!Number.isFinite(val)) return;
-    const clampedPct = Math.max(-40, Math.min(60, Math.round(val * 2) / 2));
-    const cfg = state.symbols[state.activeTab];
-    freezeHistSlope(state.activeTab);
-    if (Math.abs(clampedPct) < 0.05) {
-      cfg.offsetPct = 0;
-      cfg.customAnchor = null;
-    } else {
-      const basePivot = cfg.anchorMode === ANCHOR_MODES.fullPivot ? ds.pivots.full : ds.pivots.recent7y;
-      cfg.offsetPct = clampedPct;
-      cfg.customAnchor = {
-        anchorDate: basePivot.date,
-        anchorPrice: Number((basePivot.price * (1 + clampedPct / 100)).toFixed(4))
-      };
+    if (Math.abs(pct) < 0.05) { cfg.offsetPct = 0; cfg.customAnchor = null; }
+    else {
+      const bp = cfg.anchorMode === ANCHOR_MODES.fullPivot ? ds.pivots.full : ds.pivots.recent7y;
+      cfg.offsetPct = pct;
+      cfg.customAnchor = { anchorDate: bp.date, anchorPrice: Number((bp.price * (1 + pct / 100)).toFixed(4)) };
     }
-    persistState();
-    renderAll();
-  });
-  $('btn-offset-reset').addEventListener('click', resetCurrentOffset);
-  $('btn-offset-reset-drawer').addEventListener('click', resetCurrentOffset);
-
-  chkShowOrigLine.addEventListener('change', event => {
-    state.showOrigLine = Boolean(event.target.checked);
-    persistState();
-    renderAll();
-  });
-  chkShowPivot.addEventListener('change', event => {
-    state.showPivot = Boolean(event.target.checked);
-    persistState();
-    renderAll();
-  });
-  chkShowProj.addEventListener('change', event => {
-    state.showProjection = Boolean(event.target.checked);
-    viewRange = constrainChannelView(viewRange, getActiveFullBounds());
-    persistState();
-    renderAll();
+    persistState(); renderAll();
   });
 
-  btnZoomReset?.addEventListener('click', () => {
-    applyViewRange(null);
+  $('btn-more-settings').addEventListener('click', () => {
+    moreSettingsOpen = !moreSettingsOpen;
+    $('btn-more-settings').setAttribute('aria-expanded', String(moreSettingsOpen));
+    $('channel-more-settings').hidden = !moreSettingsOpen;
   });
 
-  btnResidualToggle.addEventListener('click', () => {
-    state.showResidual = !state.showResidual;
-    persistState();
-    renderAll();
-  });
+  for (const [id, mode] of [['btn-anchor-recent', ANCHOR_MODES.recent7y], ['btn-anchor-full', ANCHOR_MODES.fullPivot]]) {
+    $(id).addEventListener('click', () => {
+      if (state.activeTab === 'COMPARE') return;
+      freezeHistSlope(state.activeTab);
+      Object.assign(state.symbols[state.activeTab], { anchorMode: mode, userPreferredAnchor: mode, customAnchor: null, offsetPct: 0 });
+      persistState(); renderAll();
+    });
+  }
+  for (const id of ['btn-offset-reset', 'btn-offset-reset-drawer']) {
+    $(id).addEventListener('click', () => {
+      if (state.activeTab === 'COMPARE') return;
+      freezeHistSlope(state.activeTab);
+      Object.assign(state.symbols[state.activeTab], { offsetPct: 0, customAnchor: null });
+      persistState(); renderAll();
+    });
+  }
+  for (const [id, key, clampView] of [['chk-show-orig-line', 'showOrigLine', false], ['chk-show-pivot', 'showPivot', false], ['chk-show-proj', 'showProjection', true]]) {
+    $(id).addEventListener('change', e => {
+      state[key] = Boolean(e.target.checked);
+      if (clampView) viewRange = constrainChannelView(viewRange, getActiveFullBounds());
+      persistState(); renderAll();
+    });
+  }
+  $('btn-zoom-reset')?.addEventListener('click', () => applyViewRange(null));
+  for (const [id, key] of [['btn-residual-toggle', 'showResidual'], ['btn-kd-toggle', 'showKD']]) {
+    $(id)?.addEventListener('click', () => { state[key] = !state[key]; persistState(); renderAll(); });
+  }
 
-  btnKDToggle?.addEventListener('click', () => {
-    state.showKD = !state.showKD;
-    persistState();
-    renderAll();
-  });
-
-  function bindKDFactorInput(input, errEl, id) {
-    if (!input) return;
-    input.addEventListener('input', () => {
+  for (const id of ['channel-kd-factor', 'comp-kd-factor']) {
+    const input = $(id), errEl = $(id + '-error');
+    input?.addEventListener('input', () => {
       try {
-        const next = normalizeKDOptions({ ...kdOptions, tierFactor: Number(input.value) });
-        kdOptions = next;
-        syncKDFactorInputs(id);
-        saveChannelKDOptions(kdOptions);
-        rebuildKDSeriesOnly();
-        renderAll();
+        kdOptions = normalizeKDOptions({ ...kdOptions, tierFactor: Number(input.value) });
+        syncKDFactorInputs(id); saveChannelKDOptions(kdOptions); rebuildKDSeriesOnly(); renderAll();
       } catch (err) {
         input.setAttribute('aria-invalid', 'true');
         if (errEl) {
           errEl.hidden = false;
-          errEl.textContent = isEn()
-            ? `Weighted K Factor must be between 1 and 3. Keeping current factor ${kdOptions.tierFactor}.`
-            : `${err.message}。仍沿用当前有效系数 ${kdOptions.tierFactor}。`;
+          errEl.textContent = bi(`${err.message}。仍沿用当前有效系数 ${kdOptions.tierFactor}。`, `Weighted K Factor must be between 1 and 3. Keeping current factor ${kdOptions.tierFactor}.`);
         }
       }
     });
   }
-  bindKDFactorInput(kdFactorInput, kdFactorError, 'channel-kd-factor');
-  bindKDFactorInput(compKDFactorInput, compKDFactorError, 'comp-kd-factor');
 
-  // Compare view controls (protect manually anchored symbols)
-  compAnchorSelect.addEventListener('change', event => {
-    const val = event.target.value;
+  $('comp-anchor-select').addEventListener('change', e => {
+    const val = e.target.value;
     if (!Object.hasOwn(ANCHOR_MODES, val)) return;
     for (const sym of getAllSymbols()) {
       const cfg = state.symbols[sym] || (state.symbols[sym] = createDefaultSymbolConfig(sym));
       if (cfg.customAnchor !== null || Math.abs(cfg.offsetPct) >= 0.05) continue;
-      freezeHistSlope(sym);
-      cfg.anchorMode = val;
-      cfg.userPreferredAnchor = val;
+      freezeHistSlope(sym); cfg.anchorMode = val; cfg.userPreferredAnchor = val;
     }
-    persistState();
-    renderAll();
+    persistState(); renderAll();
   });
-  btnResetAll.addEventListener('click', () => {
-    if (btnResetAll.dataset.confirming !== '1') {
-      btnResetAll.dataset.confirming = '1';
-      btnResetAll.classList.add('is-confirming');
-      btnResetAll.textContent = isEn() ? 'Click again to confirm reset' : '再次点击确认重置';
-      clearTimeout(resetConfirmTimer);
-      resetConfirmTimer = setTimeout(clearResetConfirm, 4000);
+
+  $('btn-reset-slopes').addEventListener('click', () => {
+    const btn = $('btn-reset-slopes');
+    if (btn.dataset.confirming !== '1') {
+      btn.dataset.confirming = '1'; btn.classList.add('is-confirming');
+      btn.textContent = bi('再次点击确认重置', 'Click again to confirm reset');
+      clearTimeout(resetConfirmTimer); resetConfirmTimer = setTimeout(clearResetConfirm, 4000);
       return;
     }
     clearResetConfirm();
-    for (const sym of getAllSymbols()) {
-      state.symbols[sym] = createDefaultSymbolConfig(sym);
-    }
-    persistState();
-    renderAll();
+    for (const sym of getAllSymbols()) state.symbols[sym] = createDefaultSymbolConfig(sym);
+    persistState(); renderAll();
   });
 
   function isInsidePlotX(canvas, clientX) {
     if (!lastGeom) return false;
-    const rect = canvas.getBoundingClientRect();
-    const x = clientX - rect.left;
+    const x = clientX - canvas.getBoundingClientRect().left;
     return x >= lastGeom.padLeft && x <= lastGeom.padLeft + lastGeom.plotW;
   }
 
   function scheduleWheelView(nextView) {
     wheelPendingView = nextView;
-    if (!wheelRaf && typeof requestAnimationFrame === 'function') {
-      wheelRaf = requestAnimationFrame(() => {
-        wheelRaf = 0;
-        const target = wheelPendingView;
-        wheelPendingView = null;
-        if (target !== undefined) applyViewRange(target);
-      });
-    } else if (typeof requestAnimationFrame !== 'function') {
-      wheelPendingView = null;
-      applyViewRange(nextView);
-    }
+    if (typeof requestAnimationFrame !== 'function') { wheelPendingView = null; applyViewRange(nextView); return; }
+    if (!wheelRaf) wheelRaf = requestAnimationFrame(() => {
+      wheelRaf = 0; const target = wheelPendingView; wheelPendingView = null;
+      if (target !== undefined) applyViewRange(target);
+    });
   }
 
   function beginPinchOrTouch(canvas) {
     const pts = [...activeTouches.values()].filter(p => p.canvas === canvas);
     pinchState = null;
-    if (panState?.canvas === canvas && panState.isTouch) {
-      panState = null;
-      canvas.classList.remove('is-panning');
-    }
+    if (panState?.canvas === canvas && panState.isTouch) { panState = null; canvas.classList.remove('is-panning'); }
     const bounds = getActiveFullBounds();
     if (!bounds || !lastGeom) return;
     if (pts.length >= 2) {
-      const [a, b] = pts;
-      const rect = canvas.getBoundingClientRect();
-      const baseView = viewRange ? { ...viewRange } : { ...bounds };
-      const ratio = Math.max(0, Math.min(1, ((a.x + b.x) / 2 - rect.left - lastGeom.padLeft) / lastGeom.plotW));
+      const [a, b] = pts, rect = canvas.getBoundingClientRect();
       pinchState = {
-        canvas,
-        baseView,
+        canvas, baseView: viewRange ? { ...viewRange } : { ...bounds },
         distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
-        ratio
+        ratio: clamp(((a.x + b.x) / 2 - rect.left - lastGeom.padLeft) / lastGeom.plotW, 0, 1)
       };
-      state.hoverT = null;
-      hoverDate = null;
-      tooltipEl.hidden = true;
+      clearHoverState();
     } else if (pts.length === 1 && viewRange) {
-      panState = {
-        canvas,
-        pointerId: pts[0].id,
-        isTouch: true,
-        startX: pts[0].x,
-        startView: { ...viewRange },
-        moved: false
-      };
+      panState = { canvas, pointerId: pts[0].id, isTouch: true, startX: pts[0].x, startView: { ...viewRange }, moved: false };
     }
   }
 
+  function handleSharedMove(canvas, event) {
+    if (event.pointerType === 'touch' && activeTouches.has(event.pointerId)) {
+      activeTouches.set(event.pointerId, { id: event.pointerId, canvas, x: event.clientX, y: event.clientY });
+      if (pinchState?.canvas === canvas) {
+        const pts = [...activeTouches.values()].filter(p => p.canvas === canvas);
+        if (pts.length >= 2 && lastGeom) {
+          const bounds = getActiveFullBounds(), [a, b] = pts, rect = canvas.getBoundingClientRect();
+          const ratio = clamp(((a.x + b.x) / 2 - rect.left - lastGeom.padLeft) / lastGeom.plotW, 0, 1);
+          const zoomed = zoomChannelView(pinchState.baseView, pinchState.ratio, pinchState.distance / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), bounds);
+          applyViewRange(zoomed ? panChannelView(zoomed, pinchState.ratio - ratio, bounds) : null);
+          return true;
+        }
+      }
+      if (panState?.canvas === canvas && panState.pointerId === event.pointerId && lastGeom) {
+        const dx = event.clientX - panState.startX;
+        if (panState.moved || Math.abs(dx) > 4) {
+          panState.moved = true; canvas.classList.add('is-panning');
+          applyViewRange(panChannelView(panState.startView, -dx / lastGeom.plotW, getActiveFullBounds()));
+        }
+        return true;
+      }
+      if (!viewRange) handlePointer(canvas, event.clientX, event.clientY);
+      return true;
+    }
+    if (panState?.canvas === canvas && event.pointerId === panState.pointerId && lastGeom) {
+      const dx = event.clientX - panState.startX;
+      if (!panState.moved && Math.abs(dx) <= 3) return true;
+      panState.moved = true; clearHoverState(); canvas.classList.add('is-panning');
+      applyViewRange(panChannelView(panState.startView, -dx / lastGeom.plotW, getActiveFullBounds()));
+      return true;
+    }
+    return false;
+  }
+
+  function finishDrag(event = null, { force = false } = {}) {
+    if (event?.pointerType === 'touch' && activeTouches.has(event.pointerId)) {
+      const entry = activeTouches.get(event.pointerId);
+      activeTouches.delete(event.pointerId);
+      tryRelease(entry?.canvas, event.pointerId);
+      beginPinchOrTouch(entry.canvas);
+      if (!activeTouches.size && !viewRange) { clearScheduledHover(); clearHoverTimer = setTimeout(clearHover, 1800); }
+    } else if (force && activeTouches.size) { activeTouches.clear(); pinchState = null; }
+
+    let endedPan = false, endedPanCanvas = null;
+    if (panState && (force || event?.pointerId === undefined || event.pointerId === panState.pointerId)) {
+      endedPanCanvas = panState.canvas; const pid = panState.pointerId;
+      panState = null; endedPan = true;
+      endedPanCanvas?.classList.remove('is-panning');
+      tryRelease(endedPanCanvas, pid);
+    }
+
+    const canSync = Boolean(!force && event?.type === 'pointerup' && event?.pointerType === 'mouse' && Number.isFinite(event.clientX) && state.activeTab !== 'COMPARE' && lastGeom);
+    const endingDrag = dragState && (force || event?.pointerId === undefined || event.pointerId === dragState.pointerId);
+    if (!endingDrag) {
+      if (endedPan && state.activeTab !== 'COMPARE') {
+        const hadHover = Boolean(hoverHandle), hadCross = state.hoverT !== null;
+        const outside = !canSync || (endedPanCanvas && !isInsidePlotX(endedPanCanvas, event.clientX));
+        if (hadHover) { hoverHandle = null; upperCanvas.classList.remove('is-handle-hover'); }
+        if (outside && hadCross) clearHoverState();
+        if (hadHover || (outside && hadCross)) renderDualCharts(evaluateSymbol(state.activeTab));
+      }
+      return;
+    }
+
+    const { pointerId, moved: didMove, mode } = dragState;
+    const wasHandle = mode === 'left' || mode === 'right', prevHover = hoverHandle;
+    dragState = null; hoverHandle = null;
+    upperCanvas.classList.remove('is-dragging', 'is-handle-hover');
+    tryRelease(upperCanvas, pointerId);
+
+    if (didMove) {
+      persistState(); renderAll();
+      if (canSync) {
+        const model = evaluateSymbol(state.activeTab);
+        if (updateHandleHover(event.clientX, event.clientY, model).changed) renderDualCharts(model);
+      }
+      return;
+    }
+    if (state.activeTab === 'COMPARE') return;
+    const model = evaluateSymbol(state.activeTab);
+    const { hit } = canSync ? updateHandleHover(event.clientX, event.clientY, model) : updateHandleHover(NaN, NaN, null);
+    let cleared = false;
+    if (!hit && state.hoverT !== null) { clearHoverState(); cleared = true; }
+    if (wasHandle || prevHover !== hoverHandle || cleared) renderDualCharts(model);
+  }
+
   for (const canvas of chartCanvases) {
+    const isUpper = canvas === upperCanvas;
     canvas.addEventListener('wheel', event => {
       if (state.activeTab === 'COMPARE' || !lastGeom || !isInsidePlotX(canvas, event.clientX)) return;
       const bounds = getActiveFullBounds();
       if (!bounds) return;
       event.preventDefault();
       if (dragState || panState || pinchState) return;
-
-      const rect = canvas.getBoundingClientRect();
       const scale = event.deltaMode === 1 ? 16 : (event.deltaMode === 2 ? canvas.clientHeight : 1);
-      const dx = event.deltaX * scale;
-      const dy = event.deltaY * scale;
+      const dx = event.deltaX * scale, dy = event.deltaY * scale;
       const curView = wheelPendingView !== null ? wheelPendingView : viewRange;
-
       if (event.shiftKey || Math.abs(dx) > Math.abs(dy)) {
-        if (!curView) return;
-        const delta = event.shiftKey ? (dy || dx) : dx;
-        scheduleWheelView(panChannelView(curView, delta / lastGeom.plotW, bounds));
+        if (curView) scheduleWheelView(panChannelView(curView, (event.shiftKey ? (dy || dx) : dx) / lastGeom.plotW, bounds));
       } else if (dy) {
-        const ratio = (event.clientX - rect.left - lastGeom.padLeft) / lastGeom.plotW;
-        const factor = Math.exp(Math.max(-500, Math.min(500, dy)) * 0.002);
-        scheduleWheelView(zoomChannelView(curView, ratio, factor, bounds));
+        const ratio = (event.clientX - canvas.getBoundingClientRect().left - lastGeom.padLeft) / lastGeom.plotW;
+        scheduleWheelView(zoomChannelView(curView, ratio, Math.exp(clamp(dy, -500, 500) * 0.002), bounds));
       }
     }, { passive: false });
 
     canvas.addEventListener('dblclick', event => {
       if (state.activeTab === 'COMPARE' || !isInsidePlotX(canvas, event.clientX)) return;
-      event.preventDefault();
-      if (wheelRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(wheelRaf);
-      wheelRaf = 0;
-      wheelPendingView = null;
-      applyViewRange(null);
+      event.preventDefault(); cancelPendingWheel(); applyViewRange(null);
     });
 
     canvas.addEventListener('keydown', event => {
       if (state.activeTab === 'COMPARE') return;
       const bounds = getActiveFullBounds();
       if (!bounds) return;
-      let next;
-      if (event.key === 'ArrowLeft') {
-        if (!viewRange) return;
-        next = panChannelView(viewRange, -0.2, bounds);
-      } else if (event.key === 'ArrowRight') {
-        if (!viewRange) return;
-        next = panChannelView(viewRange, 0.2, bounds);
-      } else if (event.key === '+' || event.key === '=' || event.key === 'ArrowUp') {
-        next = zoomChannelView(viewRange, 0.5, 0.78, bounds);
-      } else if (event.key === '-' || event.key === 'ArrowDown') {
-        if (!viewRange) return;
-        next = zoomChannelView(viewRange, 0.5, 1.28, bounds);
-      } else if (event.key === 'Home' || event.key === '0') {
-        if (!viewRange) return;
-        event.preventDefault();
-        applyViewRange(null);
-        return;
-      } else {
-        return;
-      }
-      event.preventDefault();
-      applyViewRange(next);
+      const acts = {
+        ArrowLeft: () => viewRange && panChannelView(viewRange, -0.2, bounds),
+        ArrowRight: () => viewRange && panChannelView(viewRange, 0.2, bounds),
+        '+': () => zoomChannelView(viewRange, 0.5, 0.78, bounds), '=': () => zoomChannelView(viewRange, 0.5, 0.78, bounds),
+        ArrowUp: () => zoomChannelView(viewRange, 0.5, 0.78, bounds),
+        '-': () => viewRange && zoomChannelView(viewRange, 0.5, 1.28, bounds),
+        ArrowDown: () => viewRange && zoomChannelView(viewRange, 0.5, 1.28, bounds)
+      };
+      if (event.key === 'Home' || event.key === '0') { if (viewRange) { event.preventDefault(); applyViewRange(null); } return; }
+      const next = acts[event.key]?.();
+      if (next !== undefined) { event.preventDefault(); applyViewRange(next); }
     });
-  }
 
-  // Mouse/pen/touch drag across charts: rotate endpoints, shift centerline vertically, or pan horizontally when zoomed
-  upperCanvas.addEventListener('pointerdown', event => {
-    if (state.activeTab === 'COMPARE' || !lastGeom) return;
-    clearScheduledHover();
-    if (event.pointerType === 'touch') {
-      if (!isInsidePlotX(upperCanvas, event.clientX) || activeTouches.size >= 2) return;
-      activeTouches.set(event.pointerId, { id: event.pointerId, canvas: upperCanvas, x: event.clientX, y: event.clientY });
-      try { upperCanvas.setPointerCapture?.(event.pointerId); } catch {}
-      beginPinchOrTouch(upperCanvas);
-      if (activeTouches.size === 1 && !viewRange) {
-        handlePointer(upperCanvas, event.clientX, event.clientY);
-      }
-      return;
-    }
-    if ((event.pointerType !== 'mouse' && event.pointerType !== 'pen') || event.button !== 0) return;
-
-    const model = evaluateSymbol(state.activeTab);
-    if (!model) return;
-    const hit = hitTestChannelHandle(upperCanvas, lastGeom, event.clientX, event.clientY, model);
-    if (!hit) return;
-
-    if (hit === 'left' || hit === 'right') {
-      const fixedSide = hit === 'left' ? 'right' : 'left';
-      const fixedHandle = lastGeom.handles?.[fixedSide];
-      const dragHandle = lastGeom.handles?.[hit];
-      if (!fixedHandle || !dragHandle) return;
-      hoverHandle = hit;
-      upperCanvas.classList.add('is-handle-hover');
-      dragState = {
-        mode: hit,
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        fixedT: fixedHandle.t,
-        fixedLnP: fixedHandle.lnP,
-        dragT: dragHandle.t,
-        geom: { ...lastGeom },
-        lockedYBounds: { lnYMin: lastGeom.lnYMin, lnYMax: lastGeom.lnYMax },
-        lastSaveAt: 0,
-        moved: false
-      };
-      renderDualCharts(model, { lockedYBounds: dragState.lockedYBounds });
-    } else if (hit === 'body') {
-      if (!viewRange) return;
-      panState = {
-        canvas: upperCanvas,
-        pointerId: event.pointerId,
-        isTouch: false,
-        startX: event.clientX,
-        startView: { ...viewRange },
-        moved: false
-      };
-    } else {
-      const anchorMs = parseIsoDateUtc(model.basePivot.date);
-      const anchorT = Number.isFinite(anchorMs)
-        ? (anchorMs - model.dataset.baseMs) / MS_PER_YEAR
-        : model.basePivot.t;
-      dragState = {
-        mode: viewRange ? 'auto' : 'body',
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        startView: viewRange ? { ...viewRange } : null,
-        startAnchorDate: model.basePivot.date,
-        startAnchorPrice: Math.exp(model.lnFit(anchorT)),
-        geom: { ...lastGeom },
-        lockedYBounds: { lnYMin: lastGeom.lnYMin, lnYMax: lastGeom.lnYMax },
-        lastSaveAt: 0,
-        moved: false
-      };
-    }
-    try {
-      upperCanvas.setPointerCapture?.(event.pointerId);
-    } catch {
-      // Ignore capture errors on synthetic or restricted pointer events.
-    }
-  });
-
-  upperCanvas.addEventListener('pointermove', event => {
-    if (event.pointerType === 'touch' && activeTouches.has(event.pointerId)) {
-      activeTouches.set(event.pointerId, { id: event.pointerId, canvas: upperCanvas, x: event.clientX, y: event.clientY });
-      if (pinchState && pinchState.canvas === upperCanvas) {
-        const pts = [...activeTouches.values()].filter(p => p.canvas === upperCanvas);
-        if (pts.length >= 2 && lastGeom) {
-          const bounds = getActiveFullBounds();
-          const [a, b] = pts;
-          const rect = upperCanvas.getBoundingClientRect();
-          const ratio = Math.max(0, Math.min(1, ((a.x + b.x) / 2 - rect.left - lastGeom.padLeft) / lastGeom.plotW));
-          const dist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
-          const zoomed = zoomChannelView(pinchState.baseView, pinchState.ratio, pinchState.distance / dist, bounds);
-          applyViewRange(zoomed ? panChannelView(zoomed, pinchState.ratio - ratio, bounds) : null);
-          return;
-        }
-      }
-      if (panState && panState.canvas === upperCanvas && panState.pointerId === event.pointerId && lastGeom) {
-        const dx = event.clientX - panState.startX;
-        if (!panState.moved && Math.abs(dx) <= 4) return;
-        panState.moved = true;
-        upperCanvas.classList.add('is-panning');
-        applyViewRange(panChannelView(panState.startView, -dx / lastGeom.plotW, getActiveFullBounds()));
+    canvas.addEventListener('pointerdown', event => {
+      if (state.activeTab === 'COMPARE' || !lastGeom) return;
+      if (!isUpper && !isInsidePlotX(canvas, event.clientX)) return;
+      if (isUpper) clearScheduledHover();
+      if (event.pointerType === 'touch') {
+        if ((isUpper && !isInsidePlotX(canvas, event.clientX)) || activeTouches.size >= 2) return;
+        activeTouches.set(event.pointerId, { id: event.pointerId, canvas, x: event.clientX, y: event.clientY });
+        try { canvas.setPointerCapture?.(event.pointerId); } catch {}
+        beginPinchOrTouch(canvas);
+        if (activeTouches.size === 1 && !viewRange) handlePointer(canvas, event.clientX, event.clientY);
         return;
       }
-      if (!viewRange) handlePointer(upperCanvas, event.clientX, event.clientY);
-      return;
-    }
-
-    if (panState && panState.canvas === upperCanvas && event.pointerId === panState.pointerId && lastGeom) {
-      const dx = event.clientX - panState.startX;
-      if (!panState.moved && Math.abs(dx) <= 3) return;
-      panState.moved = true;
-      state.hoverT = null;
-      hoverDate = null;
-      tooltipEl.hidden = true;
-      upperCanvas.classList.add('is-panning');
-      applyViewRange(panChannelView(panState.startView, -dx / lastGeom.plotW, getActiveFullBounds()));
-      return;
-    }
-
-    if (dragState && event.pointerId === dragState.pointerId) {
-      const dx = event.clientX - dragState.startX;
-      const dy = event.clientY - dragState.startY;
-      if (!dragState.moved) {
-        if (dragState.mode === 'auto') {
-          if (Math.hypot(dx, dy) <= 4) return;
-          if (Math.abs(dx) >= Math.abs(dy) && dragState.startView) {
-            panState = {
-              canvas: upperCanvas,
-              pointerId: dragState.pointerId,
-              isTouch: false,
-              startX: dragState.startX,
-              startView: dragState.startView,
-              moved: true
-            };
-            dragState = null;
-            hoverHandle = null;
-            upperCanvas.classList.remove('is-handle-hover');
-            upperCanvas.classList.add('is-panning');
-            applyViewRange(panChannelView(panState.startView, -dx / lastGeom.plotW, getActiveFullBounds()));
-            return;
-          }
-          dragState.mode = 'body';
-        } else if (dragState.mode === 'body') {
-          if (Math.abs(dy) <= 4 || Math.abs(dy) < Math.abs(dx)) return;
-        } else if (Math.abs(dy) <= 3) {
-          return;
-        }
-      }
-      dragState.moved = true;
-      state.hoverT = null;
-      hoverDate = null;
-      tooltipEl.hidden = true;
-      upperCanvas.classList.add('is-dragging');
-      const cfg = state.symbols[state.activeTab];
-      if (dragState.mode === 'left' || dragState.mode === 'right') {
-        const model = evaluateSymbol(state.activeTab);
-        if (model) {
-          const { slopePct, offsetPct, customAnchor } = computeEndpointRotate(
-            upperCanvas,
-            dragState.geom,
-            model,
-            {
-              fixedT: dragState.fixedT,
-              fixedLnP: dragState.fixedLnP,
-              dragT: dragState.dragT
-            },
-            event.clientY,
-            cfg.anchorMode
-          );
-          cfg.slopePct = slopePct;
-          cfg.followHistSlope = false;
-          cfg.offsetPct = offsetPct;
-          cfg.customAnchor = customAnchor;
-        }
+      if ((event.pointerType !== 'mouse' && event.pointerType !== 'pen') || event.button !== 0) return;
+      if (!isUpper) {
+        if (!viewRange) return;
+        panState = { canvas, pointerId: event.pointerId, isTouch: false, startX: event.clientX, startView: { ...viewRange }, moved: false };
       } else {
-        const model = evaluateSymbol(state.activeTab);
-        if (model) {
-          freezeHistSlope(state.activeTab);
-          const { customAnchor, offsetPct } = computeBodyDragAnchor(
-            dragState.geom,
-            dragState.startY,
-            event.clientY,
-            model,
-            {
-              startAnchorDate: dragState.startAnchorDate,
-              startAnchorPrice: dragState.startAnchorPrice,
-              anchorMode: cfg.anchorMode
-            }
-          );
-          cfg.customAnchor = customAnchor;
-          cfg.offsetPct = offsetPct;
-        }
-      }
-      if (Date.now() - dragState.lastSaveAt >= 120) {
-        dragState.lastSaveAt = Date.now();
-        persistState();
-      }
-      renderAll({ lockedYBounds: dragState.lockedYBounds });
-      return;
-    }
-
-    if (event.pointerType === 'mouse' && state.activeTab !== 'COMPARE' && lastGeom) {
-      const model = evaluateSymbol(state.activeTab);
-      const hit = hitTestChannelHandle(upperCanvas, lastGeom, event.clientX, event.clientY, model);
-      const nextHandle = hit === 'left' || hit === 'right' || hit === 'centerline' ? hit : null;
-      if (nextHandle !== hoverHandle) {
-        hoverHandle = nextHandle;
-        upperCanvas.classList.toggle('is-handle-hover', Boolean(hoverHandle));
-        if (hoverHandle === 'left' || hoverHandle === 'right') {
-          state.hoverT = null;
-          hoverDate = null;
-          tooltipEl.hidden = true;
-        }
-        renderDualCharts(model);
-      }
-      if (hoverHandle === 'left' || hoverHandle === 'right') return;
-    }
-
-    handlePointer(upperCanvas, event.clientX, event.clientY);
-  });
-
-  function finishDrag(event = null, { force = false } = {}) {
-    if (event?.pointerType === 'touch' && activeTouches.has(event.pointerId)) {
-      const entry = activeTouches.get(event.pointerId);
-      activeTouches.delete(event.pointerId);
-      try {
-        if (entry?.canvas?.hasPointerCapture?.(event.pointerId)) {
-          entry.canvas.releasePointerCapture(event.pointerId);
-        }
-      } catch {}
-      beginPinchOrTouch(entry.canvas);
-      if (!activeTouches.size && !viewRange) {
-        clearScheduledHover();
-        clearHoverTimer = setTimeout(clearHover, 1800);
-      }
-    } else if (force && activeTouches.size) {
-      activeTouches.clear();
-      pinchState = null;
-    }
-
-    let endedPan = false;
-    let endedPanCanvas = null;
-    if (panState && (force || event?.pointerId === undefined || event.pointerId === panState.pointerId)) {
-      const { canvas: panCanvas, pointerId: panPid } = panState;
-      panState = null;
-      endedPan = true;
-      endedPanCanvas = panCanvas;
-      panCanvas?.classList.remove('is-panning');
-      try {
-        if (panPid !== undefined && panCanvas?.hasPointerCapture?.(panPid)) {
-          panCanvas.releasePointerCapture(panPid);
-        }
-      } catch {}
-    }
-
-    const canSyncMouseHover = Boolean(
-      !force &&
-      event?.type === 'pointerup' &&
-      event?.pointerType === 'mouse' &&
-      Number.isFinite(event.clientX) &&
-      state.activeTab !== 'COMPARE' &&
-      lastGeom
-    );
-
-    const endingDrag = dragState && (force || event?.pointerId === undefined || event.pointerId === dragState.pointerId);
-    if (!endingDrag) {
-      if (endedPan && state.activeTab !== 'COMPARE') {
-        const hadHover = Boolean(hoverHandle);
-        const releasedOutside = !canSyncMouseHover || (endedPanCanvas && !isInsidePlotX(endedPanCanvas, event.clientX));
-        const hadCrosshair = state.hoverT !== null;
-        if (hadHover) {
-          hoverHandle = null;
-          upperCanvas.classList.remove('is-handle-hover');
-        }
-        if (releasedOutside && hadCrosshair) {
-          state.hoverT = null;
-          hoverDate = null;
-          tooltipEl.hidden = true;
-        }
-        if (hadHover || (releasedOutside && hadCrosshair)) {
-          renderDualCharts(evaluateSymbol(state.activeTab));
-        }
-      }
-      return;
-    }
-
-    const pointerId = dragState.pointerId;
-    const didMove = dragState.moved;
-    const wasHandle = dragState.mode === 'left' || dragState.mode === 'right';
-    const prevHover = hoverHandle;
-    dragState = null;
-    hoverHandle = null;
-    upperCanvas.classList.remove('is-dragging', 'is-handle-hover');
-    try {
-      if (pointerId !== undefined && upperCanvas.hasPointerCapture?.(pointerId)) {
-        upperCanvas.releasePointerCapture(pointerId);
-      }
-    } catch {
-      // Ignore release errors after lost capture.
-    }
-
-    if (didMove) {
-      persistState();
-      renderAll();
-      if (canSyncMouseHover) {
         const model = evaluateSymbol(state.activeTab);
         const hit = model ? hitTestChannelHandle(upperCanvas, lastGeom, event.clientX, event.clientY, model) : null;
-        const nextHandle = hit === 'left' || hit === 'right' || hit === 'centerline' ? hit : null;
-        if (nextHandle !== hoverHandle) {
-          hoverHandle = nextHandle;
-          upperCanvas.classList.toggle('is-handle-hover', Boolean(hoverHandle));
-          renderDualCharts(model);
+        if (!hit) return;
+        if (hit === 'left' || hit === 'right') {
+          const fixedH = lastGeom.handles?.[hit === 'left' ? 'right' : 'left'], dragH = lastGeom.handles?.[hit];
+          if (!fixedH || !dragH) return;
+          hoverHandle = hit; upperCanvas.classList.add('is-handle-hover');
+          dragState = {
+            mode: hit, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+            fixedT: fixedH.t, fixedLnP: fixedH.lnP, dragT: dragH.t, geom: { ...lastGeom },
+            lockedYBounds: { lnYMin: lastGeom.lnYMin, lnYMax: lastGeom.lnYMax }, lastSaveAt: 0, moved: false
+          };
+          renderDualCharts(model, { lockedYBounds: dragState.lockedYBounds });
+        } else if (hit === 'body') {
+          if (!viewRange) return;
+          panState = { canvas: upperCanvas, pointerId: event.pointerId, isTouch: false, startX: event.clientX, startView: { ...viewRange }, moved: false };
+        } else {
+          const anchorMs = parseIsoDateUtc(model.basePivot.date);
+          const anchorT = Number.isFinite(anchorMs) ? (anchorMs - model.dataset.baseMs) / MS_PER_YEAR : model.basePivot.t;
+          dragState = {
+            mode: viewRange ? 'auto' : 'body', pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+            startView: viewRange ? { ...viewRange } : null, startAnchorDate: model.basePivot.date,
+            startAnchorPrice: Math.exp(model.lnFit(anchorT)), geom: { ...lastGeom },
+            lockedYBounds: { lnYMin: lastGeom.lnYMin, lnYMax: lastGeom.lnYMax }, lastSaveAt: 0, moved: false
+          };
         }
       }
-      return;
-    }
+      try { canvas.setPointerCapture?.(event.pointerId); } catch {}
+    });
 
-    if (state.activeTab === 'COMPARE') return;
-    const model = evaluateSymbol(state.activeTab);
-    const hit = canSyncMouseHover && model
-      ? hitTestChannelHandle(upperCanvas, lastGeom, event.clientX, event.clientY, model)
-      : null;
-    const nextHandle = hit === 'left' || hit === 'right' || hit === 'centerline' ? hit : null;
-    hoverHandle = nextHandle;
-    upperCanvas.classList.toggle('is-handle-hover', Boolean(hoverHandle));
+    canvas.addEventListener('pointermove', event => {
+      if (handleSharedMove(canvas, event)) return;
+      if (isUpper && dragState && event.pointerId === dragState.pointerId) {
+        const dx = event.clientX - dragState.startX, dy = event.clientY - dragState.startY;
+        if (!dragState.moved) {
+          if (dragState.mode === 'auto') {
+            if (Math.hypot(dx, dy) <= 4) return;
+            if (Math.abs(dx) >= Math.abs(dy) && dragState.startView) {
+              panState = { canvas: upperCanvas, pointerId: dragState.pointerId, isTouch: false, startX: dragState.startX, startView: dragState.startView, moved: true };
+              dragState = null; hoverHandle = null;
+              upperCanvas.classList.remove('is-handle-hover'); upperCanvas.classList.add('is-panning');
+              applyViewRange(panChannelView(panState.startView, -dx / lastGeom.plotW, getActiveFullBounds()));
+              return;
+            }
+            dragState.mode = 'body';
+          } else if (dragState.mode === 'body' ? (Math.abs(dy) <= 4 || Math.abs(dy) < Math.abs(dx)) : Math.abs(dy) <= 3) return;
+        }
+        dragState.moved = true; clearHoverState(); upperCanvas.classList.add('is-dragging');
+        const cfg = state.symbols[state.activeTab], model = evaluateSymbol(state.activeTab);
+        if (model) {
+          if (dragState.mode === 'left' || dragState.mode === 'right') {
+            const { slopePct, offsetPct, customAnchor } = computeEndpointRotate(upperCanvas, dragState.geom, model, dragState, event.clientY, cfg.anchorMode);
+            Object.assign(cfg, { slopePct, followHistSlope: false, offsetPct, customAnchor });
+          } else {
+            freezeHistSlope(state.activeTab);
+            const { customAnchor, offsetPct } = computeBodyDragAnchor(dragState.geom, dragState.startY, event.clientY, model, dragState);
+            Object.assign(cfg, { customAnchor, offsetPct });
+          }
+        }
+        if (Date.now() - dragState.lastSaveAt >= 120) { dragState.lastSaveAt = Date.now(); persistState(); }
+        renderAll({ lockedYBounds: dragState.lockedYBounds });
+        return;
+      }
+      if (isUpper && event.pointerType === 'mouse' && state.activeTab !== 'COMPARE' && lastGeom) {
+        const model = evaluateSymbol(state.activeTab);
+        if (updateHandleHover(event.clientX, event.clientY, model).changed) {
+          if (hoverHandle === 'left' || hoverHandle === 'right') clearHoverState();
+          renderDualCharts(model);
+        }
+        if (hoverHandle === 'left' || hoverHandle === 'right') return;
+      }
+      handlePointer(canvas, event.clientX, event.clientY);
+    });
 
-    let clearedCrosshair = false;
-    if (!hit && state.hoverT !== null) {
-      state.hoverT = null;
-      hoverDate = null;
-      tooltipEl.hidden = true;
-      clearedCrosshair = true;
-    }
-    if (wasHandle || prevHover !== hoverHandle || clearedCrosshair) {
-      renderDualCharts(model);
-    }
+    for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(evt, finishDrag);
+    canvas.addEventListener('mouseleave', () => { if ((!isUpper || !dragState) && !panState) clearHover(); });
   }
 
-  upperCanvas.addEventListener('pointerup', finishDrag);
-  upperCanvas.addEventListener('pointercancel', finishDrag);
-  upperCanvas.addEventListener('lostpointercapture', finishDrag);
   globalThis.addEventListener?.('pointerup', event => finishDrag(event));
   globalThis.addEventListener?.('blur', () => finishDrag(null, { force: true }));
   globalThis.addEventListener?.('pagehide', () => finishDrag(null, { force: true }));
   globalThis.addEventListener?.('storage', event => {
     if (event.key === KD_STORAGE_KEY || event.key === null) {
-      kdOptions = loadChannelKDOptions();
-      syncKDFactorInputs();
-      rebuildKDSeriesOnly();
-      if (event.key === KD_STORAGE_KEY) {
-        renderAll();
-        return;
-      }
+      kdOptions = loadChannelKDOptions(); syncKDFactorInputs(); rebuildKDSeriesOnly();
+      if (event.key === KD_STORAGE_KEY) { renderAll(); return; }
     }
     if (event.key !== null && event.key !== STORAGE_KEY) return;
     const prevWindow = state.windowId;
-    const remoteState = event.key === STORAGE_KEY
-      ? parseChannelState(event.newValue)
-      : createDefaultChannelState();
-    state.windowId = remoteState.windowId;
-    state.showOrigLine = remoteState.showOrigLine;
-    state.showPivot = remoteState.showPivot;
-    state.showProjection = remoteState.showProjection;
-    state.showResidual = remoteState.showResidual;
-    state.showKD = remoteState.showKD;
-    state.symbols = remoteState.symbols;
-    if (state.windowId !== prevWindow) {
-      viewRange = null;
-      rebuildDatasets();
-    } else {
-      viewRange = constrainChannelView(viewRange, getActiveFullBounds());
-    }
+    const remote = event.key === STORAGE_KEY ? parseChannelState(event.newValue) : createDefaultChannelState();
+    for (const k of ['windowId', 'showOrigLine', 'showPivot', 'showProjection', 'showResidual', 'showKD', 'symbols']) state[k] = remote[k];
+    if (state.windowId !== prevWindow) { viewRange = null; rebuildDatasets(); }
+    else viewRange = constrainChannelView(viewRange, getActiveFullBounds());
     renderAll();
   });
-  upperCanvas.addEventListener('mouseleave', () => {
-    if (!dragState && !panState) clearHover();
-  });
-
-  for (const subCanvas of [lowerCanvas, kdCanvas].filter(Boolean)) {
-    subCanvas.addEventListener('pointerdown', event => {
-      if (state.activeTab === 'COMPARE' || !lastGeom || !isInsidePlotX(subCanvas, event.clientX)) return;
-      if (event.pointerType === 'touch') {
-        if (activeTouches.size >= 2) return;
-        activeTouches.set(event.pointerId, { id: event.pointerId, canvas: subCanvas, x: event.clientX, y: event.clientY });
-        try { subCanvas.setPointerCapture?.(event.pointerId); } catch {}
-        beginPinchOrTouch(subCanvas);
-        if (activeTouches.size === 1 && !viewRange) {
-          handlePointer(subCanvas, event.clientX, event.clientY);
-        }
-        return;
-      }
-      if ((event.pointerType !== 'mouse' && event.pointerType !== 'pen') || event.button !== 0 || !viewRange) return;
-      panState = {
-        canvas: subCanvas,
-        pointerId: event.pointerId,
-        isTouch: false,
-        startX: event.clientX,
-        startView: { ...viewRange },
-        moved: false
-      };
-      try { subCanvas.setPointerCapture?.(event.pointerId); } catch {}
-    });
-
-    subCanvas.addEventListener('pointermove', event => {
-      if (event.pointerType === 'touch' && activeTouches.has(event.pointerId)) {
-        activeTouches.set(event.pointerId, { id: event.pointerId, canvas: subCanvas, x: event.clientX, y: event.clientY });
-        if (pinchState && pinchState.canvas === subCanvas) {
-          const pts = [...activeTouches.values()].filter(p => p.canvas === subCanvas);
-          if (pts.length >= 2 && lastGeom) {
-            const bounds = getActiveFullBounds();
-            const [a, b] = pts;
-            const rect = subCanvas.getBoundingClientRect();
-            const ratio = Math.max(0, Math.min(1, ((a.x + b.x) / 2 - rect.left - lastGeom.padLeft) / lastGeom.plotW));
-            const dist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
-            const zoomed = zoomChannelView(pinchState.baseView, pinchState.ratio, pinchState.distance / dist, bounds);
-            applyViewRange(zoomed ? panChannelView(zoomed, pinchState.ratio - ratio, bounds) : null);
-            return;
-          }
-        }
-        if (panState && panState.canvas === subCanvas && panState.pointerId === event.pointerId && lastGeom) {
-          const dx = event.clientX - panState.startX;
-          if (!panState.moved && Math.abs(dx) <= 4) return;
-          panState.moved = true;
-          subCanvas.classList.add('is-panning');
-          applyViewRange(panChannelView(panState.startView, -dx / lastGeom.plotW, getActiveFullBounds()));
-          return;
-        }
-        if (!viewRange) handlePointer(subCanvas, event.clientX, event.clientY);
-        return;
-      }
-
-      if (panState && panState.canvas === subCanvas && event.pointerId === panState.pointerId && lastGeom) {
-        const dx = event.clientX - panState.startX;
-        if (!panState.moved && Math.abs(dx) <= 3) return;
-        panState.moved = true;
-        state.hoverT = null;
-        hoverDate = null;
-        tooltipEl.hidden = true;
-        subCanvas.classList.add('is-panning');
-        applyViewRange(panChannelView(panState.startView, -dx / lastGeom.plotW, getActiveFullBounds()));
-        return;
-      }
-
-      handlePointer(subCanvas, event.clientX, event.clientY);
-    });
-
-    subCanvas.addEventListener('pointerup', finishDrag);
-    subCanvas.addEventListener('pointercancel', finishDrag);
-    subCanvas.addEventListener('lostpointercapture', finishDrag);
-    subCanvas.addEventListener('mouseleave', () => {
-      if (!panState) clearHover();
-    });
-  }
 
   let resizeTimer = null;
   globalThis.addEventListener?.('resize', () => {
@@ -2017,200 +1024,91 @@ export function initLogChannelPage() {
   });
 
   const deploymentReady = getDeploymentInfo();
-
-  let customBusy = false;
-  function setCustomBusy(value) {
+  const setCustomBusy = value => {
     customBusy = value;
-    if (symbolSubmitBtn) symbolSubmitBtn.disabled = value;
-    if (customSymbolInput) customSymbolInput.disabled = value;
-    if (customSymbolList) {
-      for (const btn of customSymbolList.querySelectorAll('button')) btn.disabled = value;
-    }
-  }
-
-  function syncCustomSymbols(list) {
-    const nextList = [];
-    for (const raw of Array.isArray(list) ? list : []) {
-      const sym = String(raw || '').trim().toUpperCase();
-      if (isValidChannelSymbol(sym) && !CHANNEL_SYMBOLS.includes(sym) && !nextList.includes(sym)) {
-        nextList.push(sym);
-      }
-    }
-    customSymbols = nextList;
-
-    for (const sym of customSymbols) {
-      if (!state.symbols[sym]) state.symbols[sym] = createDefaultSymbolConfig(sym);
-    }
-    for (const opt of Array.from(symbolSelect.options)) {
-      if (!CHANNEL_SYMBOLS.includes(opt.value) && !customSymbols.includes(opt.value)) {
-        opt.remove();
-      }
-    }
-    for (const sym of customSymbols) {
-      if (!Array.from(symbolSelect.options).some(opt => opt.value === sym)) {
-        symbolSelect.add(new Option(sym, sym));
-      }
-    }
-
-    if (customSymbolList) {
-      customSymbolList.replaceChildren(...customSymbols.map(sym => {
-        const removeBtn = el('button', {
-          type: 'button',
-          textContent: isEn() ? 'Remove' : '删除',
-          'aria-label': isEn() ? `Remove ${sym}` : `删除 ${sym}`,
-          disabled: customBusy
-        });
-        removeBtn.addEventListener('click', () => removeCustomSymbol(sym));
-        return el('li', null, [
-          el('strong', { textContent: sym }),
-          removeBtn
-        ]);
-      }));
-    }
-
-    customSymbolsReady = true;
-    const requestedInitial = pendingInitialSymbol;
-    pendingInitialSymbol = null;
-    if (requestedInitial && getAllSymbols().includes(requestedInitial) && state.activeTab === requestedInitial) {
-      symbolSelect.value = state.activeTab;
-    } else if (!getAllSymbols().includes(state.activeTab)) {
-      selectSymbol(CHANNEL_SYMBOLS[0]);
-    } else {
-      symbolSelect.value = state.activeTab;
-    }
-  }
-
-  async function requestCustomSymbols(method, symbol, fallbackError) {
-    const response = await fetch('./api/symbols', {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ symbol })
-    });
-    if (response.status === 405) {
-      throw Error(isEn()
-        ? 'Local server has not restarted yet. Stop the old server, re-run start.cmd, and refresh.'
-        : '本地服务尚未更新，请停止旧服务并重新运行 start.cmd，再刷新页面后重试');
-    }
-    let result = null;
-    try {
-      result = await response.json();
-    } catch {
-      result = null;
-    }
-    if (!response.ok) throw Error(result?.error || fallbackError);
-    if (!result || !Array.isArray(result.symbols) || (method === 'POST' && !result.symbol)) {
-      throw Error(fallbackError);
-    }
-    return result;
-  }
-
-  let snapshotLoadId = 0;
-
-  async function removeCustomSymbol(sym) {
+    for (const n of [$('symbol-submit'), $('custom-symbol')]) if (n) n.disabled = value;
+    for (const b of $('custom-symbol-list')?.querySelectorAll('button') || []) b.disabled = value;
+  };
+  const withCustomBusy = async (waitText, fn) => {
     if (customBusy) return;
     setCustomBusy(true);
-    if (symbolMessage) symbolMessage.textContent = isEn() ? `Removing ${sym}…` : `正在删除 ${sym}…`;
-    try {
-      const result = await requestCustomSymbols('DELETE', sym, isEn() ? 'Failed to remove ticker. Please try again later.' : '删除失败，请稍后重试');
-      snapshotLoadId += 1;
-      rawSnapshots.delete(sym);
-      datasets.delete(sym);
-      kdSeriesMap.delete(sym);
-      loadErrors.delete(sym);
-      syncCustomSymbols(result.symbols);
-      rebuildDatasets();
-      renderAll();
-      void loadHealth();
-      if (symbolMessage) symbolMessage.textContent = isEn() ? `${sym} removed` : `${sym} 已删除`;
-    } catch (error) {
-      if (symbolMessage) symbolMessage.textContent = error.message;
-    } finally {
-      setCustomBusy(false);
-    }
+    if ($('symbol-message')) $('symbol-message').textContent = waitText;
+    try { await fn(); } catch (err) { if ($('symbol-message')) $('symbol-message').textContent = err.message; } finally { setCustomBusy(false); }
+  };
+
+  function syncCustomSymbols(list) {
+    customSymbols = [...new Set((Array.isArray(list) ? list : []).map(r => String(r || '').trim().toUpperCase()).filter(s => isValidChannelSymbol(s) && !CHANNEL_SYMBOLS.includes(s)))];
+    for (const sym of customSymbols) if (!state.symbols[sym]) state.symbols[sym] = createDefaultSymbolConfig(sym);
+    for (const opt of Array.from(symbolSelect.options)) if (!CHANNEL_SYMBOLS.includes(opt.value) && !customSymbols.includes(opt.value)) opt.remove();
+    for (const sym of customSymbols) if (!Array.from(symbolSelect.options).some(o => o.value === sym)) symbolSelect.add(new Option(sym, sym));
+
+    $('custom-symbol-list')?.replaceChildren(...customSymbols.map(sym => {
+      const btn = el('button', { type: 'button', text: bi('删除', 'Remove'), 'aria-label': bi(`删除 ${sym}`, `Remove ${sym}`), disabled: customBusy });
+      btn.addEventListener('click', () => removeCustomSymbol(sym));
+      return el('li', null, el('strong', { text: sym }), btn);
+    }));
+
+    customSymbolsReady = true;
+    const requestedInitial = pendingInitialSymbol; pendingInitialSymbol = null;
+    if (requestedInitial && getAllSymbols().includes(requestedInitial) && state.activeTab === requestedInitial) symbolSelect.value = state.activeTab;
+    else if (!getAllSymbols().includes(state.activeTab)) selectSymbol(CHANNEL_SYMBOLS[0]);
+    else symbolSelect.value = state.activeTab;
   }
+
+  const removeCustomSymbol = sym => withCustomBusy(bi(`正在删除 ${sym}…`, `Removing ${sym}…`), async () => {
+    const result = await requestCustomSymbols('DELETE', sym, bi('删除失败，请稍后重试', 'Failed to remove ticker. Please try again later.'));
+    snapshotLoadId += 1;
+    for (const map of [rawSnapshots, datasets, kdSeriesMap, loadErrors]) map.delete(sym);
+    syncCustomSymbols(result.symbols); rebuildDatasets(); renderAll(); void loadHealth();
+    if ($('symbol-message')) $('symbol-message').textContent = bi(`${sym} 已删除`, `${sym} removed`);
+  });
 
   async function loadCustomSymbolsList(loadId) {
     try {
-      const response = await fetch('./data/custom-symbols.json', { cache: 'no-store' });
-      if (loadId !== undefined && loadId !== snapshotLoadId) return;
-      if (response.ok) {
-        const list = await response.json();
-        if (loadId !== undefined && loadId !== snapshotLoadId) return;
-        syncCustomSymbols(list);
-      } else if (response.status === 404) {
-        syncCustomSymbols([]);
-      } else {
-        throw Error(isEn() ? 'Unable to load ticker list' : '无法读取标的列表');
-      }
+      const res = await fetch('./data/custom-symbols.json', { cache: 'no-store' });
+      if (loadId !== snapshotLoadId) return;
+      if (res.ok) { const list = await res.json(); if (loadId === snapshotLoadId) syncCustomSymbols(list); }
+      else if (res.status === 404) syncCustomSymbols([]);
+      else throw Error(bi('无法读取标的列表', 'Unable to load ticker list'));
     } catch {
-      if (loadId !== undefined && loadId !== snapshotLoadId) return;
-      customSymbolsReady = true;
-      pendingInitialSymbol = null;
-      if (!getAllSymbols().includes(state.activeTab)) {
-        selectSymbol(CHANNEL_SYMBOLS[0]);
-      }
-      if (symbolMessage) {
-        symbolMessage.textContent = isEn()
-          ? 'Failed to load custom ticker list. Please refresh the page.'
-          : '自定义标的列表读取失败，请刷新页面后重试。';
-      }
+      if (loadId !== snapshotLoadId) return;
+      customSymbolsReady = true; pendingInitialSymbol = null;
+      if (!getAllSymbols().includes(state.activeTab)) selectSymbol(CHANNEL_SYMBOLS[0]);
+      if ($('symbol-message')) $('symbol-message').textContent = bi('自定义标的列表读取失败，请刷新页面后重试。', 'Failed to load custom ticker list. Please refresh the page.');
     }
   }
 
-  if (symbolDialog) {
-    enableDialogLightDismiss(symbolDialog);
-    bindDialogExitFallback(symbolDialog);
-  }
+  if ($('symbol-dialog')) { enableDialogLightDismiss($('symbol-dialog')); bindDialogExitFallback($('symbol-dialog')); }
 
-  deploymentReady.then(async info => {
-    const mode = info.mode;
-    const localTitle = isEn() ? 'Refresh data' : '更新数据';
-    const hostedTitle = isEn() ? 'Data refresh is only available in local mode' : '仅本地部署可更新数据';
-    if (refreshBtn) {
-      refreshBtn.disabled = mode !== 'local';
-      refreshBtn.title = mode === 'local' ? localTitle : hostedTitle;
-    }
-    if (refreshHint) {
-      refreshHint.title = mode === 'local' ? localTitle : hostedTitle;
-      refreshHint.tabIndex = mode === 'local' ? -1 : 0;
-    }
-    if (mode === 'local' && btnAddSymbol) {
-      btnAddSymbol.disabled = false;
-      addSymbolHint?.removeAttribute('title');
-      addSymbolHint?.removeAttribute('tabindex');
-      btnAddSymbol.addEventListener('click', () => symbolDialog?.showModal?.());
-      symbolForm?.addEventListener('submit', async event => {
+  deploymentReady.then(info => {
+    const local = info.mode === 'local', title = local ? bi('更新数据', 'Refresh data') : bi('仅本地部署可更新数据', 'Data refresh is only available in local mode');
+    if (refreshBtn) { refreshBtn.disabled = !local; refreshBtn.title = title; }
+    if (refreshHint) { refreshHint.title = title; refreshHint.tabIndex = local ? -1 : 0; }
+    const btnAdd = $('add-symbol');
+    if (local && btnAdd) {
+      btnAdd.disabled = false;
+      $('add-symbol-hint')?.removeAttribute('title'); $('add-symbol-hint')?.removeAttribute('tabindex');
+      btnAdd.addEventListener('click', () => $('symbol-dialog')?.showModal?.());
+      $('symbol-form')?.addEventListener('submit', async event => {
         event.preventDefault();
-        if (customBusy || !customSymbolInput) return;
-        const sym = customSymbolInput.value.trim().toUpperCase();
-        customSymbolInput.value = sym;
+        const input = $('custom-symbol');
+        if (customBusy || !input) return;
+        const sym = input.value.trim().toUpperCase();
+        input.value = sym;
         if (getAllSymbols().includes(sym)) {
-          if (symbolMessage) symbolMessage.textContent = isEn() ? `${sym} is already in the list` : `${sym} 已在标的列表中`;
+          if ($('symbol-message')) $('symbol-message').textContent = bi(`${sym} 已在标的列表中`, `${sym} is already in the list`);
           return;
         }
-        setCustomBusy(true);
-        if (symbolMessage) symbolMessage.textContent = isEn() ? `Fetching full history for ${sym}, please wait…` : `正在获取 ${sym} 完整历史行情，请稍候…`;
-        try {
-          const result = await requestCustomSymbols('POST', sym, isEn() ? 'Failed to add ticker. Please try again later.' : '添加失败，请稍后重试');
+        await withCustomBusy(bi(`正在获取 ${sym} 完整历史行情，请稍候…`, `Fetching full history for ${sym}, please wait…`), async () => {
+          const result = await requestCustomSymbols('POST', sym, bi('添加失败，请稍后重试', 'Failed to add ticker. Please try again later.'));
           snapshotLoadId += 1;
           syncCustomSymbols(result.symbols);
-          try {
-            const snap = await loadMarketSnapshot(result.symbol);
-            rawSnapshots.set(result.symbol, snap);
-            loadErrors.delete(result.symbol);
-          } catch (snapErr) {
-            loadErrors.set(result.symbol, snapErr?.message || (isEn() ? 'Load failed' : '读取失败'));
-          }
-          rebuildDatasets();
-          selectSymbol(result.symbol);
-          void loadHealth();
-          customSymbolInput.value = '';
-          if (symbolMessage) symbolMessage.textContent = isEn() ? `${result.symbol} added` : `${result.symbol} 已添加`;
-        } catch (error) {
-          if (symbolMessage) symbolMessage.textContent = error.message;
-        } finally {
-          setCustomBusy(false);
-        }
+          try { rawSnapshots.set(result.symbol, await loadMarketSnapshot(result.symbol)); loadErrors.delete(result.symbol); }
+          catch (err) { loadErrors.set(result.symbol, err?.message || bi('读取失败', 'Load failed')); }
+          rebuildDatasets(); selectSymbol(result.symbol); void loadHealth();
+          input.value = '';
+          if ($('symbol-message')) $('symbol-message').textContent = bi(`${result.symbol} 已添加`, `${result.symbol} added`);
+        });
       });
     }
     void appUpdates.checkForUpdate(info);
@@ -2223,9 +1121,7 @@ export function initLogChannelPage() {
       statusEl.textContent = healthSummary(health, Date.now(), { locale: getLocale() });
       return health;
     } catch {
-      statusEl.textContent = isEn()
-        ? 'Unable to check data freshness status. Please verify chart dates manually.'
-        : '无法检查数据更新状态，请核对各图的数据日期。';
+      statusEl.textContent = bi('无法检查数据更新状态，请核对各图的数据日期。', 'Unable to check data freshness status. Please verify chart dates manually.');
       return null;
     }
   }
@@ -2235,34 +1131,19 @@ export function initLogChannelPage() {
     if (mode !== 'local' || refreshBtn.disabled) return;
     refreshBtn.disabled = true;
     const srSpan = refreshBtn.querySelector('span');
-    if (srSpan) srSpan.textContent = isEn() ? 'Checking…' : '检查中…';
+    if (srSpan) srSpan.textContent = bi('检查中…', 'Checking…');
     try {
-      if (statusEl) {
-        statusEl.textContent = isEn()
-          ? 'Syncing sentiment index and ETF market data…'
-          : '正在同步情绪指数与 ETF 行情…';
-      }
-      let refreshError = null;
-      let refreshResult = null;
-      try {
-        refreshResult = await requestSourceRefresh();
-      } catch (error) {
-        refreshError = error;
-      } finally {
-        await loadAllSnapshots();
-      }
+      if (statusEl) statusEl.textContent = bi('正在同步情绪指数与 ETF 行情…', 'Syncing sentiment index and ETF market data…');
+      let refreshError = null, refreshResult = null;
+      try { refreshResult = await requestSourceRefresh(); } catch (err) { refreshError = err; } finally { await loadAllSnapshots(); }
       if (refreshError) throw refreshError;
       const health = await loadHealth();
-      if (refreshResult?.errors?.length && !health?.funds && statusEl && !isEn()) {
-        statusEl.textContent += '\n' + refreshResult.errors.join('；');
-      }
+      if (refreshResult?.errors?.length && !health?.funds && statusEl && !bi(false, true)) statusEl.textContent += '\n' + refreshResult.errors.join('；');
     } catch (error) {
-      if (statusEl) {
-        statusEl.textContent = error.message || (isEn() ? 'Refresh failed. Local data preserved.' : '检查失败，已保留本地数据。');
-      }
+      if (statusEl) statusEl.textContent = error.message || bi('检查失败，已保留本地数据。', 'Refresh failed. Local data preserved.');
     } finally {
       refreshBtn.disabled = false;
-      if (srSpan) srSpan.textContent = isEn() ? 'Refresh data' : '更新数据';
+      if (srSpan) srSpan.textContent = bi('更新数据', 'Refresh data');
     }
   });
 
@@ -2270,62 +1151,33 @@ export function initLogChannelPage() {
     const loadId = ++snapshotLoadId;
     const { mode } = await deploymentReady;
     if (loadId !== snapshotLoadId) return;
-    if (mode === 'local') {
-      await loadCustomSymbolsList(loadId);
-      if (loadId !== snapshotLoadId) return;
-    } else if (!customSymbolsReady) {
-      customSymbolsReady = true;
-      pendingInitialSymbol = null;
+    if (mode === 'local') { await loadCustomSymbolsList(loadId); if (loadId !== snapshotLoadId) return; }
+    else if (!customSymbolsReady) {
+      customSymbolsReady = true; pendingInitialSymbol = null;
       if (!getAllSymbols().includes(state.activeTab)) {
-        state.activeTab = CHANNEL_SYMBOLS[0];
-        symbolSelect.value = state.activeTab;
-        syncQuerySymbol(state.activeTab);
-        persistState();
+        state.activeTab = CHANNEL_SYMBOLS[0]; symbolSelect.value = state.activeTab; syncQuerySymbol(state.activeTab); persistState();
       }
     }
     const allSyms = getAllSymbols();
-    const results = await Promise.allSettled(
-      allSyms.map(async sym => {
-        const snapshot = await loadMarketSnapshot(sym);
-        return { sym, snapshot };
-      })
-    );
+    const results = await Promise.allSettled(allSyms.map(async sym => ({ sym, snapshot: await loadMarketSnapshot(sym) })));
     if (loadId !== snapshotLoadId) return;
     results.forEach((result, idx) => {
       const sym = allSyms[idx];
-      if (result.status === 'fulfilled') {
-        rawSnapshots.set(sym, result.value.snapshot);
-        loadErrors.delete(sym);
-      } else {
-        loadErrors.set(sym, result.reason?.message || (isEn() ? 'Load failed' : '读取失败'));
-      }
+      if (result.status === 'fulfilled') { rawSnapshots.set(sym, result.value.snapshot); loadErrors.delete(sym); }
+      else loadErrors.set(sym, result.reason?.message || bi('读取失败', 'Load failed'));
     });
     lastResumeCheck = Date.now();
-    rebuildDatasets();
-    renderAll();
-    if (openCompareOnReady) {
-      openCompareOnReady = false;
-      openCompareDialog();
-    }
+    rebuildDatasets(); renderAll();
+    if (openCompareOnReady) { openCompareOnReady = false; openCompareDialog(); }
   }
 
   document.addEventListener?.('visibilitychange', async () => {
     if (document.visibilityState !== 'visible' || resumeChecking || !initialSettled) return;
     if (globalThis.navigator?.onLine === false || Date.now() - lastResumeCheck < 60000) return;
-    resumeChecking = true;
-    lastResumeCheck = Date.now();
-    try {
-      await Promise.all([loadAllSnapshots(), loadHealth(), appUpdates.checkForUpdate()]);
-    } finally {
-      resumeChecking = false;
-    }
+    resumeChecking = true; lastResumeCheck = Date.now();
+    try { await Promise.all([loadAllSnapshots(), loadHealth(), appUpdates.checkForUpdate()]); } finally { resumeChecking = false; }
   });
 
-  syncKDFactorInputs();
-  renderAll();
-  void loadHealth();
-  void loadAllSnapshots().finally(() => {
-    initialSettled = true;
-    if (!lastResumeCheck) lastResumeCheck = Date.now();
-  });
+  syncKDFactorInputs(); renderAll(); void loadHealth();
+  void loadAllSnapshots().finally(() => { initialSettled = true; if (!lastResumeCheck) lastResumeCheck = Date.now(); });
 }

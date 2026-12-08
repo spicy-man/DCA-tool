@@ -8,15 +8,11 @@ import { isStatusComplete, isSourceHealthy } from '../public/js/domain/data-heal
 const BUILTIN_SYMBOL_FILES = new Set(SYMBOLS.map(s => s.toLowerCase() + '.json'));
 const BUILTIN_FUND_FILES = new Set(Object.values(FUND_GROUPS).map(g => g.snapshotFile));
 const BUILTIN_STATUS_SYMBOLS = new Set(['Fear & Greed', ...SYMBOLS]);
+const ts = value => Date.parse(value || '') || 0;
+const sameDir = (dataDir, baseDataDir) => !baseDataDir || path.resolve(baseDataDir) === path.resolve(dataDir);
 
 export function isBuiltinDataFile(fileName) {
-  return fileName === 'fear-greed.csv' ||
-    BUILTIN_SYMBOL_FILES.has(fileName) ||
-    BUILTIN_FUND_FILES.has(fileName);
-}
-
-function sameDir(dataDir, baseDataDir) {
-  return !baseDataDir || path.resolve(baseDataDir) === path.resolve(dataDir);
+  return fileName === 'fear-greed.csv' || BUILTIN_SYMBOL_FILES.has(fileName) || BUILTIN_FUND_FILES.has(fileName);
 }
 
 function parseJsonSafe(text) {
@@ -40,46 +36,33 @@ function parseCsvSafe(text) {
 }
 
 function shouldPreferBaseSentiment(localText, baseText) {
-  const localRows = parseCsvSafe(localText);
-  const baseRows = parseCsvSafe(baseText);
+  const localRows = parseCsvSafe(localText), baseRows = parseCsvSafe(baseText);
   if (!baseRows) return false;
   if (!localRows) return true;
-  const localDate = localRows.at(-1).date;
-  const baseDate = baseRows.at(-1).date;
+  const localDate = localRows.at(-1).date, baseDate = baseRows.at(-1).date;
   return baseDate > localDate || (baseDate === localDate && baseRows.length > localRows.length);
 }
 
 function shouldPreferBaseMarket(localText, baseText) {
-  const local = parseJsonSafe(localText);
-  const base = parseJsonSafe(baseText);
+  const local = parseJsonSafe(localText), base = parseJsonSafe(baseText);
   if (!base?.rows?.length) return false;
   if (!local?.rows?.length) return true;
-  const localDate = local.anchorDate || '';
-  const baseDate = base.anchorDate || '';
+  const localDate = local.anchorDate || '', baseDate = base.anchorDate || '';
   return baseDate > localDate || (baseDate === localDate && base.rows.length > local.rows.length);
 }
 
-function latestTimestamp(obj) {
-  return Math.max(
-    Date.parse(obj?.checkedAt || '') || 0,
-    Date.parse(obj?.lastAttemptAt || '') || 0
-  );
-}
-
 function preferBaseByCheckState(local, base) {
-  const localChecked = Date.parse(local?.checkedAt || '') || 0;
-  const baseChecked = Date.parse(base?.checkedAt || '') || 0;
+  const localChecked = ts(local?.checkedAt), baseChecked = ts(base?.checkedAt);
   if (baseChecked !== localChecked) return baseChecked > localChecked;
   if (base?.ok === false && local?.ok !== false) return false;
-  const localTime = latestTimestamp(local);
-  const baseTime = latestTimestamp(base);
+  const localTime = Math.max(localChecked, ts(local?.lastAttemptAt));
+  const baseTime = Math.max(baseChecked, ts(base?.lastAttemptAt));
   if (baseTime !== localTime) return baseTime > localTime;
   return base?.ok !== false && local?.ok === false;
 }
 
 function shouldPreferBaseFunds(localText, baseText) {
-  const local = parseJsonSafe(localText);
-  const base = parseJsonSafe(baseText);
+  const local = parseJsonSafe(localText), base = parseJsonSafe(baseText);
   if (!base || !Array.isArray(base.rows)) return false;
   if (!local || !Array.isArray(local.rows)) return true;
   if (base.rows.length && !local.rows.length) return true;
@@ -105,26 +88,17 @@ export async function readBuiltinDataJson(dataDir, baseDataDir, fileName) {
 function pickStatusResult(localResult, baseResult) {
   if (!localResult) return baseResult;
   if (!baseResult) return localResult;
-  const localDate = localResult.date || '';
-  const baseDate = baseResult.date || '';
+  const localDate = localResult.date || '', baseDate = baseResult.date || '';
   if (baseDate !== localDate) return baseDate > localDate ? baseResult : localResult;
-  const localTime = Date.parse(localResult.checkedAt || '') || 0;
-  const baseTime = Date.parse(baseResult.checkedAt || '') || 0;
+  const localTime = ts(localResult.checkedAt), baseTime = ts(baseResult.checkedAt);
   if (baseTime !== localTime) return baseTime > localTime ? baseResult : localResult;
   return baseResult.ok !== false && localResult.ok === false ? baseResult : localResult;
 }
 
 function maxTimestamp(a, b) {
-  const timeA = Date.parse(a || '') || 0;
-  const timeB = Date.parse(b || '') || 0;
+  const timeA = ts(a), timeB = ts(b);
   if (!timeA && !timeB) return a || b || null;
   return timeB > timeA ? b : a;
-}
-
-function pickFundsStatus(localFunds, baseFunds) {
-  if (!localFunds) return baseFunds;
-  if (!baseFunds) return localFunds;
-  return preferBaseByCheckState(localFunds, baseFunds) ? baseFunds : localFunds;
 }
 
 export function syncRequestedComplete(status) {
@@ -157,16 +131,16 @@ export async function readMergedStatus(dataDir, baseDataDir, customSymbols) {
   }
   if (expectedDate) {
     for (const result of results) {
-      if (result.date != null) {
-        result.fresh = result.date >= expectedDate && !result.missingDates?.length;
-      }
+      if (result.date != null) result.fresh = result.date >= expectedDate && !result.missingDates?.length;
     }
   }
 
   const effectiveCustom = Array.isArray(customSymbols)
     ? customSymbols
     : results.filter(r => !BUILTIN_STATUS_SYMBOLS.has(r.symbol)).map(r => r.symbol);
-  const funds = pickFundsStatus(localStatus?.funds, baseStatus?.funds);
+  const funds = !localStatus?.funds ? baseStatus?.funds
+    : !baseStatus?.funds ? localStatus.funds
+      : preferBaseByCheckState(localStatus.funds, baseStatus.funds) ? baseStatus.funds : localStatus.funds;
   const hasRequested = Array.isArray(localStatus?.requestedSources) || Array.isArray(baseStatus?.requestedSources);
   const requestedSources = hasRequested
     ? [...new Set([

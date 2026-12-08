@@ -1,44 +1,24 @@
 let reset = () => {};
-
-export function resetPlanEstimateHelp() { reset(); }
+export const resetPlanEstimateHelp = () => reset();
 
 export function initPlanEstimateHelp() {
-  const help = document.getElementById('next-plan-help');
-  const button = document.getElementById('next-plan-help-trigger');
-  const note = document.getElementById('next-plan-estimate-note');
-  let hovered = false;
-  let focused = false;
-  let pinned = false;
-  let dismissed = false;
+  const help = document.getElementById('next-plan-help'), button = document.getElementById('next-plan-help-trigger'), note = document.getElementById('next-plan-estimate-note');
+  let hovered = false, focused = false, pinned = false, dismissed = false;
 
   function position() {
-    const rect = button.getBoundingClientRect();
-    const viewportWidth = document.documentElement.clientWidth;
-    const viewportHeight = document.documentElement.clientHeight;
-    const margin = 12;
-    const gap = 8;
-    const rightLeft = rect.right + gap;
-    const rightSpace = viewportWidth - rightLeft - margin;
-
+    const rect = button.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    const margin = 12, gap = 8, rightLeft = rect.right + gap, rightSpace = vw - rightLeft - margin;
+    const clampTop = t => Math.max(gap, Math.min(t, vh - note.offsetHeight - gap)) + 'px';
     if (rightSpace >= 200) {
-      note.style.left = rightLeft + 'px';
-      note.style.maxWidth = rightSpace + 'px';
-      note.style.top = Math.max(gap, Math.min(rect.top + rect.height / 2 - note.offsetHeight / 2, viewportHeight - note.offsetHeight - gap)) + 'px';
+      note.style.left = rightLeft + 'px'; note.style.maxWidth = rightSpace + 'px';
+      note.style.top = clampTop(rect.top + rect.height / 2 - note.offsetHeight / 2);
       return;
     }
-
-    const maxWidth = Math.max(0, viewportWidth - margin * 2);
-    note.style.maxWidth = maxWidth + 'px';
-    const noteWidth = Math.min(note.offsetWidth, maxWidth);
-    const left = Math.max(margin, Math.min(rect.left, viewportWidth - noteWidth - margin));
-    note.style.left = left + 'px';
-
-    const belowTop = rect.bottom + gap;
-    const aboveTop = rect.top - note.offsetHeight - gap;
-    const top = belowTop + note.offsetHeight <= viewportHeight - gap || aboveTop < gap
-      ? Math.max(gap, Math.min(belowTop, viewportHeight - note.offsetHeight - gap))
-      : aboveTop;
-    note.style.top = top + 'px';
+    const maxW = Math.max(0, vw - margin * 2);
+    note.style.maxWidth = maxW + 'px';
+    note.style.left = Math.max(margin, Math.min(rect.left, vw - Math.min(note.offsetWidth, maxW) - margin)) + 'px';
+    const below = rect.bottom + gap, above = rect.top - note.offsetHeight - gap;
+    note.style.top = below + note.offsetHeight <= vh - gap || above < gap ? clampTop(below) : above + 'px';
   }
 
   function update() {
@@ -48,41 +28,14 @@ export function initPlanEstimateHelp() {
     if (visible) position();
   }
 
-  reset = () => {
-    hovered = focused = pinned = false;
-    dismissed = true;
-    update();
-  };
-  help.addEventListener('pointerenter', event => {
-    if (event.pointerType !== 'mouse') return;
-    hovered = true;
-    dismissed = false;
-    update();
-  });
-  help.addEventListener('pointerleave', () => {
-    hovered = false;
-    update();
-  });
-  button.addEventListener('focus', () => {
-    focused = button.matches(':focus-visible');
-    dismissed = false;
-    update();
-  });
-  button.addEventListener('blur', () => {
-    focused = pinned = false;
-    update();
-  });
-  button.addEventListener('click', () => {
-    pinned = !pinned;
-    dismissed = !pinned;
-    update();
-  });
-  document.addEventListener('pointerdown', event => {
-    if (!help.contains(event.target)) reset();
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') reset();
-  });
+  reset = () => { hovered = focused = pinned = false; dismissed = true; update(); };
+  help.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { hovered = true; dismissed = false; update(); } });
+  help.addEventListener('pointerleave', () => { hovered = false; update(); });
+  button.addEventListener('focus', () => { focused = button.matches(':focus-visible'); dismissed = false; update(); });
+  button.addEventListener('blur', () => { focused = pinned = false; update(); });
+  button.addEventListener('click', () => { pinned = !pinned; dismissed = !pinned; update(); });
+  document.addEventListener('pointerdown', e => { if (!help.contains(e.target)) reset(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') reset(); });
   window.addEventListener('resize', () => { if (!note.hidden) position(); });
   window.addEventListener('scroll', () => { if (!note.hidden) position(); }, true);
 }
