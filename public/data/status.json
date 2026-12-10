@@ -1,23 +1,28 @@
 {
   "version": 1,
-  "checkedAt": "2026-12-10T00:16:48.667Z",
+  "checkedAt": "2026-12-10T09:29:50.331Z",
   "expectedDate": "2026-12-09",
   "requestedSources": [
-    "Fear & Greed"
+    "Fear & Greed",
+    "SPY",
+    "QQQ",
+    "VGT",
+    "SMH",
+    "BRK-B"
   ],
   "requestedComplete": true,
   "complete": true,
   "results": [
     {
       "symbol": "Fear & Greed",
-      "date": "2026-12-09",
-      "count": 4008,
+      "date": "2026-12-10",
+      "count": 4009,
       "source": "CNN",
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-12-09",
-      "checkedAt": "2026-12-10T00:16:48.667Z",
-      "lastSuccessAt": "2026-12-10T00:16:48.667Z"
+      "checkedAt": "2026-12-10T09:29:50.331Z",
+      "lastSuccessAt": "2026-12-10T09:29:50.331Z"
     },
     {
       "symbol": "SPY",
@@ -27,8 +32,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-12-09",
-      "checkedAt": "2026-12-09T22:32:25.636Z",
-      "lastSuccessAt": "2026-12-09T22:32:25.636Z"
+      "checkedAt": "2026-12-10T09:29:50.331Z",
+      "lastSuccessAt": "2026-12-10T09:29:50.331Z"
     },
     {
       "symbol": "QQQ",
@@ -38,8 +43,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-12-09",
-      "checkedAt": "2026-12-09T22:32:25.636Z",
-      "lastSuccessAt": "2026-12-09T22:32:25.636Z"
+      "checkedAt": "2026-12-10T09:29:50.331Z",
+      "lastSuccessAt": "2026-12-10T09:29:50.331Z"
     },
     {
       "symbol": "VGT",
@@ -49,8 +54,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-12-09",
-      "checkedAt": "2026-12-09T22:32:25.636Z",
-      "lastSuccessAt": "2026-12-09T22:32:25.636Z"
+      "checkedAt": "2026-12-10T09:29:50.331Z",
+      "lastSuccessAt": "2026-12-10T09:29:50.331Z"
     },
     {
       "symbol": "SMH",
@@ -60,8 +65,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-12-09",
-      "checkedAt": "2026-12-09T22:32:25.636Z",
-      "lastSuccessAt": "2026-12-09T22:32:25.636Z"
+      "checkedAt": "2026-12-10T09:29:50.331Z",
+      "lastSuccessAt": "2026-12-10T09:29:50.331Z"
     },
     {
       "symbol": "BRK-B",
@@ -71,8 +76,8 @@
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-12-09",
-      "checkedAt": "2026-12-09T22:32:25.636Z",
-      "lastSuccessAt": "2026-12-09T22:32:25.636Z"
+      "checkedAt": "2026-12-10T09:29:50.331Z",
+      "lastSuccessAt": "2026-12-10T09:29:50.331Z"
     }
   ]
 }
