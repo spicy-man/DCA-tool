@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checkedAt": "2026-12-11T02:48:57.989Z",
+  "checkedAt": "2026-12-11T07:37:23.340Z",
   "expectedDate": "2026-12-10",
   "requestedSources": [
     "Fear & Greed"
@@ -10,14 +10,14 @@
   "results": [
     {
       "symbol": "Fear & Greed",
-      "date": "2026-12-10",
-      "count": 4009,
+      "date": "2026-12-11",
+      "count": 4010,
       "source": "CNN",
       "ok": true,
       "fresh": true,
       "expectedDate": "2026-12-10",
-      "checkedAt": "2026-12-11T02:48:57.989Z",
-      "lastSuccessAt": "2026-12-11T02:48:57.989Z"
+      "checkedAt": "2026-12-11T07:37:23.340Z",
+      "lastSuccessAt": "2026-12-11T07:37:23.340Z"
     },
     {
       "symbol": "SPY",
