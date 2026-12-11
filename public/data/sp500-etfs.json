@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "source": "东方财富 / 天天基金",
-  "quoteSource": "东方财富",
-  "checkedAt": "2026-12-10T15:20:28.992Z",
-  "lastAttemptAt": "2026-12-10T15:20:28.992Z",
+  "source": "腾讯财经 / 天天基金",
+  "quoteSource": "腾讯财经",
+  "checkedAt": "2026-12-11T00:18:33.458Z",
+  "lastAttemptAt": "2026-12-11T00:18:33.458Z",
   "ok": true,
   "rows": [
     {
@@ -14,13 +14,13 @@
       "iopv": 2.3021,
       "premium": 10.59467442769646,
       "amount": 103106599,
-      "shares": 10684638720,
+      "shares": 10684638600,
       "quoteDate": "2026-12-10",
-      "quoteTime": "2026-12-10T08:11:38.000Z",
+      "quoteTime": "2026-12-10T08:14:40.000Z",
       "netAssets": 25181000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.8,
-      "profileCheckedAt": "2026-12-10T15:20:28.992Z"
+      "profileCheckedAt": "2026-12-11T00:18:33.458Z"
     },
     {
       "code": "513650",
@@ -30,13 +30,13 @@
       "iopv": 1.7548,
       "premium": 8.901299293366783,
       "amount": 286201061,
-      "shares": 5451734016,
+      "shares": 5461734000,
       "quoteDate": "2026-12-10",
-      "quoteTime": "2026-12-10T08:11:46.000Z",
+      "quoteTime": "2026-12-10T08:14:46.000Z",
       "netAssets": 8711000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-10T15:20:28.992Z"
+      "profileCheckedAt": "2026-12-11T00:18:33.458Z"
     },
     {
       "code": "159612",
@@ -45,14 +45,14 @@
       "change": 0.3,
       "iopv": 1.8058,
       "premium": 9.702071104219744,
-      "amount": 19864521.531,
-      "shares": 510898656,
+      "amount": 19864522,
+      "shares": 510898651,
       "quoteDate": "2026-12-10",
-      "quoteTime": "2026-12-10T07:34:03.000Z",
+      "quoteTime": "2026-12-10T08:14:45.000Z",
       "netAssets": 977999999.9999999,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-10T15:20:28.992Z"
+      "profileCheckedAt": "2026-12-11T00:18:33.458Z"
     },
     {
       "code": "159655",
@@ -61,14 +61,14 @@
       "change": 1.78,
       "iopv": 1.7651,
       "premium": 10.362019149056723,
-      "amount": 117795086.4,
-      "shares": 2312143040,
+      "amount": 117795085.99999999,
+      "shares": 2312143045,
       "quoteDate": "2026-12-10",
-      "quoteTime": "2026-12-10T07:34:24.000Z",
+      "quoteTime": "2026-12-10T08:14:30.000Z",
       "netAssets": 4171000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-10T15:20:28.992Z"
+      "profileCheckedAt": "2026-12-11T00:18:33.458Z"
     }
   ],
   "performance": {
@@ -76,15 +76,15 @@
     "ok": true,
     "complete": true,
     "endDate": "2026-12-09",
-    "checkedAt": "2026-12-10T15:20:28.992Z",
-    "lastAttemptAt": "2026-12-10T15:20:28.992Z",
+    "checkedAt": "2026-12-11T00:18:33.458Z",
+    "lastAttemptAt": "2026-12-11T00:18:33.458Z",
     "source": "Yahoo Finance",
     "currency": "native",
     "benchmark": {
       "code": "SPY",
       "currency": "USD",
-      "price": 724.75,
-      "quoteDate": "2026-12-09",
+      "price": 703.5,
+      "quoteDate": "2026-12-10",
       "periods": {
         "1": {
           "status": "ok",
@@ -98,14 +98,14 @@
           "years": 3,
           "startDate": "2023-12-08",
           "endDate": "2026-12-09",
-          "return": 63.298967257428714
+          "return": 63.29897848610979
         },
         "5": {
           "status": "ok",
           "years": 5,
           "startDate": "2021-12-09",
           "endDate": "2026-12-09",
-          "return": 66.15909725053895
+          "return": 66.15910887599823
         }
       }
     },
