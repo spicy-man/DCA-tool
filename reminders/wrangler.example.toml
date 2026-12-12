@@ -1,0 +1,18 @@
+name = "dca-reminders"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[vars]
+SITE_URL = "https://YOUR-NAME.github.io/DCA-tool/"
+API_URL = "https://dca-reminders.YOUR-ACCOUNT.workers.dev"
+BOT_NAME = "YOUR_BOT"
+FROM_EMAIL = "REPLACE_WITH_VERIFIED_EMAIL"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dca-reminders"
+database_id = "REPLACE_WITH_D1_ID"
+
+[triggers]
+crons = ["*/2 * * * *"]

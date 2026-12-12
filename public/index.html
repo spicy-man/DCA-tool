@@ -50,7 +50,13 @@
 
     <main>
       <div class="title-row">
-        <h1 data-i18n="main.heading">定投信号</h1>
+        <div class="signal-title">
+          <h1 data-i18n="main.heading">定投信号</h1>
+          <button type="button" id="reminder-open" aria-haspopup="dialog" aria-controls="reminder-dialog" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 21h4"/></svg>
+            <span data-i18n="reminder.open">订阅提醒</span>
+          </button>
+        </div>
         <div class="title-actions">
           <p id="status" role="status" aria-live="polite"></p>
           <span id="refresh-hint" title="仅本地部署可更新数据" tabindex="0" data-i18n-attr="title:refresh.localOnly">
@@ -542,6 +548,34 @@
     </div>
     <div id="floating-charts-body" class="floating-charts-body"></div>
   </section>
+
+  <dialog id="reminder-dialog" closedby="any" aria-labelledby="reminder-title">
+    <form id="reminder-form" method="dialog">
+      <h2 id="reminder-title" tabindex="-1" autofocus data-i18n="reminder.title">每月定投提醒</h2>
+      <p data-i18n="reminder.schedule">纽约时间上午 8 点起发送。日期超出当月天数时按月底计算，遇美股休市顺延到下个交易日。</p>
+      <fieldset>
+        <legend data-i18n="reminder.symbols">投资标的（可多选）</legend>
+        <div class="reminder-options" id="reminder-symbols"></div>
+      </fieldset>
+      <label class="reminder-day"><span data-i18n="controls.buyDay">每月定投日</span>
+        <select name="buyDay" required></select>
+      </label>
+      <fieldset>
+        <legend data-i18n="reminder.channels">接收方式（可多选）</legend>
+        <div class="reminder-options">
+          <label><input type="checkbox" name="channel" value="email" checked><span data-i18n="reminder.email">邮件</span></label>
+          <label><input type="checkbox" name="channel" value="telegram">Telegram</label>
+        </div>
+        <input name="email" type="email" required autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="邮箱地址" data-i18n-attr="aria-label:reminder.address">
+      </fieldset>
+      <p data-i18n="reminder.privacy">云端保存接收地址或对话 ID、标的、日期和语言，不上传金额。确认后会替换该邮箱或对话的原计划。可通过邮件或机器人退订。</p>
+      <div id="reminder-result" role="status" aria-live="polite"></div>
+      <div class="symbol-dialog-actions">
+        <button type="button" commandfor="reminder-dialog" command="close" data-i18n="reminder.close">关闭</button>
+        <button type="submit" class="primary" data-i18n="reminder.submit">继续订阅</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="allocation-dialog" closedby="any" aria-labelledby="allocation-dialog-title">
     <form id="allocation-form" novalidate>

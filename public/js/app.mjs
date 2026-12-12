@@ -10,6 +10,7 @@ import {initStrategyDialog} from './ui/strategy-dialog.mjs';
 import {initWelcomeDialog} from './ui/welcome-dialog.mjs';
 import {initChartVisibility} from './ui/chart-visibility.mjs';
 import {initSymbolDialog} from './ui/symbol-dialog.mjs';
+import {initReminderDialog} from './ui/reminder-dialog.mjs';
 import {initFundNavigation} from './ui/fund-navigation.mjs';
 import {initChannelNavigation} from './ui/channel-navigation.mjs';
 import {initPlanEstimateHelp} from './ui/plan-estimate-help.mjs';
@@ -26,6 +27,7 @@ await initSymbolDialog({ deploymentInfo });
 // Phase 2: Register controls, views, and event subscribers before triggering data fetches.
 // Note: initChartVisibility() must run before initFloatingCharts().
 initPlanEstimateHelp();
+initReminderDialog();
 initKDControls();
 initBacktest();
 initStrategyOverlay({ includeSubmodules: false });
