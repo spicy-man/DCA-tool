@@ -25,7 +25,7 @@ export const EN_MESSAGES = Object.freeze({
   'reminder.title': 'Monthly DCA reminders',
   'reminder.schedule': 'Reminders start at 8 AM New York time. Short months use the last day of the month. If US markets are closed, reminders move to the next trading day.',
   'reminder.symbols': 'Assets (select one or more)',
-  'reminder.channels': 'Delivery (select one or both)',
+  'reminder.channels': 'Delivery',
   'reminder.email': 'Email',
   'reminder.address': 'Email address',
   'reminder.privacy': 'We store your email or chat ID, assets, day and language. Your investment amount stays on this device. Confirmation replaces the current plan for that email or chat. Unsubscribe via email or the bot.',

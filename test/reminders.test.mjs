@@ -31,7 +31,7 @@ const integration = (name, fn) => test(name, { skip: !sqlite && 'Requires node:s
     batch: statements => statements.map(s => s.all())
   };
   const env = { DB, SITE_URL: 'https://site.test/DCA-tool/', API_URL: 'https://api.test',
-    WEBHOOK_SECRET: 'private', BOT_NAME: 'reminder_bot', BOT_TOKEN: 'fake', FROM_EMAIL: 'test@example.org' };
+    WEBHOOK_SECRET: 'private', BOT_NAME: 'reminder_bot', BOT_TOKEN: 'fake', BREVO_KEY: 'fake', FROM_EMAIL: 'test@example.org' };
   const messages = [];
   t.mock.method(globalThis, 'fetch', async (url, opts) => {
     assert.match(url, /^https:\/\/api\.(telegram\.org|brevo\.com)\//);
@@ -147,4 +147,44 @@ integration('投递中重新确认同计划不会导致当天重复发送', asyn
   });
   await dispatch(env, now);
   assert.equal(plan().lastSent, '2026-02-02');
+});
+
+integration('未配置的渠道在写入订阅和消耗额度前关闭', async ({ env, db, subscribe, messages }) => {
+  delete env.BOT_TOKEN;
+  assert.equal((await subscribe({ channel: 'telegram' })).status, 503);
+  delete env.BREVO_KEY;
+  assert.equal((await subscribe()).status, 503);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM pending').get().n, 0);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM limits_daily').get().n, 0);
+  assert.equal(messages.length, 0);
+  env.BREVO_KEY = 'fake';
+  assert.equal((await subscribe()).status, 200);
+});
+
+integration('Brevo 异常仅记录状态码和预定义分类，不泄露密钥、邮箱或确认链接', async ({ subscribe, env }) => {
+  const original = console.warn;
+  const logs = [];
+  console.warn = (...args) => logs.push(args);
+  const sensitive = 'me@example.org ' + env.BREVO_KEY + ' /confirm#secret';
+  try {
+    const cases = [
+      [403, () => Response.json({ code: 'permission_denied', message: 'Your SMTP account is not yet activated ' + sensitive }, { status: 403 })],
+      [502, () => new Response(sensitive, { status: 502 })],
+      [0, () => { throw new DOMException(sensitive, 'TimeoutError'); }]
+    ];
+    for (const [status, error] of cases) {
+      globalThis.fetch.mock.mockImplementationOnce(error);
+      const response = await subscribe();
+      assert.equal(response.status, 503);
+      assert.equal(await response.text(), '');
+      assert.equal(logs.at(-1)?.[0], 'Brevo delivery failed');
+      assert.equal(logs.at(-1)[1], status);
+    }
+    assert.equal(logs.length, 3);
+    assert.match(JSON.stringify(logs[0]), /activat/i);
+    assert.match(JSON.stringify(logs[2]), /timeout/i);
+    assert.doesNotMatch(JSON.stringify(logs), /example.org|fake|secret|confirm#|Your SMTP/);
+  } finally {
+    console.warn = original;
+  }
 });

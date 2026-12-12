@@ -561,10 +561,10 @@
         <select name="buyDay" required></select>
       </label>
       <fieldset>
-        <legend data-i18n="reminder.channels">接收方式（可多选）</legend>
+        <legend data-i18n="reminder.channels">接收方式</legend>
         <div class="reminder-options">
           <label><input type="checkbox" name="channel" value="email" checked><span data-i18n="reminder.email">邮件</span></label>
-          <label><input type="checkbox" name="channel" value="telegram">Telegram</label>
+          <label hidden><input type="checkbox" name="channel" value="telegram" disabled>Telegram</label>
         </div>
         <input name="email" type="email" required autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="邮箱地址" data-i18n-attr="aria-label:reminder.address">
       </fieldset>

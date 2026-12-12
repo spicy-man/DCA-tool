@@ -23,6 +23,8 @@ async function subscribe(req, env, now) {
   const { channel, email, symbols, buyDay, lang } = await req.json() ?? {};
   if (channel === 'email' && typeof email !== 'string') return reject(400);
   if (!['email','telegram'].includes(channel) || !['zh','en'].includes(lang) || !validPlan(symbols, buyDay)) return reject(400);
+  if (channel === 'telegram' && (!env.BOT_NAME || !env.BOT_TOKEN || !env.WEBHOOK_SECRET)) return reject(503);
+  if (channel === 'email' && (!env.BREVO_KEY || !env.FROM_EMAIL)) return reject(503);
   const target = channel === 'email' ? email.trim().toLowerCase() : null;
   if (target !== null && (target.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(target))) return reject(400);
   const ip = await digest(req.headers.get('CF-Connecting-IP') || 'local');
