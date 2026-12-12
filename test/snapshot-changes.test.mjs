@@ -333,3 +333,9 @@ test('hasSubstantiveMarketChange 忽略 fetchedAt 与 float32 级历史抖动，
   assert.deepEqual(keptRun.reverted, []);
   assert.deepEqual(keptRun.kept.sort(), ['spy.json', 'status.json']);
 });
+
+test('指数值不变时也保留首次收盘确认，之后的重复检查仍可跳过', () => {
+  const at = time => makeStatus({results: [{symbol:'Fear & Greed',date:'2026-12-11',ok:true,lastSuccessAt:'2026-12-11T'+time+'Z'}]});
+  assert.equal(hasSubstantiveStatusChange(at('19:46:39'),at('21:01:00')),true);
+  assert.equal(hasSubstantiveStatusChange(at('21:01:00'),at('22:19:00')),false);
+});
