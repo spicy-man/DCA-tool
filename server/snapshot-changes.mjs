@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
+import { sessionClose } from '../public/js/domain/trading-calendar.mjs';
 import { SYMBOLS } from '../public/js/domain/market.mjs';
 import { FUND_GROUPS } from '../public/js/domain/funds.mjs';
 import { atomicWrite, readOptional } from './storage.mjs';
@@ -101,7 +102,14 @@ function normalizeStatusSnapshot(status) {
   return {
     ...rest,
     ...(cleanFunds ? { funds: cleanFunds } : {}),
-    results: (results || []).map(({ checkedAt: _c, lastSuccessAt: _s, ...entry }) => entry)
+    results: (results || []).map(({ checkedAt, lastSuccessAt, ...entry }) => {
+      // The first post-close check releases the score to reminder-signals.json
+      // even when the numeric value has not changed since the intraday poll.
+      if (entry.symbol === 'Fear & Greed' && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
+        entry.closedForReminders = Date.parse(lastSuccessAt || checkedAt) >= sessionClose(entry.date);
+      }
+      return entry;
+    })
   };
 }
 

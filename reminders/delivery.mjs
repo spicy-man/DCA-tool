@@ -1,3 +1,5 @@
+import { dispatchStrategies } from './strategy-delivery.mjs';
+import { mail } from './mail.mjs';
 import { nextDue } from './due.mjs';
 import { send, nyDate, manageUrl } from './shared.mjs';
 
@@ -6,6 +8,7 @@ const nyHour = new Intl.DateTimeFormat('en-US', {
 });
 
 export async function dispatch(env, now = Date.now()) {
+  await dispatchStrategies(env, now).catch(() => console.warn('Strategy feed unavailable'));
   if (Number(nyHour.format(now)) < 8) return;
   const today = nyDate(now);
   const tomorrow = new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10);
@@ -31,7 +34,10 @@ export async function dispatch(env, now = Date.now()) {
         ? `${symbols} · Due ${plan.due} (New York)\n${env.SITE_URL}\n\nManage or unsubscribe\n${manage}`
         : `${symbols} · 定投到期日 ${plan.due}（纽约时间）\n${env.SITE_URL}\n\n管理或取消订阅\n${manage}`;
       try {
-        await send(env, plan.channel, plan.target, subject, text, now);
+        const body = plan.channel === 'email' ? mail(en, subject, { title: symbols,
+          note: (en ? 'Due ' : '计划日期 ') + plan.due + (en ? ' (New York)' : '（纽约时间）') },
+          { manage, footer: en ? 'Calendar reminder only. No order has been placed.' : '仅提醒计划到期，未执行交易。' }) : text;
+        await send(env, plan.channel, plan.target, subject, body, now);
       } catch {
         console.warn('DCA reminder delivery failed, retry scheduled', plan.channel);
         return;

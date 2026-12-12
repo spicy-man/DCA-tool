@@ -10,7 +10,8 @@ import { versionModuleSpecifiers, versionHtmlScripts } from '../scripts/build-si
 test('静态构建隔离个人行情和状态，保留公开来源的完整性并保护本地数据', async t => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'dca-build-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  for (const file of ['scripts/build-site.mjs', 'scripts/version.mjs', 'package.json', 'CHANGELOG.md',
+  for (const file of ['scripts/build-site.mjs', 'scripts/reminder-signals.mjs', 'public/js/domain/sentiment.mjs',
+    'public/js/domain/kd-strategy.mjs', 'public/js/domain/pyramid-strategy.mjs', 'scripts/version.mjs', 'package.json', 'CHANGELOG.md',
     'public/index.html', 'public/funds.html', 'public/channel.html', 'public/diagram.html',
     'public/js/funds-page.mjs', 'public/js/channel-page.mjs', 'public/style.css', 'public/js/domain/market.mjs',
     'public/js/domain/trading-calendar.mjs', 'public/js/domain/funds.mjs', 'public/js/domain/data-health.mjs']) {
@@ -23,6 +24,10 @@ test('静态构建隔离个人行情和状态，保留公开来源的完整性�
   const files = ['fear-greed.csv', 'nasdaq100-etfs.json', 'sp500-etfs.json', ...SYMBOLS.map(symbol => symbol.toLowerCase() + '.json'),
     'custom-symbols.json', 'voo.json', 'aapl.json', '.refresh.lock', 'spy.json.tmp'];
   for (const file of files) await writeFile(path.join(dataDir, file), 'fixture');
+  for (const symbol of SYMBOLS) await writeFile(path.join(dataDir, symbol.toLowerCase()+'.json'),
+    JSON.stringify({ symbol, rows: [{ date: '2026-10-20', high: 10, low: 9, close: 9.5 }] }));
+  await writeFile(path.join(dataDir, 'fear-greed.csv'), 'Date,Fear Greed,Rating\n2026-10-20,35,Fear');
+  const inputs = new Map(await Promise.all(files.map(async file => [file, await readFile(path.join(dataDir,file),'utf8')])));
   const sources = ['Fear & Greed', ...SYMBOLS];
   const status = { version: 1, expectedDate: '2026-10-20', checkedAt: '2026-10-21T00:00:00Z',
     requestedSources: [...sources, 'VOO'], complete: false, requestedComplete: false,
@@ -68,7 +73,7 @@ test('静态构建隔离个人行情和状态，保留公开来源的完整性�
   assert.equal(published.complete, true);
   assert.equal(published.requestedComplete, true);
   assert.equal(await readFile(localFile, 'utf8'), original);
-  for (const file of files) assert.equal(await readFile(path.join(dataDir, file), 'utf8'), 'fixture');
+  for (const file of files) assert.equal(await readFile(path.join(dataDir, file), 'utf8'), inputs.get(file));
 
   // Filtering must not conceal a failed or missing public source.
   status.results[0].ok = false;

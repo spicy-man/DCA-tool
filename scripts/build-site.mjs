@@ -1,3 +1,4 @@
+import {buildReminderSignals} from './reminder-signals.mjs';
 import {checkVersion} from './version.mjs';
 import {SYMBOLS} from '../public/js/domain/market.mjs';
 import {FUND_GROUPS} from '../public/js/domain/funds.mjs';
@@ -68,6 +69,7 @@ export async function buildSite(){
    status.requestedSources=status.requestedSources.filter(symbol=>sources.includes(symbol));
    status.requestedComplete=status.requestedSources.every(complete);
   }
+  await buildReminderSignals(output,status);
   await writeFile(statusFile,JSON.stringify(status,null,2)+'\n');
  }
  await versionAssets(output,version);
