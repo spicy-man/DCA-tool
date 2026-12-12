@@ -2,8 +2,8 @@
   "version": 1,
   "source": "东方财富 / 天天基金",
   "quoteSource": "东方财富",
-  "checkedAt": "2026-12-11T16:20:22.127Z",
-  "lastAttemptAt": "2026-12-11T16:20:22.127Z",
+  "checkedAt": "2026-12-12T00:36:16.283Z",
+  "lastAttemptAt": "2026-12-12T00:36:16.283Z",
   "ok": true,
   "rows": [
     {
@@ -20,7 +20,7 @@
       "netAssets": 25181000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.8,
-      "profileCheckedAt": "2026-12-11T06:40:34.567Z"
+      "profileCheckedAt": "2026-12-12T00:36:16.283Z"
     },
     {
       "code": "513650",
@@ -30,13 +30,13 @@
       "iopv": 1.703,
       "premium": 9.982384028185542,
       "amount": 511578546,
-      "shares": 5451734016,
+      "shares": 5461733888,
       "quoteDate": "2026-12-11",
       "quoteTime": "2026-12-11T08:11:52.000Z",
       "netAssets": 8711000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-11T16:20:22.127Z"
+      "profileCheckedAt": "2026-12-12T00:36:16.283Z"
     },
     {
       "code": "159612",
@@ -52,7 +52,7 @@
       "netAssets": 977999999.9999999,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-11T16:20:22.127Z"
+      "profileCheckedAt": "2026-12-12T00:36:16.283Z"
     },
     {
       "code": "159655",
@@ -62,13 +62,13 @@
       "iopv": 1.7124,
       "premium": 10.196215837421164,
       "amount": 161056400.084,
-      "shares": 2312143040,
+      "shares": 2313143040,
       "quoteDate": "2026-12-11",
       "quoteTime": "2026-12-11T07:34:54.000Z",
       "netAssets": 4171000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.75,
-      "profileCheckedAt": "2026-12-11T16:20:22.127Z"
+      "profileCheckedAt": "2026-12-12T00:36:16.283Z"
     }
   ],
   "performance": {
@@ -76,15 +76,15 @@
     "ok": true,
     "complete": true,
     "endDate": "2026-12-10",
-    "checkedAt": "2026-12-11T16:20:22.127Z",
-    "lastAttemptAt": "2026-12-11T16:20:22.127Z",
+    "checkedAt": "2026-12-12T00:36:16.283Z",
+    "lastAttemptAt": "2026-12-12T00:36:16.283Z",
     "source": "Yahoo Finance",
     "currency": "native",
     "benchmark": {
       "code": "SPY",
       "currency": "USD",
-      "price": 703.5,
-      "quoteDate": "2026-12-10",
+      "price": 705.2899780273438,
+      "quoteDate": "2026-12-11",
       "periods": {
         "1": {
           "status": "ok",
@@ -98,14 +98,14 @@
           "years": 3,
           "startDate": "2023-12-08",
           "endDate": "2026-12-10",
-          "return": 58.510999880973834
+          "return": 58.51098898151981
         },
         "5": {
           "status": "ok",
           "years": 5,
           "startDate": "2021-12-10",
           "endDate": "2026-12-10",
-          "return": 59.78313238815338
+          "return": 59.78314346325844
         }
       }
     },

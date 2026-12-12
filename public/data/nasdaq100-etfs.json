@@ -2,8 +2,8 @@
   "version": 1,
   "source": "东方财富 / 天天基金",
   "quoteSource": "东方财富",
-  "checkedAt": "2026-12-11T16:20:09.371Z",
-  "lastAttemptAt": "2026-12-11T16:20:09.371Z",
+  "checkedAt": "2026-12-12T00:36:12.101Z",
+  "lastAttemptAt": "2026-12-12T00:36:12.101Z",
   "ok": true,
   "rows": [
     {
@@ -14,13 +14,13 @@
       "iopv": 1.2965,
       "premium": 16.544543000385637,
       "amount": 1028609999.694,
-      "shares": 22997310208,
+      "shares": 22996010240,
       "quoteDate": "2026-12-11",
       "quoteTime": "2026-12-11T07:34:27.000Z",
       "netAssets": 35053000000,
       "scaleDate": "2026-09-30",
       "annualFee": 1,
-      "profileCheckedAt": "2026-12-11T16:20:09.371Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     },
     {
       "code": "159501",
@@ -30,13 +30,13 @@
       "iopv": 1.63,
       "premium": 18.65030674846626,
       "amount": 137915708.52,
-      "shares": 7314986496,
+      "shares": 7304986624,
       "quoteDate": "2026-12-11",
       "quoteTime": "2026-12-11T07:34:36.000Z",
       "netAssets": 13368000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.6,
-      "profileCheckedAt": "2026-12-11T16:20:09.371Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     },
     {
       "code": "159696",
@@ -46,13 +46,13 @@
       "iopv": 1.6164,
       "premium": 19.215540707745603,
       "amount": 58513710,
-      "shares": 3046824032,
+      "shares": 3045824032,
       "quoteDate": "2026-12-11",
       "quoteTime": "2026-12-11T07:34:12.000Z",
       "netAssets": 5705000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.6,
-      "profileCheckedAt": "2026-12-11T16:20:09.371Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     },
     {
       "code": "159659",
@@ -62,13 +62,13 @@
       "iopv": 1.8765,
       "premium": 17.29283240074606,
       "amount": 130358387.145,
-      "shares": 4824744192,
+      "shares": 4823744000,
       "quoteDate": "2026-12-11",
       "quoteTime": "2026-12-11T07:34:39.000Z",
       "netAssets": 10274000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.65,
-      "profileCheckedAt": "2026-12-11T06:40:31.194Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     },
     {
       "code": "159660",
@@ -78,13 +78,13 @@
       "iopv": 1.8957,
       "premium": 15.419106398691795,
       "amount": 154757079.985,
-      "shares": 2609151360,
+      "shares": 2604151360,
       "quoteDate": "2026-12-11",
       "quoteTime": "2026-12-11T07:34:42.000Z",
       "netAssets": 5774000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.65,
-      "profileCheckedAt": "2026-12-11T16:20:09.371Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     },
     {
       "code": "159632",
@@ -94,13 +94,13 @@
       "iopv": 1.9709,
       "premium": 14.313257902481102,
       "amount": 541326649.614,
-      "shares": 5301720576,
+      "shares": 5300720640,
       "quoteDate": "2026-12-11",
       "quoteTime": "2026-12-11T07:34:27.000Z",
       "netAssets": 11808000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.8,
-      "profileCheckedAt": "2026-12-11T16:20:09.371Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     },
     {
       "code": "159513",
@@ -110,13 +110,13 @@
       "iopv": 1.4436,
       "premium": 13.466334164588512,
       "amount": 476598920.293,
-      "shares": 5521549056,
+      "shares": 5506548992,
       "quoteDate": "2026-12-11",
       "quoteTime": "2026-12-11T07:34:36.000Z",
       "netAssets": 8247000000,
       "scaleDate": "2026-09-30",
       "annualFee": 1,
-      "profileCheckedAt": "2026-12-11T16:20:09.371Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     },
     {
       "code": "513100",
@@ -132,7 +132,7 @@
       "netAssets": 19766000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.8,
-      "profileCheckedAt": "2026-12-11T06:40:31.194Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     },
     {
       "code": "513300",
@@ -142,13 +142,13 @@
       "iopv": 2.1557,
       "premium": 15.600500997355859,
       "amount": 316917805,
-      "shares": 5552921088,
+      "shares": 5552171008,
       "quoteDate": "2026-12-11",
       "quoteTime": "2026-12-11T08:11:42.000Z",
       "netAssets": 13913999999.999998,
       "scaleDate": "2026-09-30",
       "annualFee": 0.8,
-      "profileCheckedAt": "2026-12-11T06:40:31.194Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     },
     {
       "code": "513390",
@@ -164,7 +164,7 @@
       "netAssets": 5048000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.65,
-      "profileCheckedAt": "2026-12-11T16:20:09.371Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     },
     {
       "code": "513870",
@@ -180,7 +180,7 @@
       "netAssets": 2890000000,
       "scaleDate": "2026-09-30",
       "annualFee": 0.6,
-      "profileCheckedAt": "2026-12-11T06:40:31.194Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     },
     {
       "code": "513110",
@@ -190,13 +190,13 @@
       "iopv": 1.9926,
       "premium": 13.419652715045661,
       "amount": 374226672,
-      "shares": 2308435008,
+      "shares": 2306435008,
       "quoteDate": "2026-12-11",
       "quoteTime": "2026-12-11T08:11:43.000Z",
       "netAssets": 5206000000,
       "scaleDate": "2026-09-30",
       "annualFee": 1,
-      "profileCheckedAt": "2026-12-11T16:20:09.371Z"
+      "profileCheckedAt": "2026-12-12T00:36:12.101Z"
     }
   ],
   "performance": {
@@ -204,15 +204,15 @@
     "ok": true,
     "complete": true,
     "endDate": "2026-12-10",
-    "checkedAt": "2026-12-11T16:20:09.371Z",
-    "lastAttemptAt": "2026-12-11T16:20:09.371Z",
+    "checkedAt": "2026-12-12T00:36:12.101Z",
+    "lastAttemptAt": "2026-12-12T00:36:12.101Z",
     "source": "Yahoo Finance",
     "currency": "native",
     "benchmark": {
       "code": "QQQ",
       "currency": "USD",
-      "price": 632.5999755859375,
-      "quoteDate": "2026-12-10",
+      "price": 640.5700073242188,
+      "quoteDate": "2026-12-11",
       "periods": {
         "1": {
           "status": "ok",
@@ -226,14 +226,14 @@
           "years": 3,
           "startDate": "2023-12-08",
           "endDate": "2026-12-10",
-          "return": 64.05768260952011
+          "return": 64.05764365703315
         },
         "5": {
           "status": "ok",
           "years": 5,
           "startDate": "2021-12-10",
           "endDate": "2026-12-10",
-          "return": 63.76288843452382
+          "return": 63.762901372069855
         }
       }
     },
