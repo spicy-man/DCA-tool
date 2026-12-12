@@ -7,7 +7,7 @@ const all = ['Fear & Greed', 'SPY', 'QQQ', 'VGT', 'SMH', 'BRK-B'];
 
 test('pages.yml 全部定时 cron 全局唯一且与 refresh-schedule 契约一致', () => {
   const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
-  const scheduleSection = workflow.split('\n  schedule:\n')[1]?.split('\n  workflow_dispatch:\n')[0] || '';
+  const scheduleSection = workflow.replaceAll('\r\n', '\n').split('\n  schedule:\n')[1]?.split('\n  workflow_dispatch:\n')[0] || '';
   const entries = [...scheduleSection.matchAll(/-\s*cron:\s*'([^']+)'\s*\n\s*timezone:\s*(\S+)/g)]
     .map(([, cron, timezone]) => ({ cron, timezone }));
 

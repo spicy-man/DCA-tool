@@ -167,9 +167,9 @@ export function initLogChannelPage() {
     const ds = datasets.get(sym);
     if (!ds) return null;
     const cfg = state.symbols[sym] || createDefaultSymbolConfig(sym);
-    const rawSlope = isHistFollowActive(sym) ? ds.orig.slopePct : (Number.isFinite(cfg.slopePct) ? cfg.slopePct : ds.defaultSlope);
+    const rawSlope = Number.isFinite(cfg.slopePct) ? cfg.slopePct : ds.defaultSlope;
     return evaluateChannelModel(ds, {
-      slopePct: clamp(rawSlope, ds.minSlope, ds.maxSlope),
+      followHistSlope: isHistFollowActive(sym), slopePct: clamp(rawSlope, ds.minSlope, ds.maxSlope),
       anchorMode: cfg.anchorMode, keepOrigSigma: true, offsetPct: cfg.offsetPct, customAnchor: cfg.customAnchor
     });
   }
@@ -255,7 +255,7 @@ export function initLogChannelPage() {
     if (!m) { clearSingleView(sym); return; }
     const ds = m.dataset, st = classifyChannelZ(m.zEnd), cfg = state.symbols[sym], histActive = isHistFollowActive(sym);
 
-    slopeSlider.min = String(ds.minSlope);
+    slopeSlider.min = String(Math.min(ds.minSlope, Math.floor(m.slopePct)));
     slopeSlider.max = String(ds.maxSlope);
     slopeSlider.step = Math.abs(m.slopePct * 2 - Math.round(m.slopePct * 2)) < 0.01 ? '0.5' : '0.1';
     slopeSlider.value = m.slopePct.toFixed(1);
@@ -647,7 +647,8 @@ export function initLogChannelPage() {
   slopeSlider.addEventListener('input', e => {
     const val = Number(e.target.value);
     if (state.activeTab === 'COMPARE' || !datasets.has(state.activeTab) || !Number.isFinite(val)) return;
-    Object.assign(state.symbols[state.activeTab], { slopePct: val, followHistSlope: false });
+    const ds = datasets.get(state.activeTab);
+    Object.assign(state.symbols[state.activeTab], { slopePct: clamp(val, ds.minSlope, ds.maxSlope), followHistSlope: false });
     persistState(); renderAll();
   });
   offsetSlider.addEventListener('input', e => {
@@ -1057,9 +1058,9 @@ export function initLogChannelPage() {
 
   const removeCustomSymbol = sym => withCustomBusy(bi(`正在删除 ${sym}…`, `Removing ${sym}…`), async () => {
     const result = await requestCustomSymbols('DELETE', sym, bi('删除失败，请稍后重试', 'Failed to remove ticker. Please try again later.'));
-    snapshotLoadId += 1;
     for (const map of [rawSnapshots, datasets, kdSeriesMap, loadErrors]) map.delete(sym);
     syncCustomSymbols(result.symbols); rebuildDatasets(); renderAll(); void loadHealth();
+    if (loadingAll) void loadAllSnapshots({ useCurrentList: true });
     if ($('symbol-message')) $('symbol-message').textContent = bi(`${sym} 已删除`, `${sym} removed`);
   });
 
@@ -1101,11 +1102,10 @@ export function initLogChannelPage() {
         }
         await withCustomBusy(bi(`正在获取 ${sym} 完整历史行情，请稍候…`, `Fetching full history for ${sym}, please wait…`), async () => {
           const result = await requestCustomSymbols('POST', sym, bi('添加失败，请稍后重试', 'Failed to add ticker. Please try again later.'));
-          snapshotLoadId += 1;
           syncCustomSymbols(result.symbols);
-          try { rawSnapshots.set(result.symbol, await loadMarketSnapshot(result.symbol)); loadErrors.delete(result.symbol); }
-          catch (err) { loadErrors.set(result.symbol, err?.message || bi('读取失败', 'Load failed')); }
-          rebuildDatasets(); selectSymbol(result.symbol); void loadHealth();
+          selectSymbol(result.symbol); void loadHealth();
+          if (loadingAll) void loadAllSnapshots({ useCurrentList: true });
+          else await loadBatch([result.symbol], ++snapshotLoadId);
           input.value = '';
           if ($('symbol-message')) $('symbol-message').textContent = bi(`${result.symbol} 已添加`, `${result.symbol} added`);
         });
@@ -1147,18 +1147,36 @@ export function initLogChannelPage() {
     }
   });
 
-  async function loadAllSnapshots() {
+  let loadingAll = false;
+  async function loadAllSnapshots({ useCurrentList = false } = {}) {
     const loadId = ++snapshotLoadId;
+    loadingAll = true;
+    try {
+      await loadCurrentList(loadId, useCurrentList);
+    } finally {
+      if (loadId === snapshotLoadId) loadingAll = false;
+    }
+  }
+
+  async function loadCurrentList(loadId, useCurrentList) {
     const { mode } = await deploymentReady;
     if (loadId !== snapshotLoadId) return;
-    if (mode === 'local') { await loadCustomSymbolsList(loadId); if (loadId !== snapshotLoadId) return; }
-    else if (!customSymbolsReady) {
+    if (mode === 'local' && !useCurrentList) {
+      await loadCustomSymbolsList(loadId);
+      if (loadId !== snapshotLoadId) return;
+    } else if (!customSymbolsReady) {
       customSymbolsReady = true; pendingInitialSymbol = null;
       if (!getAllSymbols().includes(state.activeTab)) {
         state.activeTab = CHANNEL_SYMBOLS[0]; symbolSelect.value = state.activeTab; syncQuerySymbol(state.activeTab); persistState();
       }
     }
-    const allSyms = getAllSymbols();
+    await loadBatch(getAllSymbols(), loadId);
+    if (loadId !== snapshotLoadId) return;
+    lastResumeCheck = Date.now();
+    if (openCompareOnReady) { openCompareOnReady = false; openCompareDialog(); }
+  }
+
+  async function loadBatch(allSyms, loadId) {
     const results = await Promise.allSettled(allSyms.map(async sym => ({ sym, snapshot: await loadMarketSnapshot(sym) })));
     if (loadId !== snapshotLoadId) return;
     results.forEach((result, idx) => {
@@ -1166,9 +1184,7 @@ export function initLogChannelPage() {
       if (result.status === 'fulfilled') { rawSnapshots.set(sym, result.value.snapshot); loadErrors.delete(sym); }
       else loadErrors.set(sym, result.reason?.message || bi('读取失败', 'Load failed'));
     });
-    lastResumeCheck = Date.now();
     rebuildDatasets(); renderAll();
-    if (openCompareOnReady) { openCompareOnReady = false; openCompareDialog(); }
   }
 
   document.addEventListener?.('visibilitychange', async () => {

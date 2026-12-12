@@ -1,4 +1,4 @@
-import { readFile, writeFile, rename, unlink, mkdir, open, stat } from 'node:fs/promises';
+import { copyFile, constants, readFile, writeFile, rename, unlink, mkdir, open, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
@@ -26,6 +26,12 @@ export async function readJsonOptional(file) {
     if (error instanceof SyntaxError) return null;
     throw error;
   }
+}
+
+export async function backupFile(file) {
+  const name = '.' + path.basename(file) + '.' + randomUUID() + '.bak';
+  await copyFile(file, path.join(path.dirname(file), name), constants.COPYFILE_EXCL);
+  return name;
 }
 
 export async function atomicWrite(file, text) {

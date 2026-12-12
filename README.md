@@ -61,6 +61,8 @@ npm run update-data        # 手动更新美股行情、恐慌指数与国内场
 npm run build              # 校验版本并构建静态站点到 dist/
 ```
 
+当独立数据目录中的 `fear-greed.csv` 损坏且没有可用基底时，运行 `npm run update-data -- --recover-sentiment <数据目录>`，将占位符替换为实际目录。该命令只恢复情绪指数，先校验第三方存档，再将原文件备份为同目录的 `.fear-greed.csv.<UUID>.bak`。可正常解析的文件不会被替换。
+
 ---
 
 ## 功能全景图

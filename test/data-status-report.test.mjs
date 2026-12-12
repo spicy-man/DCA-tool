@@ -56,6 +56,22 @@ test('Actions 汇总区分部署、本轮与整体，数据未齐或更新异常
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /宽限窗口内/);
 
+  // 本轮已请求的行情仍为上一交易日，更新器按当日写入 fresh=false。
+  graceStatus.requestedSources.push('SPY');
+  graceStatus.requestedComplete = false;
+  Object.assign(graceStatus.results[1], { fresh: false, expectedDate: graceStatus.expectedDate });
+  const checkGrace = async expected => {
+    await writeFile(path.join(root, 'public/data/status.json'), JSON.stringify(graceStatus));
+    assert.equal(run('success').status, expected);
+  };
+  await checkGrace(0);
+  graceStatus.results[1].missingDates = ['2026-10-16'];
+  await checkGrace(1);
+  delete graceStatus.results[1].missingDates;
+  graceStatus.checkedAt = '2026-10-20T22:00:00Z';
+  await checkGrace(1);
+  graceStatus.checkedAt = '2026-10-20T20:45:00Z';
+
   // 宽限期内若存在多日滞后（T-2）或 ok=false，仍必须退出 1
   graceStatus.results[1].date = '2026-10-16';
   await writeFile(path.join(root, 'public/data/status.json'), JSON.stringify(graceStatus));

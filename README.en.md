@@ -61,6 +61,8 @@ npm run update-data        # Manually refresh US market snapshots, F&G index, an
 npm run build              # Validate version metadata and build static site into dist/
 ```
 
+If a standalone data directory has a corrupt `fear-greed.csv` and no valid baseline, run `npm run update-data -- --recover-sentiment <directory>` with the actual directory path. This restores sentiment only. It validates the fallback archive and saves the original as `.fear-greed.csv.<UUID>.bak` in the same directory before replacing it. A readable CSV is left intact.
+
 ---
 
 ## Feature Overview

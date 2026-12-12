@@ -281,7 +281,9 @@ test('国内ETF对比页把溢价率与年费率排在前面且不使用会在iO
     addEventListener() {}
   };
   const loc = { search: '?group=sp500' };
-  for (const [key, value] of Object.entries({ document: doc, location: loc, navigator: { onLine: true } })) {
+  let popstate;
+  const addEventListener = (type, listener) => { if (type === 'popstate') popstate = listener; };
+  for (const [key, value] of Object.entries({ document: doc, location: loc, addEventListener, navigator: { onLine: true } })) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, key);
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
     t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
@@ -360,6 +362,32 @@ test('国内ETF对比页把溢价率与年费率排在前面且不使用会在iO
   }
   assert.equal($('fund-table').children.length, 1);
   assert.match($('fund-lowest-name').textContent, /博时/);
+
+  loc.search = '';
+  popstate();
+  assert.equal(doc.title, '纳斯达克100 ETF 对比 · 定投助手');
+  assert.match(requested.at(-1), /nasdaq100-etfs/);
+  loc.search = '?group=sp500';
+  popstate();
+  assert.match(requested.at(-1), /sp500-etfs/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match($('fund-lowest-name').textContent, /博时/);
+
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: false, status: 404 }));
+  $('fund-group-nasdaq100').listeners.click({ button: 0, preventDefault() {} });
+  const assertEmptyGroup = () => {
+    for (const id of ['fund-table', 'fund-benchmark']) assert.equal($(id).children.length, 0);
+    for (const id of ['fund-lowest', 'fund-turnover', 'fund-date']) assert.equal($(id).textContent, '—');
+    assert.doesNotMatch($('fund-lowest-name').textContent, /博时/);
+    assert.match($('fund-coverage').textContent, /^0 . 12 /);
+    assert.doesNotMatch($('fund-performance-status').textContent, /2026-10-26/);
+  };
+  assertEmptyGroup();
+  assert.equal($('fund-empty').hidden, true);
+  await new Promise(resolve => setImmediate(resolve));
+  assertEmptyGroup();
+  assert.equal($('fund-empty').hidden, false);
+  assert.match($('fund-updated').textContent, /失败/);
 
   // Initial snapshot failure clears loading text in #fund-performance-status.
   $('fund-performance-status').textContent = '正在读取历史涨幅…';

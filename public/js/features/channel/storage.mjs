@@ -17,6 +17,8 @@ export const VALID_TABS = new Set([...CHANNEL_SYMBOLS, 'COMPARE']);
 
 const BOOL_FLAGS = ['showOrigLine', 'showPivot', 'showProjection', 'showResidual', 'showKD'];
 const roundClamp = (val, min, max) => (typeof val === 'number' && Number.isFinite(val) ? Math.max(min, Math.min(max, Math.round(val * 10) / 10)) : null);
+// The upper bound depends on the loaded history. Apply it when evaluating the model.
+const storedSlope = value => roundClamp(value, -50, Number.MAX_VALUE);
 const validAnchor = (val, fallback) => (Object.hasOwn(ANCHOR_MODES, val) ? val : fallback);
 const validTab = (tab, syms) => typeof tab === 'string' && (VALID_TABS.has(tab) || (isValidChannelSymbol(tab) && syms && Object.hasOwn(syms, tab)));
 
@@ -37,7 +39,7 @@ function sanitizeSymbolConfig(sym, raw, fallback) {
   if (!raw || typeof raw !== 'object') return base;
   const anchorMode = validAnchor(raw.anchorMode, base.anchorMode);
   return {
-    slopePct: roundClamp(raw.slopePct, -50, 100) ?? base.slopePct,
+    slopePct: storedSlope(raw.slopePct) ?? base.slopePct,
     followHistSlope: Boolean(raw.followHistSlope),
     anchorMode,
     userPreferredAnchor: validAnchor(raw.userPreferredAnchor, anchorMode),
@@ -104,7 +106,7 @@ export function parseChannelState(rawJson, defaults = createDefaultChannelState(
     cfg.followHistSlope = false;
     cfg.anchorMode = legacyAnchor;
     cfg.userPreferredAnchor = legacyPreferred;
-    const slope = roundClamp(parsed.slopes?.[sym], -50, 100);
+    const slope = storedSlope(parsed.slopes?.[sym]);
     if (slope !== null) cfg.slopePct = slope;
     const offset = roundClamp(parsed.offsets?.[sym], -40, 60);
     if (offset !== null) cfg.offsetPct = offset;

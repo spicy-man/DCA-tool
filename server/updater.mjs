@@ -7,7 +7,7 @@ import { readCustomSymbols, writeCustomSymbolsWithStatus, syncRequestedComplete,
 import { parseCSV, rating, OFFICIAL_START, SOURCE_CNN, SOURCE_HISTORY, SOURCE_FALLBACK } from '../public/js/domain/sentiment.mjs';
 import { isStatusComplete, isSourceHealthy } from '../public/js/domain/data-health.mjs';
 import { latestClosedSession } from '../public/js/domain/trading-calendar.mjs';
-import { readOptional, readJsonOptional, atomicWrite, preserveHistory, withDataLock } from './storage.mjs';
+import { readOptional, readJsonOptional, backupFile, atomicWrite, preserveHistory, withDataLock } from './storage.mjs';
 import { loadHistoricalSupplement, mergeHistoricalSupplement } from './sentiment-history.mjs';
 import { fetchFundSnapshot } from './fund-quotes.mjs';
 import { fetchFundPerformance } from './fund-performance.mjs';
@@ -79,7 +79,10 @@ async function updateFunds(options) {
 export function refreshFunds(options = {}) {
   const dataDir = path.resolve(options.dataDir || DEFAULT_DATA_DIR);
   const baseDataDir = options.baseDataDir ? path.resolve(options.baseDataDir) : null;
-  return withDataLock(dataDir, () => updateFunds({ ...options, dataDir, baseDataDir }));
+  return withDataLock(dataDir, async () => {
+    const status = await readMergedStatus(dataDir, baseDataDir) || { version: 1, complete: false, results: [] };
+    return updateFundsAndStatus({ ...options, dataDir, baseDataDir, now: options.now ?? Date.now() }, status);
+  });
 }
 
 const legacySentimentSource = date => (date >= OFFICIAL_START ? SOURCE_CNN : SOURCE_HISTORY);
@@ -212,7 +215,7 @@ function sourceFailure(name, error) {
 }
 
 const VALIDATION_REASONS = new Set([
-  'CNN 缺少历史数据', 'CNN 日期或分数无效', 'CNN 没有可用历史数据',
+  '恢复存档缺少早期历史', 'CNN 缺少历史数据', 'CNN 日期或分数无效', 'CNN 没有可用历史数据',
   'CSV 列名不匹配', 'CSV 数据无效或日期重复', '没有可用数据',
   '上游缺失已有历史日期，已保留原数据', '指数数据包含未来日期', '指数数据已超过 7 天未更新',
   '缺少 2021 年以前历史存档，请先使用 archive 初始化',
@@ -234,11 +237,28 @@ function sentimentFailure(warnings) {
   return error;
 }
 
-async function updateSentiment({ dataDir, baseDataDir = null, fetchText, now, sentimentSource, wait }) {
+async function updateSentiment({ dataDir, baseDataDir = null, fetchText, now, sentimentSource, wait, recovering }) {
   const file = path.join(dataDir, 'fear-greed.csv');
   const saved = await readBuiltinDataText(dataDir, baseDataDir, 'fear-greed.csv');
   const today = new Date(now).toISOString().slice(0, 10);
-  const previous = saved ? parseCSV(saved).filter(row => row.date <= today) : [];
+  let previous = [];
+  if (recovering) {
+    // A bad row must not remove history that can still be read.
+    for (const line of saved.split(/\r?\n/)) {
+      if (!/^\d{4}-\d{2}-\d{2},/.test(line)) continue;
+      const header = line.split(',').length === 4 ? 'Date,Fear Greed,Rating,Source' : 'Date,Fear Greed,Rating';
+      try {
+        const [row] = parseCSV(header + '\n' + line);
+        if (row.date <= today) previous.push(row);
+      } catch { /* The original bytes will be backed up before replacement. */ }
+    }
+  } else if (saved !== null) {
+    try {
+      previous = parseCSV(saved).filter(row => row.date <= today);
+    } catch {
+      throw sentimentFailure(['本地 fear-greed.csv 无法解析，请检查文件或运行 npm run update-data -- --recover-sentiment <数据目录>']);
+    }
+  }
   const supplement = await loadHistoricalSupplement();
   let selected, cnnNetworkFailed = false;
   const warnings = [];
@@ -281,6 +301,7 @@ async function updateSentiment({ dataDir, baseDataDir = null, fetchText, now, se
         const keepOfficial = sentimentSource === 'auto' && prev?.source === SOURCE_CNN && prev?.score === row.score;
         return { ...row, source: keepOfficial ? SOURCE_CNN : SOURCE_FALLBACK };
       });
+      if (recovering && parsedArchive[0].date >= OFFICIAL_START) throw Error('恢复存档缺少早期历史');
       const rows = mergeHistoricalSupplement(parsedArchive, supplement);
       validateSentimentAge(rows, now);
       preserveHistory(previous, rows);
@@ -291,6 +312,13 @@ async function updateSentiment({ dataDir, baseDataDir = null, fetchText, now, se
   }
 
   const { rows, source } = selected;
+  if (recovering) {
+    try {
+      await backupFile(file);
+    } catch {
+      throw sentimentFailure(['无法备份损坏的 fear-greed.csv，已停止恢复']);
+    }
+  }
   await atomicWrite(file, csv(rows));
   return {
     date: rows.at(-1).date, count: rows.length, source,
@@ -311,11 +339,27 @@ function buildSuccessEntry(symbol, value, expectedDate, checkedAt, last) {
   };
 }
 
+// Only explicit, directory-scoped recovery may replace an unreadable CSV.
+export function recoverSentiment({ dataDir, fetchText, now, wait }) {
+  const target = path.resolve(dataDir);
+  return withDataLock(target, async () => {
+    const saved = await readOptional(path.join(target, 'fear-greed.csv'));
+    if (saved === null) throw Error('指定目录中没有 fear-greed.csv');
+    try {
+      parseCSV(saved);
+    } catch {
+      return run({ dataDir: target, fetchText, now, wait, sources: ['Fear & Greed'],
+        sentimentSource: 'archive', recovering: true });
+    }
+    throw Error('fear-greed.csv 可正常解析，无需恢复');
+  });
+}
+
 export function refreshAll(options = {}) {
   const dataDir = path.resolve(options.dataDir || DEFAULT_DATA_DIR);
   const baseDataDir = options.baseDataDir ? path.resolve(options.baseDataDir) : null;
   if (pending.has(dataDir)) return pending.get(dataDir);
-  const promise = withDataLock(dataDir, () => run({ ...options, dataDir, baseDataDir })).finally(() => pending.delete(dataDir));
+  const promise = withDataLock(dataDir, () => run({ ...options, dataDir, baseDataDir, recovering: false })).finally(() => pending.delete(dataDir));
   pending.set(dataDir, promise);
   return promise;
 }
@@ -357,7 +401,7 @@ export async function addCustomSymbol(symbol, options = {}) {
 async function run({
   dataDir, baseDataDir = null, fetchText = fetchPublicText, now = Date.now(), wait = sleep,
   skipFresh = false, catchUp = false, includeFunds = false, sources,
-  sentimentSource = process.env.FEAR_GREED_SOURCE || 'auto'
+  recovering = false, sentimentSource = process.env.FEAR_GREED_SOURCE || 'auto'
 }) {
   const customSymbols = await readCustomSymbols(dataDir);
   const symbols = [...SYMBOLS, ...customSymbols];
@@ -372,13 +416,13 @@ async function run({
       if (!isSourceHealthy(old?.results?.find(r => r.symbol === symbol), expectedDate)) sources.push(symbol);
     }
   }
-  const context = { dataDir, baseDataDir, fetchText, now, expectedDate, sentimentSource, wait };
+  const context = { dataDir, baseDataDir, fetchText, now, expectedDate, sentimentSource, wait, recovering };
 
   const results = await Promise.all(['Fear & Greed', ...symbols].map(async symbol => {
     const last = old?.results?.find(r => r.symbol === symbol);
     if (!sources.includes(symbol)) return last || { symbol, ok: false, fresh: false, date: null, checkedAt: null };
     try {
-      const current = await snapshot(dataDir, symbol, now, baseDataDir);
+      const current = symbol === 'Fear & Greed' ? null : await snapshot(dataDir, symbol, now, baseDataDir);
       if (skipFresh && symbol !== 'Fear & Greed' && current?.date >= expectedDate && !current?.missingDates?.length &&
           last?.ok && last.fresh !== false && !last.missingDates?.length && last.date === current.date && last.expectedDate === expectedDate) {
         return { ...last, ...current, skipped: true };
@@ -403,16 +447,24 @@ async function run({
     results, ...(old?.funds ? { funds: old.funds } : {})
   };
   await atomicWrite(path.join(dataDir, 'status.json'), JSON.stringify(status, null, 2) + '\n');
-  if (includeFunds) {
-    const funds = await updateFunds({ dataDir, baseDataDir, fetchText, now });
-    const summary = summarizeFundGroups(funds.groups);
-    status.funds = {
-      ok: summary.ok, complete: funds.complete !== false, checkedAt: summary.checkedAt, lastAttemptAt: checkedAt,
-      performance: { ok: summary.performanceOk, complete: summary.performanceComplete, endDate: summary.performanceDate },
-      ...(summary.error ? { error: summary.error } : {}),
-      groups: funds.groups
-    };
-    await atomicWrite(path.join(dataDir, 'status.json'), JSON.stringify(status, null, 2) + '\n');
-  }
+  if (includeFunds) await updateFundsAndStatus({ dataDir, baseDataDir, fetchText, now }, status);
   return status;
+}
+
+// Both callers hold the data lock. A single-group refresh only replaces that group's result.
+async function updateFundsAndStatus(options, status) {
+  const funds = await updateFunds(options);
+  const groups = options.group ? Object.keys(FUND_GROUPS).map(id =>
+    funds.groups.find(g => g.groupId === id) || status.funds?.groups?.find(g => g.groupId === id)
+  ).filter(Boolean) : funds.groups;
+  const summary = summarizeFundGroups(groups);
+  status.funds = {
+    ok: summary.ok, complete: summary.ok && summary.performanceComplete && groups.length === Object.keys(FUND_GROUPS).length,
+    checkedAt: summary.checkedAt, lastAttemptAt: new Date(options.now).toISOString(),
+    performance: { ok: summary.performanceOk, complete: summary.performanceComplete, endDate: summary.performanceDate },
+    ...(summary.error ? { error: summary.error } : {}),
+    groups
+  };
+  await atomicWrite(path.join(options.dataDir, 'status.json'), JSON.stringify(status, null, 2) + '\n');
+  return funds;
 }

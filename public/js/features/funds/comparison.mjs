@@ -11,9 +11,10 @@ const timeLabel = v => (v ? new Date(v).toLocaleString('zh-CN', { timeZone: 'Asi
 export function initFundComparison() {
   const $ = id => document.getElementById(id);
   if (!$('fund-table')) return;
+  const defaultGroup = document.body.dataset.fundGroup || 'nasdaq100';
   const resolveGroup = search => {
     const q = new URLSearchParams(search || '').get('group');
-    return getFundGroup(q && Object.hasOwn(FUND_GROUPS, q) ? q : (document.body.dataset.fundGroup || 'nasdaq100'));
+    return getFundGroup(q && Object.hasOwn(FUND_GROUPS, q) ? q : defaultGroup);
   };
   let group = resolveGroup(globalThis.location?.search), benchmarkInfo = group.benchmark, snapshot;
   const groupLinks = Object.keys(FUND_GROUPS).map(id => [id, $('fund-group-' + id)]).filter(([, n]) => n);
@@ -73,6 +74,7 @@ export function initFundComparison() {
     const [secondKey, secondDirection] = secondaryControl.value.split(':');
     const secondary = secondKey ? { key: secondKey, direction: secondDirection } : null;
     updateSortIndicators(key, direction, secondary);
+    if (!snapshot) return;
     const history = snapshot?.performance?.version === 2 && snapshot.performance.benchmark?.code === benchmarkInfo.symbol ? snapshot.performance : null;
     const rows = sortFunds(performanceRows(snapshot?.rows || [], history), key, direction, secondary);
     $('fund-table').replaceChildren(); $('fund-benchmark').replaceChildren();
@@ -115,6 +117,11 @@ export function initFundComparison() {
     $('fund-updated').textContent = snapshot
       ? (snapshot.ok === false ? snapshot.error + ' · ' : '') + '快照采集：' + timeLabel(snapshot.checkedAt) + '（北京时间）'
       : '正在读取每日快照…';
+    renderStats(rows);
+    renderPerformance(history);
+  }
+
+  function renderStats(rows) {
     const known = rows.filter(r => Number.isFinite(r.premium)), lowest = sortFunds(known)[0];
     $('fund-lowest').textContent = lowest ? percent(lowest.premium) : '—';
     $('fund-lowest-name').textContent = lowest ? `${lowest.manager} · ${lowest.code}` : '暂无有效参考净值';
@@ -124,6 +131,9 @@ export function initFundComparison() {
     $('fund-date').textContent = dates.length > 1 ? `${dates[0]} 至 ${dates.at(-1)}` : (dates[0] || '—');
     $('fund-coverage').textContent = `${known.length} / ${group.funds.length} 只参考溢价可用`;
     $('fund-source').textContent = '行情：' + (snapshot?.quoteSource || '东方财富 / 腾讯财经');
+  }
+
+  function renderPerformance(history) {
     $('fund-performance-status').textContent = (history?.ok === false ? history.error + ' · ' : '') +
       (history?.benchmark?.quoteDate ? '基准行情截至 ' + history.benchmark.quoteDate + ' · ' : '') +
       (history?.endDate ? '历史涨幅截至 ' + history.endDate : '暂无完整历史收益') +
@@ -137,6 +147,13 @@ export function initFundComparison() {
 
   async function load({ silentOnError = false, animate = false } = {}) {
     const id = ++requestID, panel = $('fund-comparison');
+    if (!snapshot) {
+      $('fund-table').replaceChildren(); $('fund-benchmark').replaceChildren();
+      renderStats([]);
+      $('fund-updated').textContent = '正在读取每日快照…';
+      $('fund-performance-status').textContent = '正在读取历史涨幅…';
+      $('fund-empty').hidden = true;
+    }
     try {
       const next = await loadFundSnapshot(group.id);
       if (id !== requestID) return;
@@ -151,6 +168,7 @@ export function initFundComparison() {
       $('fund-updated').textContent = '基金快照读取失败，请稍后重试或运行基金数据更新。';
       if (!snapshot?.rows?.length) {
         $('fund-table').replaceChildren(); $('fund-benchmark').replaceChildren();
+        renderStats([]);
         $('fund-performance-status').textContent = '历史涨幅暂不可用，请先完成基金数据更新。';
       }
       $('fund-empty').hidden = !!snapshot?.rows?.length;
@@ -183,7 +201,6 @@ export function initFundComparison() {
     applyGroupMetadata();
     const panel = $('fund-comparison');
     panel?.classList?.remove?.('is-revealed'); panel?.classList?.add?.('is-switching');
-    $('fund-updated').textContent = '正在读取每日快照…'; $('fund-empty').hidden = true;
     void load({ animate: true });
   }
   for (const [id, link] of groupLinks) {

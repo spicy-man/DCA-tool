@@ -233,10 +233,12 @@ export function normalizeCustomAnchor(customAnchor) {
 }
 
 export function evaluateChannelModel(dataset, {
-  slopePct, anchorMode = ANCHOR_MODES.recent7y, keepOrigSigma = true, offsetPct = 0, customAnchor = null
+  slopePct, followHistSlope = false, anchorMode = ANCHOR_MODES.recent7y, keepOrigSigma = true, offsetPct = 0, customAnchor = null
 } = {}) {
-  const effectiveSlope = Number.isFinite(slopePct) ? slopePct : dataset.defaultSlope;
-  const g = Math.max(-0.99, effectiveSlope / 100), bStar = Math.log(1 + g);
+  // Short histories can round annual growth to -100%. Keep the original log coefficients.
+  const effectiveSlope = followHistSlope ? dataset.orig.slopePct : (Number.isFinite(slopePct) ? slopePct : dataset.defaultSlope);
+  const g = followHistSlope ? dataset.orig.slope : Math.max(-0.99, effectiveSlope / 100);
+  const bStar = followHistSlope ? dataset.orig.b : Math.log(1 + g);
   const normalizedAnchor = anchorMode === ANCHOR_MODES.fullPivot ? ANCHOR_MODES.fullPivot : ANCHOR_MODES.recent7y;
   const basePivot = getBasePivot(dataset, normalizedAnchor);
   const validAnchor = normalizeCustomAnchor(customAnchor);
@@ -253,7 +255,8 @@ export function evaluateChannelModel(dataset, {
     const clampedOffsetPct = Number.isFinite(offsetPct) ? clamp(offsetPct, -40, 60) : 0;
     lnOffset = Math.log(1 + clampedOffsetPct / 100);
     const pivotLnP = basePivot.lnP + lnOffset;
-    aStar = pivotLnP - bStar * basePivot.t;
+    aStar = followHistSlope && normalizedAnchor === ANCHOR_MODES.fullPivot && !clampedOffsetPct
+      ? dataset.orig.a : pivotLnP - bStar * basePivot.t;
     effectiveOffsetPct = clampedOffsetPct;
     pivotOut = { t: basePivot.t, date: basePivot.date, lnP: pivotLnP, price: basePivot.price * (1 + clampedOffsetPct / 100) };
   }
@@ -278,7 +281,7 @@ export function evaluateChannelModel(dataset, {
     const dist = Math.abs(zEnd - tier.k);
     if (dist < minDist) { minDist = dist; closestIdx = idx; }
   });
-  const g6 = Math.pow(1 + g, 0.5), g12 = 1 + g;
+  const g6 = Math.exp(bStar * 0.5), g12 = Math.exp(bStar);
   const tiers = CHANNEL_TIERS.map((tier, idx) => {
     const mult = Math.exp(tier.k * sigmaUsed), pNow = fitEnd * mult;
     return {

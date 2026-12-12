@@ -129,5 +129,12 @@ export function hasBlockingDataGap(status, now = Date.now(), graceMinutes = 120)
   if (!Array.isArray(status?.results) || !status.results.length || status.results.some(r => !isSourceRecord(r))) return true;
   const requiredDate = latestClosedSession(now, graceMinutes);
   const bySymbol = new Map(status.results.map(r => [r.symbol, r]));
-  return BUILTIN_SOURCES.some(s => !bySymbol.has(s)) || status.results.some(r => !isSourceHealthy(r, requiredDate));
+  const expectedDate = latestClosedSession(now);
+  return BUILTIN_SOURCES.some(s => !bySymbol.has(s)) || status.results.some(r => {
+    // The updater marks yesterday's complete snapshot stale against today's close.
+    if (requiredDate < expectedDate && r.date === requiredDate && (r.expectedDate ?? status.expectedDate) === expectedDate) {
+      return !r.ok || !!r.missingDates?.length;
+    }
+    return !isSourceHealthy(r, requiredDate);
+  });
 }

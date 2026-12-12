@@ -4,6 +4,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { FUND_GROUPS, getFundGroup } from '../public/js/domain/funds.mjs';
+import { BUILTIN_SOURCES, healthSummary } from '../public/js/domain/data-health.mjs';
+import { hasSubstantiveStatusChange } from '../server/snapshot-changes.mjs';
 import { refreshFunds } from '../server/updater.mjs';
 
 const now = Date.parse('2026-10-26T08:00Z');
@@ -81,4 +83,30 @@ test('基准缓存JSON损坏仅影响历史收益，新基金报价仍保存且�
   assert.equal(saved.performance.ok, false);
   assert.deepEqual(saved.performance.rows, previous.performance.rows);
   assert.deepEqual(saved.performance.benchmark, previous.performance.benchmark);
+});
+
+test('独立刷新将失败与恢复写入可发布状态，保留美股及未刷新分组', async t => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'dca-fund-status-'));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const file = path.join(dataDir, 'status.json');
+  const market = { version: 1, complete: true, checkedAt: '2026-10-23T22:00:00Z', expectedDate: '2026-10-23',
+    results: BUILTIN_SOURCES.map(symbol => ({ symbol, ok: true, date: '2026-10-23' })) };
+  await writeFile(file, JSON.stringify(market));
+  const read = async () => JSON.parse(await readFile(file, 'utf8'));
+  await refreshFunds({ dataDir, now, fetchText: async () => { throw Error('offline'); } });
+  const failed = await read();
+  const { funds, ...preserved } = failed;
+  assert.deepEqual(preserved, market);
+  assert.equal(funds.ok, false);
+  assert.match(healthSummary(failed, now), /场内基金部分更新失败/);
+  assert.ok(hasSubstantiveStatusChange(JSON.stringify(market), JSON.stringify(failed)));
+  await refreshFunds({ dataDir, now: now + 1000, group: 'sp500', fetchText: source });
+  const partial = await read();
+  assert.deepEqual(partial.funds.groups.map(g => g.ok), [false, true]);
+  assert.equal(partial.funds.complete, false);
+  await refreshFunds({ dataDir, now: now + 2000, fetchText: source });
+  const recovered = await read();
+  assert.equal(recovered.funds.complete, true);
+  assert.match(healthSummary(recovered, now), /整体数据：已到齐/);
+  assert.ok(hasSubstantiveStatusChange(JSON.stringify(partial), JSON.stringify(recovered)));
 });

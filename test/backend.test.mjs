@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,readdir,readFile,writeFile,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {once} from 'node:events';
-import {refreshAll,parseCNN,CNN_URL,ARCHIVE_URL} from '../server/updater.mjs';
+import {refreshAll,recoverSentiment,parseCNN,CNN_URL,ARCHIVE_URL} from '../server/updater.mjs';
 import {withDataLock} from '../server/storage.mjs';
 import {latestClosedSession,sessionClose,isTradingDay} from '../public/js/domain/trading-calendar.mjs';
 import {normalizeYahoo,SYMBOLS} from '../public/js/domain/market.mjs';
@@ -839,4 +839,47 @@ test('局部刷新保留已有 status.funds，本地 HTTP 拦截隐藏子目录�
   })));
   assert.equal(maxActive, 1);
   assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+});
+
+test('#6 损坏的情绪 CSV 仅显式恢复，存档失败保留原件，成功备份并保护可读日期', async t => {
+  const d = await dir(t);
+  const file = path.join(d, 'fear-greed.csv');
+  const damaged = csv(dates) + '2025-99-01,30,Fear\n';
+  await writeFile(file, damaged);
+  const backups = async () => (await readdir(d)).filter(name => name.endsWith('.bak'));
+  let calls = 0;
+  const options = { ...opts(d), fetchText: async url => {
+    calls++;
+    assert.equal(url, ARCHIVE_URL);
+    return csv(dates);
+  } };
+  const normal = await refreshAll({ ...options, sources: ['Fear & Greed'], sentimentSource: 'archive' });
+  assert.match(normal.results[0].error, /fear-greed\.csv.*--recover-sentiment/);
+  assert.equal(calls, 0);
+  for (const body of ['broken', csv(dates.slice(1)), csv(['2024-12-01'])]) {
+    const failed = await recoverSentiment({ ...options, fetchText: async () => body });
+    assert.equal(failed.results[0].ok, false);
+    assert.equal(await readFile(file, 'utf8'), damaged);
+    assert.deepEqual(await backups(), []);
+  }
+  for (const badHeader of [csv(dates).replace('Date', 'bad'), csv(dates).split('\n').slice(1).join('\n')]) {
+    await writeFile(file, badHeader);
+    const truncated = await recoverSentiment({ ...options, fetchText: async () => csv(dates.slice(1)) });
+    assert.match(truncated.results[0].error, /缺失已有历史日期/);
+    assert.equal(await readFile(file, 'utf8'), badHeader);
+    assert.deepEqual(await backups(), []);
+  }
+  await writeFile(file, damaged);
+  const result = await recoverSentiment(options);
+  assert.equal(result.results[0].ok, true);
+  assert.deepEqual(result.requestedSources, ['Fear & Greed']);
+  assert.equal(calls, 1);
+  const names = await backups();
+  assert.equal(names.length, 1);
+  assert.equal(await readFile(path.join(d, names[0]), 'utf8'), damaged);
+  const restored = await readFile(file, 'utf8');
+  assert.equal(parseCSV(restored).at(-1).source, SOURCE_FALLBACK);
+  await assert.rejects(recoverSentiment(options), /无需恢复/);
+  assert.equal(await readFile(file, 'utf8'), restored);
+  assert.equal(calls, 1);
 });

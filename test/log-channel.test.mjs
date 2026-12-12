@@ -325,6 +325,17 @@ test('浏览器持久化：往返保存、旧版 v3 迁移、脏字段严格过�
   assert.equal(loaded.state.symbols.SPY.anchorMode, ANCHOR_MODES.fullPivot);
   assert.equal(loaded.state.symbols.SPY.followHistSlope, true);
 
+  const fast = buildChannelDataset('FAST', makeSyntheticSeries({ years: 2, annualGrowth: 1.3 }));
+  assert.ok(fast.maxSlope > 120);
+  for (const slopePct of [120, fast.maxSlope]) {
+    state.symbols.FAST = { ...state.symbols.SPY, followHistSlope: false, slopePct };
+    assert.ok(saveChannelState(state, mem).ok);
+    const restored = loadChannelState(mem).state.symbols.FAST;
+    assert.equal(restored.slopePct, slopePct);
+    assert.equal(evaluateChannelModel(fast, restored).tiers[3].p12m,
+      evaluateChannelModel(fast, state.symbols.FAST).tiers[3].p12m);
+  }
+
   // Legacy flat v3 schema migration
   const legacyRaw = JSON.stringify({
     windowId: 'all',
@@ -1041,3 +1052,88 @@ test('#34 横向对比不将正偏离标的标为安全边际最高或相对便�
     assert.notEqual(row.className, 'row-buy');
   }
 });
+
+test('#8 历史模式保留陡降样本的原始拟合，手调仍有下限', async t => {
+  const rows = ['2026-01-01', '2026-04-01', '2026-07-01'].map((date, i) => ({ date, close: [100, 65, 35][i] }));
+  const ds = buildChannelDataset('AAPL', rows);
+  const harness = createChannelPageHarness({
+    search: '?symbol=AAPL', customSymbols: ['AAPL'], snapshots: { AAPL: { symbol: 'AAPL', rows } }
+  });
+  t.after(() => harness.restore());
+  const { initLogChannelPage } = await import('../public/js/features/channel/page.mjs');
+  initLogChannelPage();
+  await flushAsync();
+  const el = id => harness.elements.get(id);
+  assert.equal(el('kpi2-fit').textContent, '$36.07');
+  assert.equal(el('channel-slope-badge').textContent, ds.orig.slopePct.toFixed(1) + '%');
+  const slider = el('channel-slope-slider');
+  assert.ok(Number(slider.min) <= Number(slider.value));
+  el('btn-compare-open').dispatchEvent({ type: 'click' });
+  assert.ok(el('channel-comp-tbody').children[0].textContent.includes('$36.07'));
+  slider.value = '-70';
+  slider.dispatchEvent({ type: 'input' });
+  assert.equal(el('channel-slope-badge').textContent, '-50.0%');
+  assert.equal(el('kpi2-fit').textContent, '$51.40');
+});
+
+test('#8 极短样本年化舍入到 -100% 时仍按对数回归外推', () => {
+  const ds = buildChannelDataset('TEST', [100, 65, 35].map((close, i) => ({ date: '2026-01-0' + (5 + i), close })));
+  const m = evaluateChannelModel(ds, { followHistSlope: true, anchorMode: ANCHOR_MODES.fullPivot });
+  assert.equal(ds.orig.slopePct, -100);
+  assert.equal(m.fitEnd, ds.orig.fitEnd);
+  assert.equal(m.zEnd, ds.orig.zEnd);
+  const center = m.tiers.find(tier => tier.k === 0);
+  for (const [years, value] of [[0.5, center.p6m], [1, center.p12m]]) {
+    assert.ok(Math.abs(value / Math.exp(ds.orig.a + ds.orig.b * (ds.tEnd + years)) - 1) < 1e-10);
+  }
+});
+
+for (const method of ['POST', 'DELETE']) {
+  test('#7 首载期间 ' + method + ' 保留内置行情并忽略迟到的旧批次', async t => {
+    const add = method === 'POST';
+    const rows = makeSyntheticSeries();
+    const harness = createChannelPageHarness({
+      customSymbols: add ? [] : ['AAPL'],
+      snapshots: { SPY: { symbol: 'SPY', rows }, AAPL: { symbol: 'AAPL', rows } }
+    });
+    t.after(() => harness.restore());
+    const el = id => harness.elements.get(id);
+    el('custom-symbol-list').querySelectorAll = () => [];
+    const original = globalThis.fetch;
+    let release, spyRequests = 0;
+    const pending = new Promise(resolve => { release = resolve; });
+    Object.defineProperty(globalThis, 'fetch', { configurable: true, value: async (url, opts) => {
+      if (url === './api/symbols') {
+        assert.equal(opts.method, method);
+        return { ok: true, json: async () => ({ symbol: 'AAPL', symbols: add ? ['AAPL'] : [] }) };
+      }
+      if (url.endsWith('/spy.json') && ++spyRequests === 1) {
+        await pending;
+        return { ok: true, json: async () => ({ symbol: 'SPY', rows: makeSyntheticSeries({ basePrice: 1 }) }) };
+      }
+      return original(url, opts);
+    } });
+    const { initLogChannelPage } = await import('../public/js/features/channel/page.mjs');
+    initLogChannelPage();
+    await flushAsync();
+    assert.equal(spyRequests, 1);
+    if (add) {
+      el('custom-symbol').value = 'AAPL';
+      el('symbol-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+    } else {
+      el('custom-symbol-list').children[0].children.at(-1).dispatchEvent({ type: 'click' });
+    }
+    await flushAsync();
+    assert.equal(el('channel-symbol').value, add ? 'AAPL' : 'SPY');
+    assert.notEqual(el('channel-price-close').textContent, '$—');
+    el('channel-symbol').value = 'SPY';
+    el('channel-symbol').dispatchEvent({ type: 'change' });
+    const price = el('channel-price-close').textContent;
+    assert.notEqual(price, '$—');
+    release();
+    await flushAsync();
+    assert.equal(el('channel-price-close').textContent, price);
+    el('btn-compare-open').dispatchEvent({ type: 'click' });
+    assert.equal(el('channel-comp-tbody').children.length, add ? 2 : 1);
+  });
+}
