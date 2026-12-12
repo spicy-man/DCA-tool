@@ -83,20 +83,20 @@
   "funds": {
     "ok": true,
     "complete": true,
-    "checkedAt": "2026-12-12T01:25:50.646Z",
-    "lastAttemptAt": "2026-12-12T01:25:50.646Z",
+    "checkedAt": "2026-12-12T15:33:36.315Z",
+    "lastAttemptAt": "2026-12-12T15:33:36.315Z",
     "performance": {
       "ok": true,
       "complete": true,
-      "endDate": "2026-12-10"
+      "endDate": "2026-12-11"
     },
     "groups": [
       {
         "groupId": "nasdaq100",
         "ok": true,
         "count": 12,
-        "checkedAt": "2026-12-12T01:25:50.646Z",
-        "performanceDate": "2026-12-10",
+        "checkedAt": "2026-12-12T15:33:36.315Z",
+        "performanceDate": "2026-12-11",
         "performanceOk": true,
         "performanceComplete": true
       },
@@ -104,8 +104,8 @@
         "groupId": "sp500",
         "ok": true,
         "count": 4,
-        "checkedAt": "2026-12-12T01:25:50.646Z",
-        "performanceDate": "2026-12-10",
+        "checkedAt": "2026-12-12T15:33:36.315Z",
+        "performanceDate": "2026-12-11",
         "performanceOk": true,
         "performanceComplete": true
       }
