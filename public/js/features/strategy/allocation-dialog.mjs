@@ -284,6 +284,19 @@ export function initAllocationDialog() {
     runPreviewNow();
   }
 
+  const subscribe = $('allocation-reminder');
+  if (subscribe) subscribe.onclick = () => {
+    const tierFactor = validateTierFactor();
+    if (tierFactor === null) return;
+    const { total, buyDay, fearThreshold, entries } = parseAllocationForm();
+    const items = entries.filter(e => e.weight !== 0).map(e => ({
+      symbol: e.symbol, weight: e.weight, fearCount: e.fearRaw.trim() ? e.fearCount : NaN
+    }));
+    subscribe.dispatchEvent(new CustomEvent('reminder-plan', { detail: {
+      kind: 'portfolio', strategy: selectedPlan, total, buyDay, fearThreshold, tierFactor, items
+    } }));
+  };
+
   openBtn.addEventListener('click', () => {
     const allocation = getAllocationState(), params = signalSettings();
     clearFailedMarketSymbols(); selectPlan(allocation.plan);

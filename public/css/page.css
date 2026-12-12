@@ -10,10 +10,39 @@
 html.i18n-loading body { visibility: hidden; }
 [data-locale="en"] [data-zh-only] { display: none !important; }
 * { box-sizing: border-box; }
-#symbol-dialog, #allocation-dialog { width: min(440px, calc(100% - 32px)); border: 1px solid var(--border); border-radius: 12px; padding: 24px; color: var(--navy); }
-#symbol-dialog::backdrop, #allocation-dialog::backdrop { background: rgb(25 55 74 / 35%); }
-#symbol-dialog h2, #allocation-dialog h2 { margin-top: 0; font-size: 20px; }
-#symbol-dialog p, #allocation-dialog p { line-height: 1.7; }
+#reminder-dialog, #symbol-dialog, #allocation-dialog { width: min(440px, calc(100% - 32px)); border: 1px solid var(--border); border-radius: 12px; padding: 24px; color: var(--navy); }
+#reminder-dialog::backdrop, #symbol-dialog::backdrop, #allocation-dialog::backdrop { background: rgb(25 55 74 / 35%); }
+#reminder-dialog h2, #symbol-dialog h2, #allocation-dialog h2 { margin-top: 0; font-size: 20px; }
+#reminder-dialog p, #symbol-dialog p, #allocation-dialog p { line-height: 1.7; }
+.signal-title, #reminder-open:not([hidden]) { display: flex; align-items: center; gap: 12px; }
+#reminder-open { gap: 6px; height: 32px; padding: 0 10px; color: var(--navy); white-space: nowrap; }
+#reminder-open svg { width: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#reminder-dialog { max-height: calc(100dvh - 32px); overflow: auto; }
+#reminder-dialog p { font-size: 13px; color: #506271; }
+#reminder-dialog fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#reminder-dialog .allocation-heading h2 { margin: 0; }
+#reminder-summary:not(:empty) { margin: 18px 0; background: #f5f6fa; padding: 16px; border-radius: 7px; }
+#reminder-summary strong { font-size: 16px; }
+#reminder-summary p { margin: 4px 0 12px; }
+#reminder-summary table { width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+#reminder-summary :is(th,td) { text-align: right; padding: 8px 2px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+#reminder-summary :is(th,td):first-child { text-align: left; font-weight: 600; }
+#reminder-summary th { color: #506271; font-weight: 500; }
+#reminder-form input[type=email], #reminder-verify input { width: 100%; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 5px; font-size: 16px; }
+#reminder-verify input { letter-spacing: .35em; }
+#reminder-dialog .reminder-amount { display: flex; align-items: center; gap: 8px; margin: 14px 0; font-size: 13px; }
+.reminder-amount input { accent-color: var(--navy); margin: 0; }
+#reminder-form .primary { width: 100%; margin-top: 4px; height: 40px; }
+#reminder-result:not(:empty) { margin-top: 14px; padding: 12px; background: #edf4fa; border-radius: 6px; }
+#reminder-result a { color: #106376; font-weight: 600; }
+@media(max-width: 600px) {
+  .signal-title { flex-wrap: wrap; gap: 6px; }
+  #reminder-open { font-size: 12px; }
+  #allocation-dialog .symbol-dialog-actions { flex-wrap: wrap; gap: 6px; }
+  #allocation-dialog .symbol-dialog-actions #allocation-reminder { flex: 1.5; padding: 0 6px; white-space: nowrap; }
+  #reminder-dialog { padding: 16px; }
+  #reminder-summary:not(:empty) { padding: 12px; }
+}
 #custom-symbol { display: block; width: 100%; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; font: inherit; color: inherit; text-transform: uppercase; }
 #allocation-total { font-variant-numeric: tabular-nums; }
 #symbol-message, #allocation-message { min-height: 24px; }

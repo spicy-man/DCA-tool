@@ -21,6 +21,18 @@ export const EN_MESSAGES = Object.freeze({
 
   // Main title & controls
   'main.heading': 'DCA Signals',
+  'reminder.open': 'Subscribe to plan',
+  'reminder.title': 'Subscribe to this plan',
+  'reminder.portfolio': 'Subscribe to portfolio',
+  'reminder.amount': 'Save base amount and include amounts in emails',
+  'reminder.address': 'Email address',
+  'reminder.privacy': 'By default, only your address, language and strategy settings are sent. Amounts stay on this device. Emails are sent only on signals after close data is available.',
+  'reminder.close': 'Close',
+  'reminder.code': 'Email verification code',
+  'reminder.validity': 'Valid for 30 minutes. Up to 5 attempts. Keep this code private.',
+  'reminder.restart': 'Start over',
+  'reminder.confirm': 'Confirm subscription',
+  'reminder.submit': 'Send code',
   'price.title': 'SPY · Adjusted Candlestick',
   'price.loading': 'Loading ETF market data…',
   'symbol.label': 'Asset',
