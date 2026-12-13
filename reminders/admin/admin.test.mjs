@@ -145,6 +145,13 @@ test('行情获取失败时返回具体原因',async t=>{
   assert.equal((await run(()=>new Response('not json'))).error,'解析失败');
   assert.equal((await run(()=>{throw new TypeError('fail');})).error,'网络失败');
   assert.equal((await run(()=>{throw new DOMException('t','TimeoutError');})).error,'请求超时');
+  const seen=[];
+  const prevFetch=globalThis.fetch;
+  globalThis.fetch=async url=>{seen.push(String(url));return Response.json({version:1,assets:{QQQ:{'2026-12-11':{}}},scores:[]});};
+  try {
+    await post('/summary',{},{...config,DATA_URL:'https://dca-data.example.workers.dev/'});
+  } finally { globalThis.fetch=prevFetch; }
+  assert.equal(seen.at(-1),'https://dca-data.example.workers.dev/reminder-signals.json');
 });
 
 test('总览数据默认脱敏，区分预计、等待行情和已确定任务，完整邮箱仅按单条引用返回',async t=>{

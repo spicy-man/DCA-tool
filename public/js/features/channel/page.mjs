@@ -1117,6 +1117,7 @@ export function initLogChannelPage() {
   async function loadHealth() {
     if (!statusEl) return null;
     try {
+      await deploymentReady;
       const health = await loadSourceHealth();
       statusEl.textContent = healthSummary(health, Date.now(), { locale: getLocale() });
       return health;

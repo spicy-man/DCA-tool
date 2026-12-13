@@ -13,9 +13,10 @@ function reply(body, status = 200, type = 'text/plain') {
 }
 const json = value => reply(JSON.stringify(value),200,'application/json');
 
-async function prices() {
+async function prices(env) {
   try {
-    const response = await fetch('https://spicy-man.github.io/DCA-tool/reminder-signals.json',
+    const base = (env?.DATA_URL || 'https://dca-data.ggstar.workers.dev').replace(/\/?$/, '/');
+    const response = await fetch(new URL('reminder-signals.json', base).href,
       {signal:AbortSignal.timeout(10000)});
     if (!response.ok) return {error:'HTTP '+response.status,missing:[]};
     const feed = await response.json();
@@ -46,7 +47,7 @@ export default {
       if (!data || typeof data!=='object') return reply('Invalid request',400);
       const now = Date.now();
       if (pathname==='/summary') {
-        const [info,market] = await Promise.all([overview(env.DB,now),prices()]);
+        const [info,market] = await Promise.all([overview(env.DB,now),prices(env)]);
         return json({...info,market,writes:env.ADMIN_WRITES==='on'});
       }
       if (pathname==='/dashboard') return json(await dashboard(env.DB,now));

@@ -2,6 +2,7 @@ node_modules/
 *.tmp
 
 dist/
+dist-data/
 .local-data/
 public/data/.refresh.lock
 public/data/.fear-greed.csv.*.bak

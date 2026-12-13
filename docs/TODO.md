@@ -31,14 +31,14 @@
 
 ## 窗口 2：内置行情数据迁往 Cloudflare Workers Static Assets
 
-- 状态：待开始
-- 分支：从 `main` 切出新分支（例如 `feat/cf-static-data`）
+- 状态：已完成待配置 Secrets 与提 PR
+- 分支：`feat/cf-static-data`
 - 改动范围：
-  - 新建免绑卡的 Cloudflare Workers Static Assets 静态数据项目，配置 `_headers` CORS 与缓存头（本阶段不引入 Workers KV）
-  - 改造 [pages.yml](../.github/workflows/pages.yml)：抓取与校验留在 GitHub Actions，产出物直接推送到 Cloudflare，不再向 `main` 提交 `public/data/*`
-  - 改造 [data-client.mjs](../public/js/services/data-client.mjs) 与 [build-site.mjs](../scripts/build-site.mjs)：线上静态站点读取 Cloudflare 数据域名，本地 `npm start` 继续读取 `./data/`
-  - 将 `reminders/` 与 `reminders/admin/` 的信号与行情地址切到 Cloudflare 数据域名
-  - 同步更新 `.gitignore` 与 [repo-hygiene.test.mjs](../test/repo-hygiene.test.mjs) 的数据文件白名单断言
+  - 新增 `wrangler.data.toml`（纯 `[assets]` 静态资产模式，`dca-data`）、`scripts/build-data-site.mjs`（含 `_headers` CORS 与 `reminder-signals.json`）与 `scripts/seed-remote-data.mjs`（抓取前同步远端最新快照）
+  - 拆分工作流：新增 `.github/workflows/update-data.yml` 负责定时抓取并直传 Cloudflare，不再向 `main` 提交 `public/data/*`；精简 [pages.yml](../.github/workflows/pages.yml) 仅负责主站构建与部署
+  - 改造 [data-client.mjs](../public/js/services/data-client.mjs)、[build-site.mjs](../scripts/build-site.mjs)、[funds-page.mjs](../public/js/funds-page.mjs) 与 [page.mjs](../public/js/features/channel/page.mjs)：线上静态站读 Cloudflare 数据域名，本地 `npm start` 继续读 `./data/`
+  - [strategy-delivery.mjs](../reminders/strategy-delivery.mjs) 与 [worker.mjs](../reminders/admin/worker.mjs) 优先读取 `DATA_URL`（默认指向 Cloudflare 数据域名）
+  - 保留仓库现有 `public/data/*` 作为冻结基线，保障离线单测与本地首次启动零回归
 - 验收标准：
   - 本地 `npm start`、线上 GitHub Pages、提醒 Worker 与管理后台均能正常读取最新数据
   - 定时抓取更新后不再往 `main` 产生新的快照提交

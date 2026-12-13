@@ -70,7 +70,8 @@ export function signalMail(plan, result, date, en, manage) {
 }
 
 async function loadFeed(env) {
-  const response = await fetch(new URL('reminder-signals.json', env.SITE_URL.replace(/\/?$/, '/')).href,
+  const base = (env.DATA_URL || env.SITE_URL).replace(/\/?$/, '/');
+  const response = await fetch(new URL('reminder-signals.json', base).href,
     { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw Error('Signal feed unavailable');
   const feed = await response.json();

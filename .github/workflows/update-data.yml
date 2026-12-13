@@ -1,0 +1,150 @@
+name: Update market data to Cloudflare
+on:
+  schedule:
+    # Domestic Nasdaq-100 and S&P 500 ETFs (Beijing time): off-peak minutes; also catch up stale US sources.
+    - cron: '11 9 * * 2-6'
+      timezone: Asia/Shanghai
+    - cron: '17 15 * * 1-6'
+      timezone: Asia/Shanghai
+    - cron: '23 21 * * 1-6'
+      timezone: Asia/Shanghai
+    # F&G Mon-Fri every six hours plus Tue-Sat 04:29 NY overnight/weekend catch-up.
+    # US ETFs refresh at close +13/+79 min (including Jul/Nov/Dec early closes) plus 18:37 NY catch-up guardrail.
+    - cron: '29 4 * * 2-6'
+      timezone: America/New_York
+    - cron: '17 10 * * 1-5'
+      timezone: America/New_York
+    - cron: '13 13 * 7,11,12 1-5'
+      timezone: America/New_York
+    - cron: '19 14 * 7,11,12 1-5'
+      timezone: America/New_York
+    - cron: '13 16 * * 1-5'
+      timezone: America/New_York
+    - cron: '19 17 * * 1-5'
+      timezone: America/New_York
+    - cron: '37 18 * * 1-5'
+      timezone: America/New_York
+    - cron: '23 22 * * 1-5'
+      timezone: America/New_York
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Refresh all sources even if already current
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: update-market-data
+  cancel-in-progress: false
+  queue: max
+jobs:
+  schedule:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sources: ${{ steps.gate.outputs.sources }}
+      funds: ${{ steps.gate.outputs.funds }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Seed latest remote status for schedule gate
+        if: github.event_name == 'schedule'
+        env:
+          DATA_BASE_URL: ${{ vars.DATA_BASE_URL || 'https://dca-data.ggstar.workers.dev' }}
+        run: node scripts/seed-remote-data.mjs
+      - name: Select sources for this scheduled slot
+        id: gate
+        env:
+          REFRESH_SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            node scripts/refresh-schedule.mjs >> "$GITHUB_OUTPUT"
+          else
+            echo 'sources=Fear & Greed,SPY,QQQ,VGT,SMH,BRK-B' >> "$GITHUB_OUTPUT"
+            echo 'funds=true' >> "$GITHUB_OUTPUT"
+          fi
+  update:
+    needs: schedule
+    if: github.ref == 'refs/heads/main' && (needs.schedule.outputs.sources != '' || needs.schedule.outputs.funds == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Seed latest remote snapshots
+        env:
+          DATA_BASE_URL: ${{ vars.DATA_BASE_URL || 'https://dca-data.ggstar.workers.dev' }}
+        run: node scripts/seed-remote-data.mjs
+      - name: Update sources
+        id: update
+        if: needs.schedule.outputs.sources != ''
+        continue-on-error: true
+        env:
+          FEAR_GREED_SOURCE: ${{ vars.FEAR_GREED_SOURCE || 'auto' }}
+          CNN_FETCH_USER_AGENT: ${{ vars.CNN_FETCH_USER_AGENT }}
+          FORCE_REFRESH: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force) }}
+          REFRESH_SOURCES: ${{ needs.schedule.outputs.sources }}
+        run: |
+          ARGS=""
+          if [ "$FORCE_REFRESH" != "true" ]; then
+            ARGS="$ARGS --scheduled"
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            ARGS="$ARGS --catch-up"
+          fi
+          BEFORE_STAT=$(stat -c '%.Y:%i' public/data/status.json 2>/dev/null || echo '')
+          set +e
+          node scripts/update-data.mjs $ARGS
+          RC=$?
+          set -e
+          AFTER_STAT=$(stat -c '%.Y:%i' public/data/status.json 2>/dev/null || echo '')
+          if [ "$RC" -ne 0 ] && [ "$BEFORE_STAT" = "$AFTER_STAT" ]; then
+            echo 'status_written=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'status_written=true' >> "$GITHUB_OUTPUT"
+          fi
+          exit "$RC"
+      - name: Update domestic ETF snapshots
+        id: funds
+        if: needs.schedule.outputs.funds == 'true'
+        continue-on-error: true
+        run: node scripts/update-funds.mjs
+      - name: Build static data bundle
+        id: bundle
+        if: steps.update.outcome != 'failure' || steps.update.outputs.status_written == 'true' || steps.funds.outcome == 'success'
+        run: node scripts/build-data-site.mjs
+      - name: Deploy static data to Cloudflare Workers Assets
+        id: deploy
+        if: steps.bundle.outcome == 'success'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo 'Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret.' >&2
+            exit 1
+          fi
+          npx --yes wrangler@4 deploy -c wrangler.data.toml
+      - name: Report deployment and all source states
+        if: always() && steps.update.outcome != 'skipped'
+        env:
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+          UPDATE_OUTCOME: ${{ steps.update.outcome }}
+        run: node scripts/report-data-status.mjs
+      - name: Report fund update failure
+        if: always() && steps.funds.outcome == 'failure'
+        run: |
+          echo '部分基金数据更新失败；已保留上次有效数据，请核对各区间日期。'
+          exit 1
