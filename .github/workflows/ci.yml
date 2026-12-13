@@ -1,0 +1,28 @@
+name: PR CI
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Lint architecture, version, and repo hygiene
+        run: npm run lint
+      - name: Test application
+        run: npm test
+      - name: Install reminder admin dependencies
+        working-directory: reminders/admin
+        run: npm ci
+      - name: Test reminder admin
+        working-directory: reminders/admin
+        run: npm test
