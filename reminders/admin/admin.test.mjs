@@ -132,3 +132,17 @@ test('额度重置只影响目标邮箱当天的申请计数',async t=>{
   assert.equal(db.prepare('SELECT COUNT(*) n FROM limits_daily').get().n,4);
   assert.equal(db.prepare('SELECT * FROM limits_daily WHERE bucket=?').get(key),undefined);
 });
+
+test('行情获取失败时返回具体原因',async t=>{
+  const {config}=fixture(t);
+  const original=globalThis.fetch;
+  const run=async impl=>{
+    globalThis.fetch=async url=>String(url).endsWith('/reminder-signals.json')?impl():original(url);
+    try { return (await (await post('/summary',{},config)).json()).market; } finally { globalThis.fetch=original; }
+  };
+  assert.equal((await run(()=>new Response('x',{status:503}))).error,'HTTP 503');
+  assert.equal((await run(()=>Response.json({version:1})) ).error,'数据格式不符');
+  assert.equal((await run(()=>new Response('not json'))).error,'解析失败');
+  assert.equal((await run(()=>{throw new TypeError('fail');})).error,'网络失败');
+  assert.equal((await run(()=>{throw new DOMException('t','TimeoutError');})).error,'请求超时');
+});

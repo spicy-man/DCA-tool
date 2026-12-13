@@ -16,14 +16,16 @@ const json = value => reply(JSON.stringify(value),200,'application/json');
 async function prices() {
   try {
     const response = await fetch('https://spicy-man.github.io/DCA-tool/reminder-signals.json',
-      {signal:AbortSignal.timeout(4000),redirect:'error'});
-    if (!response.ok) return null;
+      {signal:AbortSignal.timeout(10000)});
+    if (!response.ok) return {error:'HTTP '+response.status,missing:[]};
     const feed = await response.json();
-    if (feed.version!==1) return null;
+    if (feed?.version!==1 || typeof feed.assets!=='object' || !feed.assets || !Array.isArray(feed.scores)) return {error:'数据格式不符',missing:[]};
     const missing = SYMBOLS.filter(symbol=>!Object.keys(feed.assets[symbol] || {}).length);
     const dates = SYMBOLS.filter(s=>!missing.includes(s)).map(s=>Object.keys(feed.assets[s]).sort().at(-1));
     return {missing,price:dates.sort()[0],score:feed.scores.at(-1)?.date};
-  } catch { return null; }
+  } catch (err) {
+    return {error:err?.name==='TimeoutError'?'请求超时':err instanceof SyntaxError?'解析失败':'网络失败',missing:[]};
+  }
 }
 
 export default {

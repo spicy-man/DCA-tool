@@ -89,8 +89,9 @@ export const client = String.raw`(() => {
       add(cell,'small',title);add(cell,'strong',value);add(cell,'small',note);
     }
     $('health').textContent='最近调度完成 '+date(info.finished)+'　可用行情截至 '+(info.market?.price||'未知')+'　恐慌指数截至 '+(info.market?.score||'未知')
-      +(info.market?.missing.length?'　缺少行情 '+info.market.missing.join('、'):'');
-    $('health').classList.toggle('bad', !info.market?.score || info.market.missing.length || !info.finished || Date.now()-info.finished>360000);
+      +(info.market?.error?'　行情获取失败（'+info.market.error+'）':'')
+      +(info.market?.missing?.length?'　缺少行情 '+info.market.missing.join('、'):'');
+    $('health').classList.toggle('bad', !info.market?.score || info.market.error || info.market.missing?.length || !info.finished || Date.now()-info.finished>360000);
     if (!email) events(info.events);
   }
   function action(parent,account,key,plan) {
