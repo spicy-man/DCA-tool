@@ -24,88 +24,140 @@ export async function requestCustomSymbols(method, symbol, fallbackError) {
   return result;
 }
 
-export async function initSymbolDialog({ deploymentInfo } = {}) {
+export function createSymbolDialog({
+  select,
+  extraSelects = [],
+  builtinSymbols = SYMBOLS,
+  normalizeSymbols = list => (Array.isArray(list) ? list : []),
+  isDuplicate = sym => Array.from(select?.options || []).some(opt => opt.value === sym),
+  onSync,
+  onAdded,
+  onRemoved
+} = {}) {
   const $ = id => document.getElementById(id);
-  const select = $('symbol'), dialog = $('symbol-dialog'), input = $('custom-symbol');
-  const message = $('symbol-message'), submit = $('symbol-submit'), floatSelect = $('floating-charts-symbol');
+  const controls = [select, ...extraSelects].filter(Boolean);
   let busy = false;
+  let dialogBound = false;
+  let localEnabled = false;
+
+  const setMessage = text => {
+    const message = $('symbol-message');
+    if (message) message.textContent = text;
+  };
   const setBusy = value => {
     busy = value;
-    submit.disabled = input.disabled = value;
-    for (const btn of $('custom-symbol-list').querySelectorAll('button')) btn.disabled = value;
+    for (const node of [$('symbol-submit'), $('custom-symbol')]) if (node) node.disabled = value;
+    for (const btn of $('custom-symbol-list')?.querySelectorAll('button') || []) btn.disabled = value;
   };
-  function sync(symbols) {
-    const selected = select.value;
-    for (const control of [select, floatSelect]) {
-      for (const opt of Array.from(control.options)) {
-        if (!SYMBOLS.includes(opt.value) && !symbols.includes(opt.value)) opt.remove();
-      }
-    }
-    for (const sym of symbols) {
-      if (Array.from(select.options).some(opt => opt.value === sym)) continue;
-      select.add(new Option(sym, sym));
-      floatSelect.add(new Option(sym, sym));
-    }
-    $('custom-symbol-list').replaceChildren(...symbols.map(sym => {
-      const btn = el('button', { type: 'button', text: bi('删除', 'Remove'), 'aria-label': bi('删除 ', 'Remove ') + sym, disabled: busy });
-      btn.addEventListener('click', () => remove(sym));
-      return el('li', null, el('strong', { text: sym }), btn);
-    }));
-    if (selected && !SYMBOLS.includes(selected) && !symbols.includes(selected)) {
-      select.value = SYMBOLS[0];
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    floatSelect.value = select.value;
-  }
   async function runAction(waitText, fn) {
     if (busy) return;
     setBusy(true);
-    message.textContent = waitText;
-    try { await fn(); } catch (err) { message.textContent = err.message; } finally { setBusy(false); }
+    setMessage(waitText);
+    try { await fn(); } catch (err) { setMessage(err.message); } finally { setBusy(false); }
+  }
+  function bindDialog() {
+    if (dialogBound) return;
+    const dialog = $('symbol-dialog');
+    if (!dialog) return;
+    dialogBound = true;
+    enableDialogLightDismiss(dialog);
+    bindDialogExitFallback(dialog);
+  }
+  function sync(list) {
+    const symbols = normalizeSymbols(list);
+    for (const control of controls) {
+      for (const opt of Array.from(control.options)) {
+        if (!builtinSymbols.includes(opt.value) && !symbols.includes(opt.value)) opt.remove();
+      }
+      for (const sym of symbols) {
+        if (!Array.from(control.options).some(opt => opt.value === sym)) control.add(new Option(sym, sym));
+      }
+    }
+    $('custom-symbol-list')?.replaceChildren(...symbols.map(sym => {
+      const btn = el('button', { type: 'button', text: bi('删除', 'Remove'), 'aria-label': bi(`删除 ${sym}`, `Remove ${sym}`), disabled: busy });
+      btn.addEventListener('click', () => remove(sym));
+      return el('li', null, el('strong', { text: sym }), btn);
+    }));
+    onSync?.(symbols);
+    return symbols;
   }
   const remove = sym => runAction(bi(`正在删除 ${sym}…`, `Removing ${sym}…`), async () => {
-    const result = await requestCustomSymbols('DELETE', sym, bi('删除失败，请稍后重试', 'Failed to remove ticker; try again later'));
-    invalidateSymbolCache(sym);
-    sync(result.symbols);
-    appEvents.dispatchEvent(new Event(events.sourceHealth));
-    message.textContent = bi(`${sym} 已删除`, `${sym} removed`);
+    const result = await requestCustomSymbols('DELETE', sym, bi('删除失败，请稍后重试', 'Failed to remove ticker. Please try again later.'));
+    await onRemoved?.(sym, result, sync);
+    setMessage(bi(`${sym} 已删除`, `${sym} removed`));
   });
 
-  const mode = (deploymentInfo ?? await getDeploymentInfo()).mode;
-  if (mode !== 'local') return;
-  $('add-symbol').disabled = false;
-  $('add-symbol-hint').removeAttribute('title');
-  $('add-symbol-hint').removeAttribute('tabindex');
-  try {
-    const response = await fetch('./data/custom-symbols.json', { cache: 'no-store' });
-    if (response.ok) sync(await response.json());
-    else if (response.status === 404) sync([]);
-    else throw Error(bi('无法读取标的列表', 'Unable to load ticker list'));
-  } catch {
-    message.textContent = bi('自定义标的列表读取失败，请刷新页面后重试。', 'Failed to load custom tickers; refresh and try again.');
+  function enableLocal() {
+    if (localEnabled) return;
+    const btnAdd = $('add-symbol');
+    if (!btnAdd) return;
+    localEnabled = true;
+    btnAdd.disabled = false;
+    $('add-symbol-hint')?.removeAttribute('title');
+    $('add-symbol-hint')?.removeAttribute('tabindex');
+    btnAdd.addEventListener('click', () => $('symbol-dialog')?.showModal?.());
+    bindDialog();
+    $('symbol-form')?.addEventListener('submit', async event => {
+      event.preventDefault();
+      const input = $('custom-symbol');
+      if (busy || !input) return;
+      const sym = input.value.trim().toUpperCase();
+      input.value = sym;
+      if (isDuplicate(sym)) {
+        setMessage(bi(`${sym} 已在标的列表中`, `${sym} is already in the list`));
+        return;
+      }
+      await runAction(bi(`正在获取 ${sym} 完整历史行情，请稍候…`, `Fetching full history for ${sym}, please wait…`), async () => {
+        const result = await requestCustomSymbols('POST', sym, bi('添加失败，请稍后重试', 'Failed to add ticker. Please try again later.'));
+        await onAdded?.(result, sync);
+        input.value = '';
+        setMessage(bi(`${result.symbol} 已添加`, `${result.symbol} added`));
+      });
+    });
   }
-  $('add-symbol').addEventListener('click', () => dialog.showModal());
-  enableDialogLightDismiss(dialog);
-  bindDialogExitFallback(dialog);
-  $('symbol-form').addEventListener('submit', async event => {
-    event.preventDefault();
-    if (busy) return;
-    const sym = input.value.trim().toUpperCase();
-    input.value = sym;
-    if (Array.from(select.options).some(opt => opt.value === sym)) {
-      message.textContent = bi(`${sym} 已在标的列表中`, `${sym} is already in your ticker list`);
-      return;
-    }
-    await runAction(bi(`正在获取 ${sym} 完整历史行情，请稍候…`, `Fetching full history for ${sym}…`), async () => {
-      const result = await requestCustomSymbols('POST', sym, bi('添加失败，请稍后重试', 'Failed to add ticker; try again later'));
+
+  return { bindDialog, enableLocal, sync, setMessage };
+}
+
+export async function initSymbolDialog({ deploymentInfo } = {}) {
+  const $ = id => document.getElementById(id);
+  const select = $('symbol'), floatSelect = $('floating-charts-symbol');
+  const controller = createSymbolDialog({
+    select,
+    extraSelects: [floatSelect],
+    builtinSymbols: SYMBOLS,
+    onSync(symbols) {
+      const selected = select.value;
+      if (selected && !SYMBOLS.includes(selected) && !symbols.includes(selected)) {
+        select.value = SYMBOLS[0];
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      floatSelect.value = select.value;
+    },
+    onRemoved(sym, result, sync) {
+      invalidateSymbolCache(sym);
+      sync(result.symbols);
+      appEvents.dispatchEvent(new Event(events.sourceHealth));
+    },
+    onAdded(result, sync) {
       invalidateSymbolCache(result.symbol);
       sync(result.symbols);
       appEvents.dispatchEvent(new Event(events.sourceHealth));
       select.value = result.symbol;
       select.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { forceRefresh: true } }));
-      input.value = '';
       floatSelect.value = result.symbol;
-      message.textContent = bi(`${result.symbol} 已添加`, `${result.symbol} added`);
-    });
+    }
   });
+
+  const mode = (deploymentInfo ?? await getDeploymentInfo()).mode;
+  if (mode !== 'local') return;
+  controller.enableLocal();
+  try {
+    const response = await fetch('./data/custom-symbols.json', { cache: 'no-store' });
+    if (response.ok) controller.sync(await response.json());
+    else if (response.status === 404) controller.sync([]);
+    else throw Error(bi('无法读取标的列表', 'Unable to load ticker list'));
+  } catch {
+    controller.setMessage(bi('自定义标的列表读取失败，请刷新页面后重试。', 'Failed to load custom ticker list. Please refresh the page.'));
+  }
 }

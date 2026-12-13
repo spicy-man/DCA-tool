@@ -3,23 +3,23 @@ import { createAppUpdateWatcher } from '../../ui/app-update.mjs';
 import { healthSummary } from '../../domain/data-health.mjs';
 import { bindDialogCommands, bindDialogExitFallback, closeDialog, enableDialogLightDismiss } from '../../ui/dialog-utils.mjs';
 import { el } from '../../ui/format.mjs';
-import { requestCustomSymbols } from '../../ui/symbol-dialog.mjs';
+import { createSymbolDialog } from '../../ui/symbol-dialog.mjs';
 import {
   ANCHOR_MODES, CHANNEL_SYMBOLS, MS_PER_YEAR, SAMPLE_WINDOWS,
   buildChannelDataset, buildChannelKDSeries, buildChannelKDTiers, classifyChannelKD, classifyChannelZ,
   constrainChannelView, evaluateChannelModel, formatIsoDateUtc, getFullChannelViewBounds,
-  interpolateLnPrice, isValidChannelSymbol, panChannelView, parseIsoDateUtc, zoomChannelView
+  interpolateLnPrice, isValidChannelSymbol
 } from '../../domain/log-channel.mjs';
 import { kdMultiple, normalizeKDOptions } from '../../domain/kd-strategy.mjs';
 import {
-  computeBodyDragAnchor, computeEndpointRotate, drawLogChannelKD, drawLogChannelLower,
-  drawLogChannelUpper, drawValuationThermometer, hitTestChannelHandle, resolveChannelHover
+  drawLogChannelKD, drawLogChannelLower, drawLogChannelUpper, drawValuationThermometer
 } from './charts.mjs';
+import { createChannelInteraction } from './interaction.mjs';
 import {
   KD_STORAGE_KEY, STORAGE_KEY, VALID_TABS, createDefaultChannelState, createDefaultSymbolConfig,
   loadChannelKDOptions, loadChannelState, parseChannelState, probeChannelStorage, saveChannelKDOptions, saveChannelState
 } from './storage.mjs';
-import { applyStaticI18n, bi, getLocale } from '../../i18n/index.mjs';
+import { applyStaticI18n, bi, getLocale, isEn } from '../../i18n/index.mjs';
 
 const SHORT_NAMES_EN = { SPY: 'S&P 500', QQQ: 'Nasdaq 100', VGT: 'Info Tech', SMH: 'Semiconductors', 'BRK-B': 'Berkshire B' };
 const Z_LABELS_EN = { '深度低估': 'Deep Value', '击球区': 'Buy Zone', '合理中枢': 'Fair Value', '略偏贵': 'Rich', '过热': 'Overheated' };
@@ -41,9 +41,6 @@ const fmtRate = (v, signed = false) => {
 };
 const fmtKDMult = v => (Number.isFinite(v) ? `${v.toLocaleString('en-US', { maximumFractionDigits: 1 })}N` : '—');
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const tryRelease = (canvas, pid) => {
-  try { if (pid !== undefined && canvas?.hasPointerCapture?.(pid)) canvas.releasePointerCapture(pid); } catch {}
-};
 
 function resolveTabFromQuery(search) {
   const param = new URLSearchParams(search || '').get('symbol');
@@ -74,14 +71,13 @@ export function initLogChannelPage() {
   if (!state.symbols[state.activeTab]) state.symbols[state.activeTab] = createDefaultSymbolConfig(state.activeTab);
   if (loadedFromKey && loadedFromKey !== STORAGE_KEY && storageAvailable) saveChannelState(state);
 
-  const rawSnapshots = new Map(), datasets = new Map(), kdSeriesMap = new Map(), loadErrors = new Map(), activeTouches = new Map();
+  const rawSnapshots = new Map(), datasets = new Map(), kdSeriesMap = new Map(), loadErrors = new Map();
   let customSymbols = [], customSymbolsReady = false;
   let pendingInitialSymbol = !CHANNEL_SYMBOLS.includes(state.activeTab) && isValidChannelSymbol(state.activeTab) ? state.activeTab : null;
   const getAllSymbols = () => [...CHANNEL_SYMBOLS, ...customSymbols];
   let kdOptions = loadChannelKDOptions(), hoverDate = null, viewRange = null, lastGeom = null;
-  let dragState = null, panState = null, pinchState = null, wheelPendingView = null, wheelRaf = 0;
-  let clearHoverTimer = null, hoverHandle = null, lastResumeCheck = 0, resumeChecking = false, initialSettled = false;
-  let moreSettingsOpen = false, resetConfirmTimer = null, customBusy = false, snapshotLoadId = 0;
+  let lastResumeCheck = 0, resumeChecking = false, initialSettled = false;
+  let moreSettingsOpen = false, resetConfirmTimer = null, snapshotLoadId = 0;
   const appUpdates = createAppUpdateWatcher();
 
   const symbolSelect = $('channel-symbol'), compareDialog = $('channel-compare-dialog'), statusEl = $('status');
@@ -183,21 +179,11 @@ export function initLogChannelPage() {
     ctx.restore?.();
   }
 
-  const cancelPendingWheel = () => {
-    if (wheelRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(wheelRaf);
-    wheelRaf = 0;
-    wheelPendingView = null;
-  };
-  const clearScheduledHover = () => { if (clearHoverTimer) { clearTimeout(clearHoverTimer); clearHoverTimer = null; } };
   const clearHoverState = () => { state.hoverT = null; hoverDate = null; if (tooltipEl) tooltipEl.hidden = true; };
 
   function resetInteractionState() {
-    lastGeom = dragState = panState = pinchState = hoverHandle = viewRange = null;
-    activeTouches.clear();
-    cancelPendingWheel();
-    clearScheduledHover();
-    clearHoverState();
-    for (const c of chartCanvases) c.classList.remove('is-handle-hover', 'is-dragging', 'is-panning', 'is-pannable');
+    lastGeom = viewRange = null;
+    interaction?.reset();
   }
 
   function clearSingleView(sym) {
@@ -414,8 +400,7 @@ export function initLogChannelPage() {
   function applyViewRange(nextView) {
     const bounds = getActiveFullBounds();
     viewRange = bounds ? constrainChannelView(nextView, bounds) : null;
-    hoverHandle = null;
-    upperCanvas.classList.remove('is-handle-hover');
+    interaction.clearHoverHandle();
     clearHoverState();
     updateZoomUI();
     if (state.activeTab !== 'COMPARE') renderDualCharts(evaluateSymbol(state.activeTab));
@@ -429,12 +414,11 @@ export function initLogChannelPage() {
       return;
     }
     updateZoomUI();
-    const dragSide = dragState?.mode === 'left' || dragState?.mode === 'right' ? dragState.mode : null;
+    const { activeHandle, pinnedHandle } = interaction.getHandleState();
     lastGeom = drawLogChannelUpper(upperCanvas, model, {
       showOrigLine: state.showOrigLine, showPivot: state.showPivot, showProjection: state.showProjection,
       viewRange, hoverT: state.hoverT, lockedYBounds,
-      activeHandle: dragSide || hoverHandle,
-      pinnedHandle: dragSide ? (dragSide === 'left' ? 'right' : 'left') : null
+      activeHandle, pinnedHandle
     });
     if (state.showResidual) drawLogChannelLower(lowerCanvas, model, { showProjection: state.showProjection, viewRange, hoverT: state.hoverT, geom: lastGeom });
     if (state.showKD && kdCanvas) {
@@ -595,36 +579,26 @@ export function initLogChannelPage() {
     tooltipEl.style.top = `${clamp(clientY - cardRect.top - tipH / 2, 40, cardRect.height - tipH - 12)}px`;
   }
 
-  function clearHover() {
-    clearScheduledHover();
-    const hadHandle = Boolean(hoverHandle);
-    hoverHandle = null;
-    upperCanvas.classList.remove('is-handle-hover');
-    if (state.hoverT === null && !hadHandle) return;
-    clearHoverState();
-    if (state.activeTab !== 'COMPARE') renderDualCharts(evaluateSymbol(state.activeTab));
-  }
-
-  function handlePointer(canvas, clientX, clientY) {
-    if (state.activeTab === 'COMPARE' || dragState || panState || pinchState) return;
-    clearScheduledHover();
-    const model = evaluateSymbol(state.activeTab);
-    const hover = model ? resolveChannelHover(canvas, lastGeom, model, clientX, state.showProjection) : null;
-    if (!hover) { clearHover(); return; }
-    state.hoverT = hover.targetT;
-    hoverDate = hover.dateStr;
-    renderDualCharts(model);
-    renderTooltip(model, clientX, clientY, hover);
-  }
-
-  function updateHandleHover(clientX, clientY, model) {
-    const hit = model && lastGeom ? hitTestChannelHandle(upperCanvas, lastGeom, clientX, clientY, model) : null;
-    const nextHandle = hit === 'left' || hit === 'right' || hit === 'centerline' ? hit : null;
-    const changed = nextHandle !== hoverHandle;
-    hoverHandle = nextHandle;
-    upperCanvas.classList.toggle('is-handle-hover', Boolean(hoverHandle));
-    return { hit, changed };
-  }
+  const interaction = createChannelInteraction({
+    upperCanvas,
+    chartCanvases,
+    isCompareActive: () => state.activeTab === 'COMPARE',
+    getActiveModel: () => evaluateSymbol(state.activeTab),
+    getActiveConfig: () => state.symbols[state.activeTab],
+    getActiveFullBounds,
+    getViewRange: () => viewRange,
+    getLastGeom: () => lastGeom,
+    getShowProjection: () => state.showProjection,
+    getHoverT: () => state.hoverT,
+    setHover: (targetT, dateStr) => { state.hoverT = targetT; hoverDate = dateStr; },
+    clearHoverState,
+    onViewChange: applyViewRange,
+    onTooltip: renderTooltip,
+    onRedrawDual: renderDualCharts,
+    onFreezeHistSlope: () => freezeHistSlope(state.activeTab),
+    onPersist: persistState,
+    onRenderAll: renderAll
+  });
 
   symbolSelect.addEventListener('change', e => selectSymbol(e.target.value));
   $('btn-compare-open')?.addEventListener('click', openCompareDialog);
@@ -633,7 +607,7 @@ export function initLogChannelPage() {
 
   const setWindow = id => {
     if (!Object.hasOwn(SAMPLE_WINDOWS, id) || state.windowId === id) return;
-    state.windowId = id; cancelPendingWheel(); viewRange = null; persistState(); rebuildDatasets(); renderAll();
+    state.windowId = id; interaction.cancelPendingWheel(); viewRange = null; persistState(); rebuildDatasets(); renderAll();
   };
   $('channel-window-select').addEventListener('change', e => setWindow(e.target.value));
   $('comp-window-select').addEventListener('change', e => setWindow(e.target.value));
@@ -739,265 +713,6 @@ export function initLogChannelPage() {
     persistState(); renderAll();
   });
 
-  function isInsidePlotX(canvas, clientX) {
-    if (!lastGeom) return false;
-    const x = clientX - canvas.getBoundingClientRect().left;
-    return x >= lastGeom.padLeft && x <= lastGeom.padLeft + lastGeom.plotW;
-  }
-
-  function scheduleWheelView(nextView) {
-    wheelPendingView = nextView;
-    if (typeof requestAnimationFrame !== 'function') { wheelPendingView = null; applyViewRange(nextView); return; }
-    if (!wheelRaf) wheelRaf = requestAnimationFrame(() => {
-      wheelRaf = 0; const target = wheelPendingView; wheelPendingView = null;
-      if (target !== undefined) applyViewRange(target);
-    });
-  }
-
-  function beginPinchOrTouch(canvas) {
-    const pts = [...activeTouches.values()].filter(p => p.canvas === canvas);
-    pinchState = null;
-    if (panState?.canvas === canvas && panState.isTouch) { panState = null; canvas.classList.remove('is-panning'); }
-    const bounds = getActiveFullBounds();
-    if (!bounds || !lastGeom) return;
-    if (pts.length >= 2) {
-      const [a, b] = pts, rect = canvas.getBoundingClientRect();
-      pinchState = {
-        canvas, baseView: viewRange ? { ...viewRange } : { ...bounds },
-        distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
-        ratio: clamp(((a.x + b.x) / 2 - rect.left - lastGeom.padLeft) / lastGeom.plotW, 0, 1)
-      };
-      clearHoverState();
-    } else if (pts.length === 1 && viewRange) {
-      panState = { canvas, pointerId: pts[0].id, isTouch: true, startX: pts[0].x, startView: { ...viewRange }, moved: false };
-    }
-  }
-
-  function handleSharedMove(canvas, event) {
-    if (event.pointerType === 'touch' && activeTouches.has(event.pointerId)) {
-      activeTouches.set(event.pointerId, { id: event.pointerId, canvas, x: event.clientX, y: event.clientY });
-      if (pinchState?.canvas === canvas) {
-        const pts = [...activeTouches.values()].filter(p => p.canvas === canvas);
-        if (pts.length >= 2 && lastGeom) {
-          const bounds = getActiveFullBounds(), [a, b] = pts, rect = canvas.getBoundingClientRect();
-          const ratio = clamp(((a.x + b.x) / 2 - rect.left - lastGeom.padLeft) / lastGeom.plotW, 0, 1);
-          const zoomed = zoomChannelView(pinchState.baseView, pinchState.ratio, pinchState.distance / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), bounds);
-          applyViewRange(zoomed ? panChannelView(zoomed, pinchState.ratio - ratio, bounds) : null);
-          return true;
-        }
-      }
-      if (panState?.canvas === canvas && panState.pointerId === event.pointerId && lastGeom) {
-        const dx = event.clientX - panState.startX;
-        if (panState.moved || Math.abs(dx) > 4) {
-          panState.moved = true; canvas.classList.add('is-panning');
-          applyViewRange(panChannelView(panState.startView, -dx / lastGeom.plotW, getActiveFullBounds()));
-        }
-        return true;
-      }
-      if (!viewRange) handlePointer(canvas, event.clientX, event.clientY);
-      return true;
-    }
-    if (panState?.canvas === canvas && event.pointerId === panState.pointerId && lastGeom) {
-      const dx = event.clientX - panState.startX;
-      if (!panState.moved && Math.abs(dx) <= 3) return true;
-      panState.moved = true; clearHoverState(); canvas.classList.add('is-panning');
-      applyViewRange(panChannelView(panState.startView, -dx / lastGeom.plotW, getActiveFullBounds()));
-      return true;
-    }
-    return false;
-  }
-
-  function finishDrag(event = null, { force = false } = {}) {
-    if (event?.pointerType === 'touch' && activeTouches.has(event.pointerId)) {
-      const entry = activeTouches.get(event.pointerId);
-      activeTouches.delete(event.pointerId);
-      tryRelease(entry?.canvas, event.pointerId);
-      beginPinchOrTouch(entry.canvas);
-      if (!activeTouches.size && !viewRange) { clearScheduledHover(); clearHoverTimer = setTimeout(clearHover, 1800); }
-    } else if (force && activeTouches.size) { activeTouches.clear(); pinchState = null; }
-
-    let endedPan = false, endedPanCanvas = null;
-    if (panState && (force || event?.pointerId === undefined || event.pointerId === panState.pointerId)) {
-      endedPanCanvas = panState.canvas; const pid = panState.pointerId;
-      panState = null; endedPan = true;
-      endedPanCanvas?.classList.remove('is-panning');
-      tryRelease(endedPanCanvas, pid);
-    }
-
-    const canSync = Boolean(!force && event?.type === 'pointerup' && event?.pointerType === 'mouse' && Number.isFinite(event.clientX) && state.activeTab !== 'COMPARE' && lastGeom);
-    const endingDrag = dragState && (force || event?.pointerId === undefined || event.pointerId === dragState.pointerId);
-    if (!endingDrag) {
-      if (endedPan && state.activeTab !== 'COMPARE') {
-        const hadHover = Boolean(hoverHandle), hadCross = state.hoverT !== null;
-        const outside = !canSync || (endedPanCanvas && !isInsidePlotX(endedPanCanvas, event.clientX));
-        if (hadHover) { hoverHandle = null; upperCanvas.classList.remove('is-handle-hover'); }
-        if (outside && hadCross) clearHoverState();
-        if (hadHover || (outside && hadCross)) renderDualCharts(evaluateSymbol(state.activeTab));
-      }
-      return;
-    }
-
-    const { pointerId, moved: didMove, mode } = dragState;
-    const wasHandle = mode === 'left' || mode === 'right', prevHover = hoverHandle;
-    dragState = null; hoverHandle = null;
-    upperCanvas.classList.remove('is-dragging', 'is-handle-hover');
-    tryRelease(upperCanvas, pointerId);
-
-    if (didMove) {
-      persistState(); renderAll();
-      if (canSync) {
-        const model = evaluateSymbol(state.activeTab);
-        if (updateHandleHover(event.clientX, event.clientY, model).changed) renderDualCharts(model);
-      }
-      return;
-    }
-    if (state.activeTab === 'COMPARE') return;
-    const model = evaluateSymbol(state.activeTab);
-    const { hit } = canSync ? updateHandleHover(event.clientX, event.clientY, model) : updateHandleHover(NaN, NaN, null);
-    let cleared = false;
-    if (!hit && state.hoverT !== null) { clearHoverState(); cleared = true; }
-    if (wasHandle || prevHover !== hoverHandle || cleared) renderDualCharts(model);
-  }
-
-  for (const canvas of chartCanvases) {
-    const isUpper = canvas === upperCanvas;
-    canvas.addEventListener('wheel', event => {
-      if (state.activeTab === 'COMPARE' || !lastGeom || !isInsidePlotX(canvas, event.clientX)) return;
-      const bounds = getActiveFullBounds();
-      if (!bounds) return;
-      event.preventDefault();
-      if (dragState || panState || pinchState) return;
-      const scale = event.deltaMode === 1 ? 16 : (event.deltaMode === 2 ? canvas.clientHeight : 1);
-      const dx = event.deltaX * scale, dy = event.deltaY * scale;
-      const curView = wheelPendingView !== null ? wheelPendingView : viewRange;
-      if (event.shiftKey || Math.abs(dx) > Math.abs(dy)) {
-        if (curView) scheduleWheelView(panChannelView(curView, (event.shiftKey ? (dy || dx) : dx) / lastGeom.plotW, bounds));
-      } else if (dy) {
-        const ratio = (event.clientX - canvas.getBoundingClientRect().left - lastGeom.padLeft) / lastGeom.plotW;
-        scheduleWheelView(zoomChannelView(curView, ratio, Math.exp(clamp(dy, -500, 500) * 0.002), bounds));
-      }
-    }, { passive: false });
-
-    canvas.addEventListener('dblclick', event => {
-      if (state.activeTab === 'COMPARE' || !isInsidePlotX(canvas, event.clientX)) return;
-      event.preventDefault(); cancelPendingWheel(); applyViewRange(null);
-    });
-
-    canvas.addEventListener('keydown', event => {
-      if (state.activeTab === 'COMPARE') return;
-      const bounds = getActiveFullBounds();
-      if (!bounds) return;
-      const acts = {
-        ArrowLeft: () => viewRange && panChannelView(viewRange, -0.2, bounds),
-        ArrowRight: () => viewRange && panChannelView(viewRange, 0.2, bounds),
-        '+': () => zoomChannelView(viewRange, 0.5, 0.78, bounds), '=': () => zoomChannelView(viewRange, 0.5, 0.78, bounds),
-        ArrowUp: () => zoomChannelView(viewRange, 0.5, 0.78, bounds),
-        '-': () => viewRange && zoomChannelView(viewRange, 0.5, 1.28, bounds),
-        ArrowDown: () => viewRange && zoomChannelView(viewRange, 0.5, 1.28, bounds)
-      };
-      if (event.key === 'Home' || event.key === '0') { if (viewRange) { event.preventDefault(); applyViewRange(null); } return; }
-      const next = acts[event.key]?.();
-      if (next !== undefined) { event.preventDefault(); applyViewRange(next); }
-    });
-
-    canvas.addEventListener('pointerdown', event => {
-      if (state.activeTab === 'COMPARE' || !lastGeom) return;
-      if (!isUpper && !isInsidePlotX(canvas, event.clientX)) return;
-      if (isUpper) clearScheduledHover();
-      if (event.pointerType === 'touch') {
-        if ((isUpper && !isInsidePlotX(canvas, event.clientX)) || activeTouches.size >= 2) return;
-        activeTouches.set(event.pointerId, { id: event.pointerId, canvas, x: event.clientX, y: event.clientY });
-        try { canvas.setPointerCapture?.(event.pointerId); } catch {}
-        beginPinchOrTouch(canvas);
-        if (activeTouches.size === 1 && !viewRange) handlePointer(canvas, event.clientX, event.clientY);
-        return;
-      }
-      if ((event.pointerType !== 'mouse' && event.pointerType !== 'pen') || event.button !== 0) return;
-      if (!isUpper) {
-        if (!viewRange) return;
-        panState = { canvas, pointerId: event.pointerId, isTouch: false, startX: event.clientX, startView: { ...viewRange }, moved: false };
-      } else {
-        const model = evaluateSymbol(state.activeTab);
-        const hit = model ? hitTestChannelHandle(upperCanvas, lastGeom, event.clientX, event.clientY, model) : null;
-        if (!hit) return;
-        if (hit === 'left' || hit === 'right') {
-          const fixedH = lastGeom.handles?.[hit === 'left' ? 'right' : 'left'], dragH = lastGeom.handles?.[hit];
-          if (!fixedH || !dragH) return;
-          hoverHandle = hit; upperCanvas.classList.add('is-handle-hover');
-          dragState = {
-            mode: hit, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-            fixedT: fixedH.t, fixedLnP: fixedH.lnP, dragT: dragH.t, geom: { ...lastGeom },
-            lockedYBounds: { lnYMin: lastGeom.lnYMin, lnYMax: lastGeom.lnYMax }, lastSaveAt: 0, moved: false
-          };
-          renderDualCharts(model, { lockedYBounds: dragState.lockedYBounds });
-        } else if (hit === 'body') {
-          if (!viewRange) return;
-          panState = { canvas: upperCanvas, pointerId: event.pointerId, isTouch: false, startX: event.clientX, startView: { ...viewRange }, moved: false };
-        } else {
-          const anchorMs = parseIsoDateUtc(model.basePivot.date);
-          const anchorT = Number.isFinite(anchorMs) ? (anchorMs - model.dataset.baseMs) / MS_PER_YEAR : model.basePivot.t;
-          dragState = {
-            mode: viewRange ? 'auto' : 'body', pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-            startView: viewRange ? { ...viewRange } : null, startAnchorDate: model.basePivot.date,
-            startAnchorPrice: Math.exp(model.lnFit(anchorT)), geom: { ...lastGeom },
-            lockedYBounds: { lnYMin: lastGeom.lnYMin, lnYMax: lastGeom.lnYMax }, lastSaveAt: 0, moved: false
-          };
-        }
-      }
-      try { canvas.setPointerCapture?.(event.pointerId); } catch {}
-    });
-
-    canvas.addEventListener('pointermove', event => {
-      if (handleSharedMove(canvas, event)) return;
-      if (isUpper && dragState && event.pointerId === dragState.pointerId) {
-        const dx = event.clientX - dragState.startX, dy = event.clientY - dragState.startY;
-        if (!dragState.moved) {
-          if (dragState.mode === 'auto') {
-            if (Math.hypot(dx, dy) <= 4) return;
-            if (Math.abs(dx) >= Math.abs(dy) && dragState.startView) {
-              panState = { canvas: upperCanvas, pointerId: dragState.pointerId, isTouch: false, startX: dragState.startX, startView: dragState.startView, moved: true };
-              dragState = null; hoverHandle = null;
-              upperCanvas.classList.remove('is-handle-hover'); upperCanvas.classList.add('is-panning');
-              applyViewRange(panChannelView(panState.startView, -dx / lastGeom.plotW, getActiveFullBounds()));
-              return;
-            }
-            dragState.mode = 'body';
-          } else if (dragState.mode === 'body' ? (Math.abs(dy) <= 4 || Math.abs(dy) < Math.abs(dx)) : Math.abs(dy) <= 3) return;
-        }
-        dragState.moved = true; clearHoverState(); upperCanvas.classList.add('is-dragging');
-        const cfg = state.symbols[state.activeTab], model = evaluateSymbol(state.activeTab);
-        if (model) {
-          if (dragState.mode === 'left' || dragState.mode === 'right') {
-            const { slopePct, offsetPct, customAnchor } = computeEndpointRotate(upperCanvas, dragState.geom, model, dragState, event.clientY, cfg.anchorMode);
-            Object.assign(cfg, { slopePct, followHistSlope: false, offsetPct, customAnchor });
-          } else {
-            freezeHistSlope(state.activeTab);
-            const { customAnchor, offsetPct } = computeBodyDragAnchor(dragState.geom, dragState.startY, event.clientY, model, dragState);
-            Object.assign(cfg, { customAnchor, offsetPct });
-          }
-        }
-        if (Date.now() - dragState.lastSaveAt >= 120) { dragState.lastSaveAt = Date.now(); persistState(); }
-        renderAll({ lockedYBounds: dragState.lockedYBounds });
-        return;
-      }
-      if (isUpper && event.pointerType === 'mouse' && state.activeTab !== 'COMPARE' && lastGeom) {
-        const model = evaluateSymbol(state.activeTab);
-        if (updateHandleHover(event.clientX, event.clientY, model).changed) {
-          if (hoverHandle === 'left' || hoverHandle === 'right') clearHoverState();
-          renderDualCharts(model);
-        }
-        if (hoverHandle === 'left' || hoverHandle === 'right') return;
-      }
-      handlePointer(canvas, event.clientX, event.clientY);
-    });
-
-    for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(evt, finishDrag);
-    canvas.addEventListener('mouseleave', () => { if ((!isUpper || !dragState) && !panState) clearHover(); });
-  }
-
-  globalThis.addEventListener?.('pointerup', event => finishDrag(event));
-  globalThis.addEventListener?.('blur', () => finishDrag(null, { force: true }));
-  globalThis.addEventListener?.('pagehide', () => finishDrag(null, { force: true }));
   globalThis.addEventListener?.('storage', event => {
     if (event.key === KD_STORAGE_KEY || event.key === null) {
       kdOptions = loadChannelKDOptions(); syncKDFactorInputs(); rebuildKDSeriesOnly();
@@ -1025,92 +740,56 @@ export function initLogChannelPage() {
   });
 
   const deploymentReady = getDeploymentInfo();
-  const setCustomBusy = value => {
-    customBusy = value;
-    for (const n of [$('symbol-submit'), $('custom-symbol')]) if (n) n.disabled = value;
-    for (const b of $('custom-symbol-list')?.querySelectorAll('button') || []) b.disabled = value;
-  };
-  const withCustomBusy = async (waitText, fn) => {
-    if (customBusy) return;
-    setCustomBusy(true);
-    if ($('symbol-message')) $('symbol-message').textContent = waitText;
-    try { await fn(); } catch (err) { if ($('symbol-message')) $('symbol-message').textContent = err.message; } finally { setCustomBusy(false); }
-  };
-
-  function syncCustomSymbols(list) {
-    customSymbols = [...new Set((Array.isArray(list) ? list : []).map(r => String(r || '').trim().toUpperCase()).filter(s => isValidChannelSymbol(s) && !CHANNEL_SYMBOLS.includes(s)))];
-    for (const sym of customSymbols) if (!state.symbols[sym]) state.symbols[sym] = createDefaultSymbolConfig(sym);
-    for (const opt of Array.from(symbolSelect.options)) if (!CHANNEL_SYMBOLS.includes(opt.value) && !customSymbols.includes(opt.value)) opt.remove();
-    for (const sym of customSymbols) if (!Array.from(symbolSelect.options).some(o => o.value === sym)) symbolSelect.add(new Option(sym, sym));
-
-    $('custom-symbol-list')?.replaceChildren(...customSymbols.map(sym => {
-      const btn = el('button', { type: 'button', text: bi('删除', 'Remove'), 'aria-label': bi(`删除 ${sym}`, `Remove ${sym}`), disabled: customBusy });
-      btn.addEventListener('click', () => removeCustomSymbol(sym));
-      return el('li', null, el('strong', { text: sym }), btn);
-    }));
-
-    customSymbolsReady = true;
-    const requestedInitial = pendingInitialSymbol; pendingInitialSymbol = null;
-    if (requestedInitial && getAllSymbols().includes(requestedInitial) && state.activeTab === requestedInitial) symbolSelect.value = state.activeTab;
-    else if (!getAllSymbols().includes(state.activeTab)) selectSymbol(CHANNEL_SYMBOLS[0]);
-    else symbolSelect.value = state.activeTab;
-  }
-
-  const removeCustomSymbol = sym => withCustomBusy(bi(`正在删除 ${sym}…`, `Removing ${sym}…`), async () => {
-    const result = await requestCustomSymbols('DELETE', sym, bi('删除失败，请稍后重试', 'Failed to remove ticker. Please try again later.'));
-    for (const map of [rawSnapshots, datasets, kdSeriesMap, loadErrors]) map.delete(sym);
-    syncCustomSymbols(result.symbols); rebuildDatasets(); renderAll(); void loadHealth();
-    if (loadingAll) void loadAllSnapshots({ useCurrentList: true });
-    if ($('symbol-message')) $('symbol-message').textContent = bi(`${sym} 已删除`, `${sym} removed`);
+  const symbolDialog = createSymbolDialog({
+    select: symbolSelect,
+    builtinSymbols: CHANNEL_SYMBOLS,
+    normalizeSymbols: list => [...new Set((Array.isArray(list) ? list : [])
+      .map(r => String(r || '').trim().toUpperCase())
+      .filter(s => isValidChannelSymbol(s) && !CHANNEL_SYMBOLS.includes(s)))],
+    isDuplicate: sym => getAllSymbols().includes(sym),
+    onSync(symbols) {
+      customSymbols = symbols;
+      for (const sym of customSymbols) if (!state.symbols[sym]) state.symbols[sym] = createDefaultSymbolConfig(sym);
+      customSymbolsReady = true;
+      const requestedInitial = pendingInitialSymbol; pendingInitialSymbol = null;
+      if (requestedInitial && getAllSymbols().includes(requestedInitial) && state.activeTab === requestedInitial) symbolSelect.value = state.activeTab;
+      else if (!getAllSymbols().includes(state.activeTab)) selectSymbol(CHANNEL_SYMBOLS[0]);
+      else symbolSelect.value = state.activeTab;
+    },
+    onRemoved(sym, result, sync) {
+      for (const map of [rawSnapshots, datasets, kdSeriesMap, loadErrors]) map.delete(sym);
+      sync(result.symbols); rebuildDatasets(); renderAll(); void loadHealth();
+      if (loadingAll) void loadAllSnapshots({ useCurrentList: true });
+    },
+    async onAdded(result, sync) {
+      sync(result.symbols);
+      selectSymbol(result.symbol); void loadHealth();
+      if (loadingAll) void loadAllSnapshots({ useCurrentList: true });
+      else await loadBatch([result.symbol], ++snapshotLoadId);
+    }
   });
+  symbolDialog.bindDialog();
 
   async function loadCustomSymbolsList(loadId) {
     try {
       const res = await fetch('./data/custom-symbols.json', { cache: 'no-store' });
       if (loadId !== snapshotLoadId) return;
-      if (res.ok) { const list = await res.json(); if (loadId === snapshotLoadId) syncCustomSymbols(list); }
-      else if (res.status === 404) syncCustomSymbols([]);
+      if (res.ok) { const list = await res.json(); if (loadId === snapshotLoadId) symbolDialog.sync(list); }
+      else if (res.status === 404) symbolDialog.sync([]);
       else throw Error(bi('无法读取标的列表', 'Unable to load ticker list'));
     } catch {
       if (loadId !== snapshotLoadId) return;
       customSymbolsReady = true; pendingInitialSymbol = null;
       if (!getAllSymbols().includes(state.activeTab)) selectSymbol(CHANNEL_SYMBOLS[0]);
-      if ($('symbol-message')) $('symbol-message').textContent = bi('自定义标的列表读取失败，请刷新页面后重试。', 'Failed to load custom ticker list. Please refresh the page.');
+      symbolDialog.setMessage(bi('自定义标的列表读取失败，请刷新页面后重试。', 'Failed to load custom ticker list. Please refresh the page.'));
     }
   }
-
-  if ($('symbol-dialog')) { enableDialogLightDismiss($('symbol-dialog')); bindDialogExitFallback($('symbol-dialog')); }
 
   deploymentReady.then(info => {
     const local = info.mode === 'local', title = local ? bi('更新数据', 'Refresh data') : bi('仅本地部署可更新数据', 'Data refresh is only available in local mode');
     if (refreshBtn) { refreshBtn.disabled = !local; refreshBtn.title = title; }
     if (refreshHint) { refreshHint.title = title; refreshHint.tabIndex = local ? -1 : 0; }
-    const btnAdd = $('add-symbol');
-    if (local && btnAdd) {
-      btnAdd.disabled = false;
-      $('add-symbol-hint')?.removeAttribute('title'); $('add-symbol-hint')?.removeAttribute('tabindex');
-      btnAdd.addEventListener('click', () => $('symbol-dialog')?.showModal?.());
-      $('symbol-form')?.addEventListener('submit', async event => {
-        event.preventDefault();
-        const input = $('custom-symbol');
-        if (customBusy || !input) return;
-        const sym = input.value.trim().toUpperCase();
-        input.value = sym;
-        if (getAllSymbols().includes(sym)) {
-          if ($('symbol-message')) $('symbol-message').textContent = bi(`${sym} 已在标的列表中`, `${sym} is already in the list`);
-          return;
-        }
-        await withCustomBusy(bi(`正在获取 ${sym} 完整历史行情，请稍候…`, `Fetching full history for ${sym}, please wait…`), async () => {
-          const result = await requestCustomSymbols('POST', sym, bi('添加失败，请稍后重试', 'Failed to add ticker. Please try again later.'));
-          syncCustomSymbols(result.symbols);
-          selectSymbol(result.symbol); void loadHealth();
-          if (loadingAll) void loadAllSnapshots({ useCurrentList: true });
-          else await loadBatch([result.symbol], ++snapshotLoadId);
-          input.value = '';
-          if ($('symbol-message')) $('symbol-message').textContent = bi(`${result.symbol} 已添加`, `${result.symbol} added`);
-        });
-      });
-    }
+    if (local) symbolDialog.enableLocal();
     void appUpdates.checkForUpdate(info);
   });
 
@@ -1139,7 +818,7 @@ export function initLogChannelPage() {
       try { refreshResult = await requestSourceRefresh(); } catch (err) { refreshError = err; } finally { await loadAllSnapshots(); }
       if (refreshError) throw refreshError;
       const health = await loadHealth();
-      if (refreshResult?.errors?.length && !health?.funds && statusEl && !bi(false, true)) statusEl.textContent += '\n' + refreshResult.errors.join('；');
+      if (refreshResult?.errors?.length && !health?.funds && statusEl && !isEn()) statusEl.textContent += '\n' + refreshResult.errors.join('；');
     } catch (error) {
       if (statusEl) statusEl.textContent = error.message || bi('检查失败，已保留本地数据。', 'Refresh failed. Local data preserved.');
     } finally {
