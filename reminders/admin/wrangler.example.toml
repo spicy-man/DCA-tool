@@ -1,0 +1,17 @@
+name = "dca-private-admin"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+ADMIN_ORIGIN = "https://dca-private-admin.YOUR-ACCOUNT.workers.dev"
+ACCESS_ISSUER = "https://YOUR-TEAM.cloudflareaccess.com"
+ACCESS_AUD = "REPLACE_WITH_ADMIN_ACCESS_APPLICATION_AUD"
+ADMIN_WRITES = "off"
+# Set ADMIN_EMAIL via wrangler secret put. Never bind the SMTP credential here.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dca-reminders"
+database_id = "REPLACE_WITH_D1_ID"

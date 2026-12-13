@@ -35,3 +35,21 @@ CREATE TABLE IF NOT EXISTS confirmations (
   retryAt INTEGER NOT NULL DEFAULT 0,
   attempts INTEGER NOT NULL DEFAULT 0
 );
+
+-- 30-day, pseudonymous operational history. No addresses, bearer keys or mail content.
+CREATE TABLE IF NOT EXISTS reminder_events (
+  id INTEGER PRIMARY KEY,
+  at INTEGER NOT NULL,
+  recipient TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  state TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  attempt INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reminder_events_at ON reminder_events(at);
+CREATE INDEX IF NOT EXISTS reminder_events_recipient ON reminder_events(recipient, at);
+CREATE TABLE IF NOT EXISTS reminder_health (
+  name TEXT PRIMARY KEY,
+  at INTEGER NOT NULL
+);

@@ -37,7 +37,7 @@ export async function dispatch(env, now = Date.now()) {
         const body = plan.channel === 'email' ? mail(en, subject, { title: symbols,
           note: (en ? 'Due ' : '计划日期 ') + plan.due + (en ? ' (New York)' : '（纽约时间）') },
           { manage, footer: en ? 'Calendar reminder only. No order has been placed.' : '仅提醒计划到期，未执行交易。' }) : text;
-        await send(env, plan.channel, plan.target, subject, body, now);
+        await send(env, plan.channel, plan.target, subject, body, now, {scope: plan.channel, kind:'calendar'});
       } catch {
         console.warn('DCA reminder delivery failed, retry scheduled', plan.channel);
         return;

@@ -1,0 +1,11 @@
+{
+  "name": "dca-private-admin",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test admin.test.mjs"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
+  }
+}

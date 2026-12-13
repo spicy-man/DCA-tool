@@ -566,3 +566,59 @@ integration('暂停正式提醒仍能收到确认回执并恢复订阅', async (
   await account(key,'resume');
   assert.equal(plan().paused,0);
 });
+
+integration('发送记录不含邮箱、验证码、管理密钥和金额；记录故障不导致重复发信',async({db,subscribe,messages,env})=>{
+  assert.equal((await subscribe({plan:portfolio})).status,200);
+  const first=db.prepare('SELECT * FROM reminder_events').get();
+  assert.equal(first.kind,'verification');
+  assert.equal(first.state,'accepted');
+  assert.equal(first.scope,'email:portfolio');
+  assert.doesNotMatch(JSON.stringify(first),/@|manage#|10,000|验证码/);
+  env.connectSMTP.mock.mockImplementationOnce(()=>smtpSocket(messages,'550 denied'));
+  assert.equal((await subscribe()).status,503);
+  const failed=db.prepare("SELECT * FROM reminder_events WHERE state='failed'").get();
+  assert.equal(failed.detail,'accept 550');
+  db.exec('DROP TABLE reminder_events');
+  assert.equal((await subscribe()).status,200);
+  assert.equal(messages.length,2);
+});
+
+integration('整点调度更新心跳，清理 30 天以前的记录；监控表缺失不影响原有清理',async({db,env})=>{
+  const scheduledTime=Date.parse('2026-12-12T16:00:00Z');
+  const cutoff=scheduledTime-30*86400000;
+  const log=db.prepare("INSERT INTO reminder_events VALUES(NULL,?,'hash','email','calendar','accepted','',1)");
+  log.run(cutoff-1);
+  log.run(cutoff);
+  await worker.scheduled({scheduledTime},env);
+  assert.deepEqual(db.prepare('SELECT at FROM reminder_events').all().map(row=>row.at),[cutoff]);
+  assert.deepEqual(db.prepare('SELECT name FROM reminder_health WHERE at=? ORDER BY name').all(scheduledTime).map(row=>row.name),['finished','started']);
+  db.exec("DROP TABLE reminder_events; DROP TABLE reminder_health; INSERT INTO limits_daily VALUES ('expired',1,1)");
+  await worker.scheduled({scheduledTime},env);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM limits_daily').get().n,0);
+});
+
+integration('整点满载时保留正式投递容量，确认分批处理，记录合并写入',async({db,env,messages})=>{
+  const date='2026-12-15';
+  const scheduledTime=Date.parse(date+'T22:00:00Z');
+  const day={k:85,drawdown:0.15,days:[15]};
+  const feed={version:1,assets:{QQQ:{[date]:day},SPY:{[date]:day}},scores:[{date,score:9}]};
+  globalThis.fetch.mock.mockImplementation(async url=>url.includes('telegram.org')?Response.json({ok:true}):Response.json(feed));
+  const insert=db.prepare("INSERT INTO plans(token,channel,target,symbols,buyDay,lang,due) VALUES (?,?,?,?,15,'zh',?)");
+  for(let i=0;i<4;i++){
+    const target='test'+i+'@example.org';
+    insert.run('s'+i,'email:portfolio',target,JSON.stringify(portfolio),date);
+    insert.run('m'+i,'email',target,'["QQQ"]',date);
+    insert.run('t'+i,'telegram',String(i),'["QQQ"]',date);
+    db.prepare('INSERT INTO confirmations(token) VALUES(?)').run('s'+i);
+  }
+  let queries=0;
+  const {prepare,batch}=env.DB;
+  env.DB.prepare=sql=>{queries++;return prepare(sql);};
+  env.DB.batch=entries=>{queries-=entries.length-1;return batch(entries);};
+  await worker.scheduled({scheduledTime},env);
+  assert.equal(messages.length,10);
+  assert.equal(db.prepare('SELECT count(*) n FROM reminder_events').get().n,10);
+  assert.equal(db.prepare('SELECT count(*) n FROM confirmations').get().n,2);
+  assert.equal(db.prepare('SELECT count(*) n FROM plans WHERE lastSent IS NOT NULL').get().n,12);
+  assert.ok(queries+globalThis.fetch.mock.callCount()<=50);
+});

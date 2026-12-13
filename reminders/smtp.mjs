@@ -86,7 +86,7 @@ export async function sendEmail(env, target, subject, text) {
     ]);
   } catch (error) {
     console.warn('SMTP delivery failed', state.stage, state.code, error?.message === 'timeout' ? 'timeout' : 'failure');
-    throw Error('Delivery failed');
+    throw Object.assign(Error('Delivery failed'), { smtpStage: state.stage, smtpCode: state.code });
   } finally {
     clearTimeout(timer);
     socket?.close().catch(() => {});

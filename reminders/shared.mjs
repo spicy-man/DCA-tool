@@ -1,3 +1,4 @@
+import { deliveryEvent } from './history.mjs';
 import { sendEmail } from './smtp.mjs';
 export { nyDate } from '../public/js/domain/trading-calendar.mjs';
 export const manageUrl = (env, token) => env.API_URL + '/manage#' + token;
@@ -14,10 +15,21 @@ export async function reserve(env, name, max, now, period = 86400000) {
   return Boolean(result);
 }
 
-export async function send(env, channel, target, subject, text, now) {
+export async function send(env, channel, target, subject, text, now, event) {
   if (channel === 'email') {
-    if (!await reserve(env, 'mail', 290, now)) throw Error('Mail quota reached');
-    return sendEmail(env, target, subject, text);
+    let reason = 'database';
+    try {
+      const allowed = await reserve(env, 'mail', 290, now);
+      reason = allowed ? 'smtp' : 'quota';
+      if (!allowed) throw Error('Mail quota reached');
+      await sendEmail(env, target, subject, text);
+    } catch (error) {
+      const detail = error.smtpStage ? error.smtpStage + ' ' + error.smtpCode : reason;
+      await deliveryEvent(env, now, target, event, 'failed', detail);
+      throw error;
+    }
+    await deliveryEvent(env, now, target, event, 'accepted');
+    return;
   }
   const response = await fetch('https://api.telegram.org/bot' + env.BOT_TOKEN + '/sendMessage', {
     method: 'POST',
