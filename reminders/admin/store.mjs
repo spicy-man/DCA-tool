@@ -31,10 +31,16 @@ export async function overview(db, now) {
 }
 
 const PHASE_LIMIT = 232;
+const revealId = row => digest(row.token);
 async function readable(db, limit = -1) {
   return query(db, `SELECT p.channel,p.token,p.target,p.paused,p.buyDay,p.symbols,p.due,p.lastSent,p.retryAt,
     EXISTS(SELECT 1 FROM confirmations c WHERE c.token=p.token) AS queued
-    FROM plans p WHERE ${mailOnly.replaceAll('channel','p.channel')} ORDER BY p.due,p.target LIMIT ?`, limit);
+    FROM plans p WHERE ${mailOnly.replaceAll('channel','p.channel')} ORDER BY p.due,p.target,p.channel,p.token LIMIT ?`, limit);
+}
+
+function safeTitle(row) {
+  if (row.channel === 'email') return '日期提醒';
+  try { return planTitle(JSON.parse(row.symbols), false); } catch { return '未知方案'; }
 }
 
 function phase(row, today, now) {
@@ -48,19 +54,17 @@ function phase(row, today, now) {
 export async function dashboard(db, now) {
   const today = nyDate(now), last = nyDate(now + 30 * DAY);
   const found = await readable(db, 1001), rows = found.slice(0, 1000);
-  const subscribers = await Promise.all(rows.map(async row => {
-    const strategy = row.channel !== 'email';
-    return { id: await ref(row), account: mask(row.target), scope: row.channel, paused: !!row.paused,
-      phase: phase(row, today, now), due: row.due, last: row.lastSent, retry: row.retryAt,
-      title: strategy ? planTitle(JSON.parse(row.symbols), false) : '日期提醒' };
-  }));
-  const grouped = await query(db, `SELECT due, channel='email' AS dated, count(*) AS n FROM plans
-    WHERE ${mailOnly} AND paused=0 AND due>=? AND due<=? GROUP BY due, dated ORDER BY due`, today, last);
+  const subscribers = await Promise.all(rows.map(async row => ({
+    id: await revealId(row), account: mask(row.target), scope: row.channel, paused: !!row.paused,
+    phase: phase(row, today, now), due: row.due, last: row.lastSent, retry: row.retryAt, title: safeTitle(row)
+  })));
+  const grouped = await query(db, `SELECT CASE WHEN due<? THEN ? ELSE due END AS day, channel='email' AS dated, count(*) AS n FROM plans
+    WHERE ${mailOnly} AND paused=0 AND due<=? GROUP BY day, dated ORDER BY day`, today, today, last);
   const days = new Map();
   for (const row of grouped) {
-    const day = days.get(row.due) || { date: row.due, expected: 0, waiting: 0, task: 0 };
-    day[row.due > today ? 'expected' : row.dated ? 'task' : 'waiting'] += row.n;
-    days.set(row.due, day);
+    const day = days.get(row.day) || { date: row.day, expected: 0, waiting: 0, task: 0 };
+    day[row.day > today ? 'expected' : row.dated ? 'task' : 'waiting'] += row.n;
+    days.set(row.day, day);
   }
   const overdue = (await db.prepare(`SELECT count(*) AS n FROM plans WHERE ${mailOnly} AND paused=0 AND due<?`).bind(today).first()).n;
   const calendar = [...days.values()].map(day => ({ ...day, total: day.expected + day.waiting + day.task,
@@ -76,7 +80,7 @@ export async function dashboard(db, now) {
 
 export async function reveal(db, id) {
   if (typeof id !== 'string' || id.length > 128) reject();
-  for (const row of await readable(db)) if (await ref(row) === id) return { email: row.target };
+  for (const row of await query(db, `SELECT token,target FROM plans WHERE ${mailOnly}`)) if (await revealId(row) === id) return { email: row.target };
   return reject();
 }
 

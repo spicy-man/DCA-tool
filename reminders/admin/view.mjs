@@ -5,11 +5,11 @@ export const page = `<!doctype html>
 *{box-sizing:border-box}
 body{margin:0;background:#f5f6fa;color:#19374a;font:14px/1.6 system-ui,"PingFang SC",sans-serif}
 main{max-width:1240px;margin:auto;padding:0 22px 52px}
-.layout{display:grid;grid-template-columns:150px 1fr;gap:22px;align-items:start}
+.layout{display:grid;grid-template-columns:150px 1fr;gap:22px;align-items:start}.layout>*{min-width:0}
 nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:4px}
 nav button{text-align:left;border-color:transparent;background:transparent}nav button.on{background:#19374a;color:white}
 .pane[hidden]{display:none}select{font:inherit;border:1px solid #cedae3;border-radius:6px;background:white;padding:7px 10px;color:#19374a}
-.bars{display:grid;grid-template-columns:70px 1fr auto;gap:6px 10px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}
+.bars{display:grid;grid-template-columns:70px 1fr auto;gap:6px 10px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}.bars p{grid-column:1/-1}
 .bar{height:10px;border-radius:5px;background:#e4e9ef;overflow:hidden;display:flex}.bar i{display:block;height:100%}
 .a{background:#116c5e}.f{background:#a1392c}.e{background:#9db4c4}.w{background:#d6a23a}.t{background:#19374a}
 header,.row,.tools,form{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -32,7 +32,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font
 td,th{padding:10px 12px 10px 0;text-align:left;border-bottom:1px solid #e4e9ef;white-space:nowrap}
 th{font-weight:500;color:#607487}#notice{margin:10px 0}dialog{margin:auto;color:#19374a;width:min(410px,92vw)}
 dialog::backdrop{background:#19374a66}dialog p{margin:16px 0}
-@media(max-width:650px){.layout{grid-template-columns:1fr}nav{position:static;flex-direction:row;overflow:auto}nav button{white-space:nowrap}main{padding:0 12px 24px}section{padding:14px}.grid{grid-template-columns:1fr 1fr}.grid div:nth-child(3){padding:0;border:0}.push{margin-left:0}header{gap:8px}strong{font-size:22px}}
+@media(max-width:650px){.layout{grid-template-columns:1fr}nav{position:static;flex-direction:row;overflow:auto}nav button{white-space:nowrap}main{padding:0 12px 24px}section{padding:14px}.grid{grid-template-columns:1fr 1fr}.grid div:nth-child(3){padding:0;border:0}.push{margin-left:0}header{gap:8px}strong{font-size:22px}.bars{grid-template-columns:48px 1fr}.bars span:nth-of-type(2n){grid-column:1/-1}.bars span:nth-of-type(2n):not(.bad){color:#607487}}
 </style></head><body><main>
 <header><span class="logo">DCA</span><h1>订阅管理</h1><small id="access" class="push">正在验证</small><button id="refresh">刷新</button></header>
 <div id="notice" role="status"></div>
@@ -51,7 +51,7 @@ dialog::backdrop{background:#19374a66}dialog p{margin:16px 0}
 <select id="fphase" aria-label="状态"><option value="">全部状态</option><option value="expected">预计</option><option value="waiting">等待行情</option><option value="task">已确定发送</option><option value="retry">重试中</option><option value="queued">确认邮件排队</option><option value="paused">已暂停</option></select>
 <input id="ftext" aria-label="按脱敏邮箱或方案筛选" placeholder="筛选脱敏邮箱或方案" maxlength="60"></div>
 <div id="subs" class="scroll"></div></section></div>
-<div class="pane" data-pane="calendar" hidden><section><div class="row"><h2>未来 30 天发送日历</h2><small>按美东交易日 · 日发信额度 290</small></div><div id="calendar"></div>
+<div class="pane" data-pane="calendar" hidden><section><div class="row"><h2>未来 30 天发送日历</h2><small>按美东交易日 · 日发信额度 290</small></div><div id="calendar" class="bars line"></div>
 <p class="muted line">预计：日期未到，仅为计划日；等待行情：已到检查日，待行情信号；已确定：日期提醒或确认邮件已排入发送。预计数是上限估算，不含验证码和确认邮件占用的额度。</p></section></div>
 <div class="pane" data-pane="mail" hidden><section><div class="row"><h2>邮件记录</h2><small>近 100 条 · 保留 30 天 · 北京时间</small></div><div id="mail" class="scroll"></div>
 <p class="muted line">SMTP 已接收表示发件服务器已收下邮件，收件箱状态未知。未记录的历史投递无法追溯。</p></section></div>
@@ -115,7 +115,7 @@ export const client = String.raw`(() => {
     bars($('calendar'),info.calendar.map(d=>({label:d.date.slice(5),total:Math.max(d.total,1),parts:[[d.task,'t'],[d.waiting,'w'],[d.expected,'e']],
       note:d.total+' 封 · 预计 '+d.expected+' · 等待行情 '+d.waiting+' · 已确定 '+d.task+(d.warn?' · 接近额度上限':''),warn:d.warn})));
     if (!info.calendar.length) add($('calendar'),'p','未来 30 天没有计划发送','muted');
-    if (info.overdue) add($('calendar'),'p','另有 '+info.overdue+' 份方案的检查日已过，等待调度处理。','muted line');
+    if (info.overdue) add($('calendar'),'p','其中含 '+info.overdue+' 份检查日已过的方案，已计入今日待处理。','muted line');
     renderSubs();
     events(info.mail,$('mail'));
     events(info.audit,$('audit'));
@@ -269,8 +269,8 @@ export const client = String.raw`(() => {
     $('confirm').close();
     if (data.reveal) return run(async()=>{
       const found=await api('/reveal',{id:data.reveal});
-      $('address').value=found.email;
       const info=await api('/lookup',{email:found.email});
+      $('address').value=found.email;
       email=found.email;showPlans(info);tab('home');
     });
     run(async()=>{
