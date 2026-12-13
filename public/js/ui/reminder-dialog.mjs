@@ -41,12 +41,14 @@ export function initReminderDialog() {
   enableDialogLightDismiss(dialog);
   open.hidden = portfolio.hidden = false;
 
+  const verifySubmit = verify.querySelector('button[type="submit"]');
   function forget() {
     challenge = null;
     try { sessionStorage.removeItem(key); } catch {}
   }
   function showCode(id) {
     challenge = id;
+    if (verifySubmit) verifySubmit.disabled = false;
     form.hidden = true;
     verify.hidden = false;
     verify.elements.code.focus();
@@ -59,6 +61,7 @@ export function initReminderDialog() {
       f.reset();
       f.querySelector('fieldset').disabled = false;
     }
+    if (verifySubmit) verifySubmit.disabled = false;
     verify.hidden = form.hidden = true;
     result.replaceChildren();
     $('reminder-summary').replaceChildren();
@@ -155,7 +158,11 @@ export function initReminderDialog() {
       if (request === controller) result.textContent = bi('请求失败，请稍后重试。','Request failed. Try again later.');
     } finally {
       clearTimeout(timer);
-      if (controller === request) { controls.disabled = false; request = null; }
+      if (controller === request) {
+        controls.disabled = false;
+        if (!sending && !challenge && verifySubmit) verifySubmit.disabled = true;
+        request = null;
+      }
     }
   }
   form.addEventListener('submit', submit);

@@ -15,13 +15,20 @@ export function setDataBaseUrl(url) {
   cachedDataBaseUrl = normalizeDataBaseUrl(url);
 }
 
-function dataUrl(file) {
-  return cachedDataBaseUrl ? `${cachedDataBaseUrl}/data/${file}` : `./data/${file}`;
+async function fetchData(file) {
+  if (!cachedDataBaseUrl) return fetch(`./data/${file}`, { cache: 'no-store' });
+  try {
+    const opts = { cache: 'no-store' };
+    if (typeof AbortSignal?.timeout === 'function') opts.signal = AbortSignal.timeout(8000);
+    const res = await fetch(`${cachedDataBaseUrl}/data/${file}`, opts);
+    if (res.ok) return res;
+  } catch {}
+  return fetch(`./data/${file}`, { cache: 'no-store' });
 }
 
 export async function loadFundSnapshot(groupId = 'nasdaq100') {
   const group = getFundGroup(groupId);
-  const res = await fetch(dataUrl(group.snapshotFile), { cache: 'no-store' });
+  const res = await fetchData(group.snapshotFile);
   if (!res.ok) throw Error(bi('暂无基金快照，请运行每日基金更新', 'No fund snapshot available'));
   const value = await res.json();
   if (value.version !== 1 || !Array.isArray(value.rows) || (value.groupId && value.groupId !== group.id)) {
@@ -31,13 +38,13 @@ export async function loadFundSnapshot(groupId = 'nasdaq100') {
 }
 
 export async function loadSentimentRows() {
-  const res = await fetch(dataUrl('fear-greed.csv'), { cache: 'no-store' });
+  const res = await fetchData('fear-greed.csv');
   if (!res.ok) throw Error(bi('无法读取本地数据', 'Unable to load local F&G data'));
   return parseCSV(await res.text());
 }
 
 export async function loadMarketSnapshot(symbol) {
-  const res = await fetch(dataUrl(symbol.toLowerCase() + '.json'), { cache: 'no-store' });
+  const res = await fetchData(symbol.toLowerCase() + '.json');
   if (!res.ok) throw Error(bi('本地行情尚未就绪，请点击“更新数据”', 'Market data not ready yet; click Refresh Data'));
   const data = await res.json();
   if (data.symbol !== symbol || !data.rows?.length) throw Error(bi('行情文件格式无效', 'Invalid market data format'));
@@ -66,8 +73,12 @@ export async function getDeploymentInfo() {
 }
 
 export async function loadSourceHealth() {
-  const res = await fetch(dataUrl('status.json'), { cache: 'no-store' });
-  return res.ok ? res.json() : null;
+  try {
+    const res = await fetchData('status.json');
+    return res.ok ? res.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function requestSourceRefresh() {

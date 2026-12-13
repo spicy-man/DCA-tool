@@ -71,8 +71,9 @@ export function signalMail(plan, result, date, en, manage) {
 
 async function loadFeed(env) {
   const base = (env.DATA_URL || env.SITE_URL).replace(/\/?$/, '/');
-  const response = await fetch(new URL('reminder-signals.json', base).href,
-    { signal: AbortSignal.timeout(10000) });
+  const response = env.DATA?.fetch
+    ? await env.DATA.fetch(new Request('https://dca-data/reminder-signals.json'))
+    : await fetch(new URL('reminder-signals.json', base).href, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw Error('Signal feed unavailable');
   const feed = await response.json();
   if (feed.version !== 1) throw Error('Unknown signal feed');

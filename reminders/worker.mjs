@@ -16,6 +16,38 @@ const validKey = key => /^[0-9a-f]{32}$/.test(key);
 const expired = () => page('<p>链接已失效，请从网站重新订阅。<br>Link expired. Please subscribe again.</p>');
 const ok = () => new Response('OK');
 const reject = status => new Response(null, { status });
+const MAX_BODY = 65536;
+
+async function readBody(req, limit = MAX_BODY) {
+  const length = Number(req.headers.get('Content-Length'));
+  if (length > limit) throw Object.assign(Error('Payload too large'), { status: 413 });
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel().catch(() => {});
+        throw Object.assign(Error('Payload too large'), { status: 413 });
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}
+const readJson = async req => JSON.parse(await readBody(req)) ?? {};
 
 function validPlan(symbols, day) {
   return Number.isInteger(day) && day >= 1 && day <= 31 && Array.isArray(symbols)
@@ -23,7 +55,7 @@ function validPlan(symbols, day) {
 }
 
 async function subscribe(req, env, now) {
-  const data = await req.json() ?? {};
+  const data = await readJson(req);
   const { channel, email, lang } = data;
   const plan = reminderPlan(data.plan);
   if (data.plan !== undefined && (!plan || channel !== 'email')) return reject(400);
@@ -63,7 +95,7 @@ async function subscribe(req, env, now) {
 }
 
 async function verify(req, env, now, ctx) {
-  const { id, code } = await req.json() ?? {};
+  const { id, code } = await readJson(req);
   const { status, pending } = await checkCode(env, id, code, now);
   if (!pending) return reject(status);
   const plan = await activate(env, pending, pending.target, now);
@@ -94,7 +126,7 @@ async function activate(env, challenge, target, now) {
 
 async function telegram(req, env, now) {
   if (!env.WEBHOOK_SECRET || req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== env.WEBHOOK_SECRET) return reject(403);
-  const { message, update_id } = await req.json() ?? {};
+  const { message, update_id } = await readJson(req);
   if (message?.chat?.type !== 'private' || !Number.isSafeInteger(message.chat.id)) return ok();
   const target = String(message.chat.id);
   const text = message.text || '';
@@ -133,7 +165,7 @@ async function telegram(req, env, now) {
 }
 
 async function account(req, env, confirm, now) {
-  const form = new URLSearchParams(await req.text());
+  const form = new URLSearchParams(await readBody(req));
   const key = form.get('key');
   const action = form.get('action');
   if (!validKey(key)) return expired();
@@ -194,6 +226,7 @@ export default {
       }
       return reject(404);
     } catch (error) {
+      if (error?.status === 413) return new Response(null, { status: 413, headers: cors });
       return new Response(null, { status: error instanceof SyntaxError ? 400 : 503, headers: cors });
     }
   },

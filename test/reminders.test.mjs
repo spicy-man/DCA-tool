@@ -622,3 +622,14 @@ integration('整点满载时保留正式投递容量，确认分批处理，记�
   assert.equal(db.prepare('SELECT count(*) n FROM plans WHERE lastSent IS NOT NULL').get().n,12);
   assert.ok(queries+globalThis.fetch.mock.callCount()<=50);
 });
+
+integration('无 Content-Length 的超大流式 POST 返回 413',async({env})=>{
+  const bigStream=new ReadableStream({
+    start(controller){
+      controller.enqueue(new TextEncoder().encode('x'.repeat(70000)));
+      controller.close();
+    }
+  });
+  const chunked=new Request('https://api.test/manage',{method:'POST',body:bigStream,duplex:'half'});
+  assert.equal((await worker.fetch(chunked,env)).status,413);
+});

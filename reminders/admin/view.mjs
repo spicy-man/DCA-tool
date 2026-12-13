@@ -48,7 +48,7 @@ dialog::backdrop{background:#19374a66}dialog p{margin:16px 0}
 <section><div class="row"><h2 id="heading">最近投递和操作</h2><small>保留 30 天 · 北京时间</small></div><div id="events" class="scroll"></div></section></div>
 <div class="pane" data-pane="subs" hidden><section><div class="row"><h2>订阅列表</h2><small>邮箱默认脱敏，管理单条订阅须二次确认</small></div>
 <div class="tools"><select id="fscope" aria-label="方案类型"><option value="">全部方案</option><option value="single">单标的</option><option value="portfolio">组合</option><option value="email">日期提醒</option></select>
-<select id="fphase" aria-label="状态"><option value="">全部状态</option><option value="expected">预计</option><option value="waiting">等待行情</option><option value="task">已确定发送</option><option value="retry">重试中</option><option value="queued">确认邮件排队</option><option value="paused">已暂停</option></select>
+<select id="fphase" aria-label="状态"><option value="">全部状态</option><option value="expected">预计</option><option value="waiting">等待行情</option><option value="task">已确定发送</option><option value="retry">冷却/重试中</option><option value="queued">确认邮件排队</option><option value="paused">已暂停</option></select>
 <input id="ftext" aria-label="按脱敏邮箱或方案筛选" placeholder="筛选脱敏邮箱或方案" maxlength="60"></div>
 <div id="subs" class="scroll"></div></section></div>
 <div class="pane" data-pane="calendar" hidden><section><div class="row"><h2>未来 30 天发送日历</h2><small>按美东交易日 · 日发信额度 290</small></div><div id="calendar" class="bars line"></div>
@@ -66,7 +66,7 @@ export const client = String.raw`(() => {
   const $ = id=>document.getElementById(id);
   const scope = name=>name==='email'?'日期提醒':name==='email:portfolio'?'组合定投':name.replace(/^email:/,'');
   const date = value=>value ? new Date(value).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}) : '暂无记录';
-  const phases = {expected:'预计',waiting:'等待行情',task:'已确定发送',retry:'重试中',queued:'确认邮件排队',paused:'已暂停'};
+  const phases = {expected:'预计',waiting:'等待行情',task:'已确定发送',retry:'冷却/重试中',queued:'确认邮件排队',paused:'已暂停'};
   const names = {verification:'验证码',confirmation:'确认邮件',signal:'策略信号',calendar:'日期提醒',admin:'管理操作',
     resend:'补发确认邮件',pause:'暂停',resume:'恢复',delete:'取消订阅',reset:'重置验证码申请额度',
     accepted:'SMTP 已接收',failed:'发送失败',applied:'已执行',quota:'发信额度已用完'};
@@ -134,7 +134,7 @@ export const client = String.raw`(() => {
     for (const r of rows) {
       const line=add(t,'tr','');
       add(line,'td',r.account);add(line,'td',r.title);
-      add(line,'td',phases[r.phase],r.phase==='paused'?'muted':r.phase==='retry'?'bad':'');
+      add(line,'td',phases[r.phase],r.phase==='paused'?'muted':r.phase==='retry'?(r.scope==='email'?'bad':'muted'):'');
       add(line,'td',r.due);add(line,'td',r.last?.replace(':monthly','（仅月度）')||'暂无记录');
       const cell=add(line,'td','');
       const b=add(cell,'button','查看并管理');

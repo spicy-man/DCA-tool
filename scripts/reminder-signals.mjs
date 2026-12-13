@@ -24,7 +24,7 @@ export function signalHistory(rows) {
 }
 
 export function closedScores(scores, record) {
-  const checked = Date.parse(record.lastSuccessAt || record.checkedAt);
+  const checked = Date.parse(record.lastSuccessAt || (record.ok ? record.checkedAt : ''));
   if (!Number.isFinite(checked)) return [];
   return scores.filter(s => s.date <= record.date && sessionClose(s.date) <= checked)
     .map(({date, score}) => ({date, score}));
@@ -33,7 +33,7 @@ export function closedScores(scores, record) {
 export async function buildReminderSignals(output, status) {
   const read = name => readFile(path.join(output, 'data', name), 'utf8');
   const feed = { version: 1, assets: {}, scores: [] };
-  const usable = name => status.results.some(r => r.symbol === name && r.ok && !r.missingDates?.length);
+  const usable = name => status.results.some(r => r.symbol === name && r.date && !r.missingDates?.length && (r.ok || r.lastSuccessAt));
   for (const symbol of SYMBOLS.filter(usable)) {
     const snapshot = JSON.parse(await read(symbol.toLowerCase() + '.json'));
     if (snapshot.symbol !== symbol || !snapshot.rows?.length) throw Error('Invalid reminder snapshot: ' + symbol);

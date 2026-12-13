@@ -16,3 +16,7 @@ ADMIN_WRITES = "off"
 binding = "DB"
 database_name = "dca-reminders"
 database_id = "REPLACE_WITH_D1_ID"
+
+[[services]]
+binding = "DATA"
+service = "dca-data"
