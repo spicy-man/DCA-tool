@@ -78,8 +78,10 @@ export async function sendEmail(env, target, subject, text) {
     const connect = env.connectSMTP ?? (await import('cloudflare:sockets')).connect;
     socket = connect({ hostname: 'smtp.163.com', port: 465 }, { secureTransport: 'on' });
     socket.closed.catch(() => {});
+    const session = conversation(socket, env, target, subject, text, state);
+    session.catch(() => {});
     await Promise.race([
-      conversation(socket, env, target, subject, text, state),
+      session,
       new Promise((_, reject) => {
         timer = setTimeout(() => reject(Error('timeout')), 15000);
       })

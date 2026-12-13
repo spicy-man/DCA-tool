@@ -16,8 +16,9 @@ const json = value => reply(JSON.stringify(value),200,'application/json');
 async function prices(env) {
   try {
     const base = (env?.DATA_URL || 'https://dca-data.ggstar.workers.dev').replace(/\/?$/, '/');
-    const response = await fetch(new URL('reminder-signals.json', base).href,
-      {signal:AbortSignal.timeout(10000)});
+    const response = env?.DATA?.fetch
+      ? await env.DATA.fetch(new Request('https://dca-data/reminder-signals.json'))
+      : await fetch(new URL('reminder-signals.json', base).href, {signal:AbortSignal.timeout(10000)});
     if (!response.ok) return {error:'HTTP '+response.status,missing:[]};
     const feed = await response.json();
     if (feed?.version!==1 || typeof feed.assets!=='object' || !feed.assets || !Array.isArray(feed.scores)) return {error:'数据格式不符',missing:[]};

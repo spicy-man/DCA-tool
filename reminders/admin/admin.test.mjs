@@ -154,6 +154,14 @@ test('行情获取失败时返回具体原因',async t=>{
     await post('/summary',{},{...config,DATA_URL:'https://dca-data.example.workers.dev/'});
   } finally { globalThis.fetch=prevFetch; }
   assert.equal(seen.at(-1),'https://dca-data.example.workers.dev/reminder-signals.json');
+  const bound=[];
+  const res=await (await post('/summary',{},{...config,DATA:{fetch:async req=>{
+    bound.push(req.url);
+    return Response.json({version:1,assets:{QQQ:{'2026-12-12':{}}},scores:[{date:'2026-12-12',score:20}]});
+  }}})).json();
+  assert.deepEqual(bound,['https://dca-data/reminder-signals.json']);
+  assert.equal(res.market.price,'2026-12-12');
+  assert.equal(res.market.score,'2026-12-12');
 });
 
 test('总览数据默认脱敏，区分预计、等待行情和已确定任务，完整邮箱仅按单条引用返回',async t=>{

@@ -1,11 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, copyFile, writeFile, readFile, readdir, rm } from 'node:fs/promises';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+const execFileAsync = promisify(execFile);
 import { SYMBOLS } from '../public/js/domain/market.mjs';
 import { buildDataSite } from '../scripts/build-data-site.mjs';
+import { buildReminderSignals, closedScores } from '../scripts/reminder-signals.mjs';
 import { seedRemoteData } from '../scripts/seed-remote-data.mjs';
 import {
   getDeploymentInfo,
@@ -178,4 +183,96 @@ test('data-client.mjs 在静态模式读取远端 dataBaseUrl，在本地模式�
   assert.equal('dataBaseUrl' in localInfo, false);
   await loadSourceHealth();
   assert.equal(seen[1], './data/status.json');
+});
+
+test('seedRemoteData 支持瞬时 5xx 重试，CLI 局部失败返回非零退出码', async t => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'dca-seed-retry-'));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  let spyCalls = 0;
+  const fetchImpl = async url => {
+    if (url.endsWith('/data/spy.json')) {
+      spyCalls++;
+      if (spyCalls === 1) return new Response('boom', { status: 503 });
+      return new Response('{"symbol":"SPY","rows":[{"date":"2026-12-12"}]}', { status: 200 });
+    }
+    return new Response('missing', { status: 404 });
+  };
+  const res = await seedRemoteData({
+    baseUrl: 'https://dca-data.example.workers.dev',
+    dataDir,
+    fetchImpl,
+    retries: 1,
+    retryDelayMs: 0
+  });
+  assert.equal(spyCalls, 2);
+  assert.deepEqual(res.seeded, ['spy.json']);
+  assert.ok(res.skipped.length > 0);
+
+  const server = http.createServer((req, res) => { res.writeHead(404); res.end('missing'); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  let exitCode = 0;
+  try {
+    await execFileAsync(process.execPath, [fileURLToPath(new URL('../scripts/seed-remote-data.mjs', import.meta.url))], {
+      encoding: 'utf8',
+      env: { ...process.env, DATA_BASE_URL: `http://127.0.0.1:${port}` }
+    });
+  } catch (error) {
+    exitCode = error.code;
+  }
+  assert.equal(exitCode, 1);
+});
+
+test('buildReminderSignals 在单源瞬时失败时沿用保留快照，closedScores 不误用失败检查时间', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'dca-signals-preserve-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dataDir = path.join(root, 'data');
+  await mkdir(dataDir, { recursive: true });
+  for (const symbol of SYMBOLS) {
+    await writeFile(
+      path.join(dataDir, symbol.toLowerCase() + '.json'),
+      JSON.stringify({ symbol, rows: [{ date: '2026-10-20', open: 9.2, high: 10, low: 9, close: 9.5 }] })
+    );
+  }
+  await writeFile(path.join(dataDir, 'fear-greed.csv'), 'Date,Fear Greed,Rating\n2026-10-20,35,Fear\n');
+
+  const status = {
+    results: [
+      { symbol: 'SPY', ok: false, date: '2026-10-20', lastSuccessAt: '2026-10-21T00:00:00Z' },
+      { symbol: 'Fear & Greed', ok: false, date: '2026-10-20', lastSuccessAt: '2026-10-21T00:00:00Z' }
+    ]
+  };
+  await buildReminderSignals(root, status);
+  const feed = JSON.parse(await readFile(path.join(root, 'reminder-signals.json'), 'utf8'));
+  assert.ok(feed.assets.SPY['2026-10-20']);
+  assert.equal(feed.scores.length, 1);
+  assert.deepEqual(
+    closedScores([{ date: '2026-10-20', score: 35 }], { ok: false, date: '2026-10-20', checkedAt: '2026-10-21T00:00:00Z' }),
+    []
+  );
+});
+
+test('data-client.mjs 远端不可达时回退同源 ./data/*，loadSourceHealth 异常返回 null', async t => {
+  const originalFetch = globalThis.fetch;
+  const seen = [];
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    setDataBaseUrl(null);
+  });
+  setDataBaseUrl('https://dca-data.ggstar.workers.dev');
+  globalThis.fetch = async url => {
+    const s = String(url);
+    seen.push(s);
+    if (s.startsWith('https://dca-data.ggstar.workers.dev/')) throw new TypeError('blocked');
+    if (s === './data/spy.json') {
+      return Response.json({ symbol: 'SPY', rows: [{ date: '2026-10-20', open: 100, high: 101, low: 99, close: 100 }] });
+    }
+    if (s === './data/status.json') throw new TypeError('offline');
+    return new Response('missing', { status: 404 });
+  };
+  const snap = await loadMarketSnapshot('SPY');
+  assert.equal(snap.symbol, 'SPY');
+  assert.deepEqual(seen.slice(0, 2), ['https://dca-data.ggstar.workers.dev/data/spy.json', './data/spy.json']);
+  assert.equal(await loadSourceHealth(), null);
 });
