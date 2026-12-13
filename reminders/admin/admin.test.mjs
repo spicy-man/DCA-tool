@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 import worker from './worker.mjs';
+import { client } from './view.mjs';
 import { digest, deliveryEvent } from '../history.mjs';
 
 const issuer='https://demo.cloudflareaccess.com', audience='1'.repeat(64), origin='https://admin.example.org';
@@ -181,7 +183,7 @@ test('总览数据默认脱敏，区分预计、等待行情和已确定任务�
   assert.equal((await post('/reveal',{id},{...config,ADMIN_WRITES:'off'})).status,200);
 });
 
-test('发送日历按检查日统计，排队和重试不虚增，暂停和过期单独处理',async t=>{
+test('发送日历按检查日统计，排队和重试不虚增，逾期归入今天且保留计数提示',async t=>{
   const {db,config}=fixture(t);
   const {nyDate}=await import('../../public/js/domain/trading-calendar.mjs');
   const now=Date.now(),today=nyDate(now),later=nyDate(now+5*86400000),far=nyDate(now+40*86400000);
@@ -190,13 +192,138 @@ test('发送日历按检查日统计，排队和重试不虚增，暂停和过�
   db.prepare("UPDATE plans SET due='2000-01-01' WHERE channel='email'").run();
   db.prepare('INSERT INTO confirmations(token) VALUES(?)').run(token);
   let board=await (await post('/dashboard',{},config)).json();
-  assert.deepEqual(board.calendar.map(d=>[d.date,d.expected,d.waiting,d.task]),[[today,0,1,0],[later,1,0,0]]);
+  assert.deepEqual(board.calendar.map(d=>[d.date,d.expected,d.waiting,d.task]),[[today,0,1,1],[later,1,0,0]]);
   assert.equal(board.overdue,1);
   assert.equal(board.subscribers.find(r=>r.scope==='email:portfolio').phase,'retry');
   db.prepare("UPDATE plans SET paused=1 WHERE channel='email:QQQ'").run();
   db.prepare("UPDATE plans SET due=? WHERE channel='email:portfolio'").run(far);
   board=await (await post('/dashboard',{},config)).json();
+  assert.deepEqual(board.calendar.map(d=>[d.date,d.expected,d.waiting,d.task]),[[today,0,0,1]]);
+  db.prepare("UPDATE plans SET paused=1 WHERE channel='email'").run();
+  board=await (await post('/dashboard',{},config)).json();
   assert.deepEqual(board.calendar,[]);
+  assert.equal(board.overdue,0);
   assert.equal(board.subscribers.find(r=>r.scope==='email:QQQ').phase,'paused');
   assert.equal(board.truncated,false);
+});
+
+test('坏数据容错、方案暂停后仍可 reveal 且不写日志、1000 行截断与排序稳定',async t=>{
+  const {db,config}=fixture(t);
+  db.prepare("UPDATE plans SET symbols='{bad json' WHERE channel='email:QQQ'").run();
+  const first=await (await post('/dashboard',{},config)).json();
+  assert.equal(first.subscribers.find(r=>r.scope==='email:QQQ').title,'未知方案');
+  const qqqId=first.subscribers.find(r=>r.scope==='email:QQQ').id;
+  db.prepare("UPDATE plans SET paused=1 WHERE channel='email:QQQ'").run();
+  assert.deepEqual(await (await post('/reveal',{id:qqqId},{...config,ADMIN_WRITES:'off'})).json(),{email});
+  assert.equal(db.prepare("SELECT count(*) n FROM reminder_events WHERE kind='admin'").get().n,0);
+  const insert=db.prepare("INSERT INTO plans(token,channel,target,symbols,buyDay,lang,due) VALUES (?,?,?,?,25,'zh','2026-12-14')");
+  for (let i=0;i<1002;i++) {
+    const pad=String(i).padStart(4,'0');
+    insert.run('t'.repeat(28)+pad,'email:SYM'+pad,'same@example.org','["SPY"]');
+  }
+  const large=await (await post('/dashboard',{},config)).json();
+  assert.equal(large.subscribers.length,1000);
+  assert.equal(large.truncated,true);
+  const scopes=large.subscribers.filter(r=>r.account==='s***@example.org').map(r=>r.scope);
+  assert.deepEqual(scopes,[...scopes].sort());
+});
+
+test('前端筛选、tab 切换与查看并管理流程（失败不污染输入框）',async()=>{
+  class Elem {
+    constructor(tag,id='',attrs={}) {
+      this.tag=tag;this.id=id;this.attrs=attrs;this.dataset={};this.children=[];this.textContent='';this.value='';
+      this.hidden=false;this.disabled=false;this.className='';this.style={};this.open=false;
+      this.classList={toggle:(c,on)=>{
+        const set=new Set(this.className.split(/\s+/).filter(Boolean));
+        if (on) set.add(c); else set.delete(c);
+        this.className=[...set].join(' ');
+      }};
+    }
+    append(...nodes){this.children.push(...nodes);}
+    replaceChildren(...nodes){this.children=[...nodes];}
+    showModal(){this.open=true;}
+    close(){this.open=false;this.onclose?.();}
+    all(pred,out=[]){if(pred(this))out.push(this);for(const c of this.children)c.all(pred,out);return out;}
+  }
+  const byId=new Map();
+  const mk=(tag,id='',attrs={})=>{const e=new Elem(tag,id,attrs);if(id)byId.set(id,e);return e;};
+  const root=mk('div');
+  const nav=mk('nav','nav');
+  for (const name of ['home','subs','calendar','mail','system','audit']) {
+    const b=mk('button');b.dataset.tab=name;if(name==='home')b.className='on';nav.append(b);
+    const p=mk('div');p.className='pane';p.dataset.pane=name;p.hidden=name!=='home';root.append(p);
+  }
+  root.append(nav);
+  for (const id of ['access','refresh','notice','metrics','health','trend','clear','search','address','results',
+    'heading','events','fscope','fphase','ftext','subs','calendar','mail','system','audit','confirm','question','cancel','apply']) {
+    root.append(mk(id==='confirm'?'dialog':'div',id));
+  }
+  let failLookup=false;
+  const calls=[];
+  const fetchMock=async (path,opts)=>{
+    const body=JSON.parse(opts.body||'{}');
+    calls.push([path,body]);
+    if (path==='/summary') return {ok:true,status:200,json:async()=>({people:2,plans:3,active:2,paused:1,single:1,portfolio:1,calendar:1,
+      used:1,remaining:289,queued:0,processing:0,failed:0,started:Date.now(),finished:Date.now(),events:[],writes:true,
+      market:{price:'2026-12-11',score:'2026-12-11',missing:[]}})};
+    if (path==='/dashboard') return {ok:true,status:200,json:async()=>({today:'2026-12-13',truncated:false,overdue:1,limit:232,
+      trend:[],calendar:[{date:'2026-12-13',expected:0,waiting:1,task:1,total:2,warn:false}],mail:[],audit:[],
+      subscribers:[
+        {id:'id-qqq',account:'a***@example.org',scope:'email:QQQ',paused:false,phase:'waiting',due:'2026-12-13',last:null,retry:0,title:'QQQ 恐慌加投'},
+        {id:'id-port',account:'b***@example.org',scope:'email:portfolio',paused:true,phase:'paused',due:'2026-12-20',last:null,retry:0,title:'组合定投'},
+        {id:'id-cal',account:'c***@example.org',scope:'email',paused:false,phase:'task',due:'2026-12-13',last:null,retry:0,title:'日期提醒'}
+      ]})};
+    if (path==='/reveal') return {ok:true,status:200,json:async()=>({email:'alice@example.org'})};
+    if (path==='/lookup') {
+      if (failLookup) return {ok:false,status:503,json:async()=>({})};
+      return {ok:true,status:200,json:async()=>({account:'a***@example.org',used:0,pending:[],events:[],plans:[
+        {id:'ref-qqq',scope:'email:QQQ',paused:false,due:'2026-12-13',last:null,retry:0,title:'QQQ 恐慌加投',settings:'每25日',items:[{symbol:'QQQ',weight:100,fear:1}],confirmation:null}
+      ]})};
+    }
+    return {ok:false,status:404,json:async()=>({})};
+  };
+  const document={
+    getElementById:id=>byId.get(id),
+    createElement:tag=>new Elem(tag),
+    querySelectorAll:sel=>{
+      if (sel==='button') return root.all(e=>e.tag==='button');
+      if (sel==='#nav button') return nav.children;
+      if (sel==='.pane') return root.all(e=>e.className.split(/\s+/).includes('pane'));
+      return [];
+    }
+  };
+  vm.runInNewContext(client,{document,fetch:fetchMock,Date,Math,Map,Set,Array,Object,Promise,Error,JSON});
+  await new Promise(r=>setTimeout(r,10));
+  const navButtons=nav.children;
+  const panes=root.all(e=>e.className.split(/\s+/).includes('pane'));
+  navButtons.find(b=>b.dataset.tab==='subs').onclick();
+  assert.equal(panes.find(p=>p.dataset.pane==='subs').hidden,false);
+  assert.equal(panes.find(p=>p.dataset.pane==='home').hidden,true);
+  const subRows=()=>byId.get('subs').all(e=>e.tag==='tr').slice(1);
+  assert.equal(subRows().length,3);
+  byId.get('fscope').value='single';byId.get('fscope').onchange();
+  assert.equal(subRows().length,1);
+  byId.get('fscope').value='';byId.get('fphase').value='paused';byId.get('fphase').onchange();
+  assert.equal(subRows().length,1);
+  byId.get('fphase').value='';byId.get('ftext').value='日期';byId.get('ftext').oninput();
+  assert.equal(subRows().length,1);
+  byId.get('ftext').value='';byId.get('ftext').oninput();
+  assert.equal(subRows().length,3);
+
+  failLookup=true;
+  subRows()[0].all(e=>e.tag==='button')[0].onclick();
+  assert.equal(byId.get('confirm').open,true);
+  byId.get('apply').onclick();
+  await new Promise(r=>setTimeout(r,10));
+  assert.equal(byId.get('address').value,'');
+  assert.equal(byId.get('notice').className,'bad');
+  assert.equal(panes.find(p=>p.dataset.pane==='subs').hidden,false);
+
+  failLookup=false;
+  subRows()[0].all(e=>e.tag==='button')[0].onclick();
+  byId.get('apply').onclick();
+  await new Promise(r=>setTimeout(r,10));
+  assert.equal(byId.get('address').value,'alice@example.org');
+  assert.equal(panes.find(p=>p.dataset.pane==='home').hidden,false);
+  assert.ok(byId.get('results').all(e=>e.tag==='article').length===1);
 });
