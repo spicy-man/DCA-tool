@@ -236,7 +236,7 @@ test('坏数据容错、方案暂停后仍可 reveal 且不写日志、1000 行�
   assert.deepEqual(scopes,[...scopes].sort());
 });
 
-test('前端筛选、tab 切换与查看并管理流程（失败不污染输入框）',async()=>{
+test('前端单页筛选、日志切换与就地查看并管理流程（失败不污染输入框）',async()=>{
   class Elem {
     constructor(tag,id='',attrs={}) {
       this.tag=tag;this.id=id;this.attrs=attrs;this.dataset={};this.children=[];this.textContent='';this.value='';
@@ -256,26 +256,24 @@ test('前端筛选、tab 切换与查看并管理流程（失败不污染输入�
   const byId=new Map();
   const mk=(tag,id='',attrs={})=>{const e=new Elem(tag,id,attrs);if(id)byId.set(id,e);return e;};
   const root=mk('div');
-  const nav=mk('nav','nav');
-  for (const name of ['home','subs','calendar','mail','system','audit']) {
-    const b=mk('button');b.dataset.tab=name;if(name==='home')b.className='on';nav.append(b);
-    const p=mk('div');p.className='pane';p.dataset.pane=name;p.hidden=name!=='home';root.append(p);
+  const logTabs=mk('div','log-tabs');
+  for (const name of ['mail','audit']) {
+    const b=mk('button');b.dataset.log=name;if(name==='mail')b.className='on';logTabs.append(b);
   }
-  root.append(nav);
+  root.append(logTabs);
   for (const id of ['access','refresh','notice','metrics','health','trend','clear','search','address','results',
-    'heading','events','fscope','fphase','ftext','subs','calendar','mail','system','audit','confirm','question','cancel','apply']) {
+    'heading','events','fscope','fphase','ftext','subs','calendar','system','confirm','question','cancel','apply']) {
     root.append(mk(id==='confirm'?'dialog':'div',id));
   }
   let failLookup=false;
-  const calls=[];
-  const fetchMock=async (path,opts)=>{
-    const body=JSON.parse(opts.body||'{}');
-    calls.push([path,body]);
+  const fetchMock=async path=>{
     if (path==='/summary') return {ok:true,status:200,json:async()=>({people:2,plans:3,active:2,paused:1,single:1,portfolio:1,calendar:1,
       used:1,remaining:289,queued:0,processing:0,failed:0,started:Date.now(),finished:Date.now(),events:[],writes:true,
       market:{price:'2026-12-11',score:'2026-12-11',missing:[]}})};
     if (path==='/dashboard') return {ok:true,status:200,json:async()=>({today:'2026-12-13',truncated:false,overdue:1,limit:232,
-      trend:[],calendar:[{date:'2026-12-13',expected:0,waiting:1,task:1,total:2,warn:false}],mail:[],audit:[],
+      trend:[],calendar:[{date:'2026-12-13',expected:0,waiting:1,task:1,total:2,warn:false}],
+      mail:[{at:Date.now(),scope:'email:QQQ',kind:'signal',state:'accepted',detail:'',attempt:1}],
+      audit:[{at:Date.now(),scope:'email:QQQ',kind:'admin',state:'applied',detail:'pause',attempt:1}],
       subscribers:[
         {id:'id-qqq',account:'a***@example.org',scope:'email:QQQ',paused:false,phase:'waiting',due:'2026-12-13',last:null,retry:0,title:'QQQ 恐慌加投'},
         {id:'id-port',account:'b***@example.org',scope:'email:portfolio',paused:true,phase:'paused',due:'2026-12-20',last:null,retry:0,title:'组合定投'},
@@ -295,18 +293,18 @@ test('前端筛选、tab 切换与查看并管理流程（失败不污染输入�
     createElement:tag=>new Elem(tag),
     querySelectorAll:sel=>{
       if (sel==='button') return root.all(e=>e.tag==='button');
-      if (sel==='#nav button') return nav.children;
-      if (sel==='.pane') return root.all(e=>e.className.split(/\s+/).includes('pane'));
+      if (sel==='#log-tabs button') return logTabs.children;
       return [];
     }
   };
   vm.runInNewContext(client,{document,fetch:fetchMock,Date,Math,Map,Set,Array,Object,Promise,Error,JSON});
   await new Promise(r=>setTimeout(r,10));
-  const navButtons=nav.children;
-  const panes=root.all(e=>e.className.split(/\s+/).includes('pane'));
-  navButtons.find(b=>b.dataset.tab==='subs').onclick();
-  assert.equal(panes.find(p=>p.dataset.pane==='subs').hidden,false);
-  assert.equal(panes.find(p=>p.dataset.pane==='home').hidden,true);
+  assert.equal(byId.get('heading').textContent,'最近投递记录');
+  logTabs.children[1].onclick();
+  assert.equal(byId.get('heading').textContent,'管理员操作日志');
+  logTabs.children[0].onclick();
+  assert.equal(byId.get('heading').textContent,'最近投递记录');
+
   const subRows=()=>byId.get('subs').all(e=>e.tag==='tr').slice(1);
   assert.equal(subRows().length,3);
   byId.get('fscope').value='single';byId.get('fscope').onchange();
@@ -325,13 +323,15 @@ test('前端筛选、tab 切换与查看并管理流程（失败不污染输入�
   await new Promise(r=>setTimeout(r,10));
   assert.equal(byId.get('address').value,'');
   assert.equal(byId.get('notice').className,'bad');
-  assert.equal(panes.find(p=>p.dataset.pane==='subs').hidden,false);
 
   failLookup=false;
   subRows()[0].all(e=>e.tag==='button')[0].onclick();
   byId.get('apply').onclick();
   await new Promise(r=>setTimeout(r,10));
   assert.equal(byId.get('address').value,'alice@example.org');
-  assert.equal(panes.find(p=>p.dataset.pane==='home').hidden,false);
-  assert.ok(byId.get('results').all(e=>e.tag==='article').length===1);
+  assert.equal(byId.get('log-tabs').hidden,true);
+  assert.equal(byId.get('results').all(e=>e.tag==='article').length,1);
+  byId.get('clear').onclick();
+  assert.equal(byId.get('address').value,'');
+  assert.equal(byId.get('log-tabs').hidden,false);
 });

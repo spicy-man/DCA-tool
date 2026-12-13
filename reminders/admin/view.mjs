@@ -4,60 +4,77 @@ export const page = `<!doctype html>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f5f6fa;color:#19374a;font:14px/1.6 system-ui,"PingFang SC",sans-serif}
-main{max-width:1240px;margin:auto;padding:0 22px 52px}
-.layout{display:grid;grid-template-columns:150px 1fr;gap:22px;align-items:start}.layout>*{min-width:0}
-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:4px}
-nav button{text-align:left;border-color:transparent;background:transparent}nav button.on{background:#19374a;color:white}
-.pane[hidden]{display:none}select{font:inherit;border:1px solid #cedae3;border-radius:6px;background:white;padding:7px 10px;color:#19374a}
-.bars{display:grid;grid-template-columns:70px 1fr auto;gap:6px 10px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}.bars p{grid-column:1/-1}
-.bar{height:10px;border-radius:5px;background:#e4e9ef;overflow:hidden;display:flex}.bar i{display:block;height:100%}
-.a{background:#116c5e}.f{background:#a1392c}.e{background:#9db4c4}.w{background:#d6a23a}.t{background:#19374a}
-header,.row,.tools,form{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header{border-bottom:1px solid #dbe3eb;padding:20px 0;margin-bottom:22px}
-.logo{color:white;background:#19374a;border-radius:6px;padding:4px 9px;font-weight:750}
-h1,h2,h3,p{margin:0}h1{font-size:19px}h2{font-size:16px}h3{font-size:15px}
+main{max-width:1180px;margin:auto;padding:0 20px 44px}
+header,.row,.tools,form,.seg{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #dbe3eb;padding:16px 0;margin-bottom:16px}
+.logo{color:white;background:#19374a;border-radius:6px;padding:3px 9px;font-weight:750;letter-spacing:.3px}
+h1,h2,h3,p{margin:0}h1{font-size:18px}h2{font-size:15px}h3{font-size:14px}
 small,.muted{color:#607487;font-size:12px}.push{margin-left:auto}
-section,article,dialog{border:1px solid #dce4eb;background:white;border-radius:10px;padding:20px;margin:14px 0}
-article{background:#fbfcfe;margin-bottom:0;padding:16px}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+section,article,dialog{border:1px solid #dce4eb;background:white;border-radius:10px;padding:18px;margin:14px 0}
+section>*{min-width:0}
+article{background:#fbfcfe;margin:12px 0 0;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .grid div{border-left:1px solid #dce4eb;padding-left:16px}.grid div:first-child{border:none;padding:0}
-strong{display:block;font-size:26px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
-.row{justify-content:space-between}.line{border-top:1px solid #e3e9ee;margin-top:16px;padding-top:12px}
-input,button{font:inherit;border:1px solid #cedae3;border-radius:6px;background:white;padding:7px 13px;color:#19374a}
-input{flex:1;min-width:0;font-size:16px}button{cursor:pointer;font-size:13px;font-weight:550}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;margin:14px 0}
+.split section{margin:0}
+strong{display:block;font-size:25px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.row{justify-content:space-between}.line{border-top:1px solid #e3e9ee;margin-top:14px;padding-top:12px}
+input,button,select{font:inherit;border:1px solid #cedae3;border-radius:6px;background:white;padding:6px 11px;color:#19374a}
+input{flex:1;min-width:160px;font-size:14px}button{cursor:pointer;font-size:13px;font-weight:550}
 button:disabled{opacity:.48;cursor:default}button:hover{border-color:#106376}
-.primary{background:#19374a;color:white}.danger,.bad{color:#a1392c}.ok{color:#116c5e}
-.tools,form{margin-top:12px;gap:8px}.scroll{overflow:auto}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
-td,th{padding:10px 12px 10px 0;text-align:left;border-bottom:1px solid #e4e9ef;white-space:nowrap}
-th{font-weight:500;color:#607487}#notice{margin:10px 0}dialog{margin:auto;color:#19374a;width:min(410px,92vw)}
-dialog::backdrop{background:#19374a66}dialog p{margin:16px 0}
-@media(max-width:650px){.layout{grid-template-columns:1fr}nav{position:static;flex-direction:row;overflow:auto}nav button{white-space:nowrap}main{padding:0 12px 24px}section{padding:14px}.grid{grid-template-columns:1fr 1fr}.grid div:nth-child(3){padding:0;border:0}.push{margin-left:0}header{gap:8px}strong{font-size:22px}.bars{grid-template-columns:48px 1fr}.bars span:nth-of-type(2n){grid-column:1/-1}.bars span:nth-of-type(2n):not(.bad){color:#607487}}
+.primary,.seg button.on{background:#19374a;color:white;border-color:#19374a}.danger,.bad{color:#a1392c}.ok{color:#116c5e}
+.seg{gap:4px}.seg button{padding:4px 10px;font-size:12px}
+.tools{margin-top:12px;gap:8px}.search{gap:6px;margin:0}
+.search input{width:230px;flex:0 1 230px}
+.bars{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}.bars p{grid-column:1/-1}
+.bar{height:9px;border-radius:5px;background:#e4e9ef;overflow:hidden;display:flex}.bar i{display:block;height:100%}
+.a{background:#116c5e}.f{background:#a1392c}.e{background:#9db4c4}.w{background:#d6a23a}.t{background:#19374a}
+.sys{margin-top:10px}.sys summary{cursor:pointer;color:#607487;font-size:12px;user-select:none}
+.sys-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 18px;margin-top:10px}
+.sys-item{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #eef2f6;padding-top:8px;font-size:12px}
+.sys-item b{font-weight:600;text-align:right}
+.scroll{overflow:auto;max-inline-size:100%;margin-top:10px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+td,th{padding:9px 12px 9px 0;text-align:left;border-bottom:1px solid #e4e9ef;white-space:nowrap}
+thead th{font-weight:500;color:#607487;background:white}
+#notice{margin:8px 0;font-size:13px}dialog{margin:auto;color:#19374a;width:min(410px,92vw)}
+dialog::backdrop{background:#19374a66}dialog p{margin:14px 0}
+@media(max-width:860px){.split{grid-template-columns:1fr}.sys-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){main{padding:0 12px 24px}section{padding:14px}.grid{grid-template-columns:1fr 1fr}.grid div:nth-child(3){padding:0;border:0}.sys-grid{grid-template-columns:1fr}.push{margin-left:0}.search,.search input{width:100%;flex:1 1 auto}strong{font-size:21px}.bars{grid-template-columns:46px 1fr}.bars span:nth-of-type(2n){grid-column:1/-1}.bars span:nth-of-type(2n):not(.bad){color:#607487}}
 </style></head><body><main>
 <header><span class="logo">DCA</span><h1>订阅管理</h1><small id="access" class="push">正在验证</small><button id="refresh">刷新</button></header>
 <div id="notice" role="status"></div>
-<div class="layout"><nav id="nav">
-<button data-tab="home" class="on">总览</button><button data-tab="subs">订阅</button><button data-tab="calendar">发送日历</button>
-<button data-tab="mail">邮件记录</button><button data-tab="system">系统状态</button><button data-tab="audit">操作日志</button></nav>
-<div>
-<div class="pane" data-pane="home"><section><div class="grid" id="metrics"></div><div class="line muted" id="health"></div></section>
-<section><h2>近 14 天邮件趋势</h2><div id="trend" class="bars line"></div></section>
-<section><div class="row"><h2>查询邮件订阅</h2><button id="clear" hidden>清除查询</button></div>
-<form id="search" autocomplete="off"><input type="email" id="address" aria-label="完整邮箱地址" placeholder="输入完整邮箱地址" required maxlength="254"><button class="primary">查询</button></form>
-<div id="results"></div></section>
-<section><div class="row"><h2 id="heading">最近投递和操作</h2><small>保留 30 天 · 北京时间</small></div><div id="events" class="scroll"></div></section></div>
-<div class="pane" data-pane="subs" hidden><section><div class="row"><h2>订阅列表</h2><small>邮箱默认脱敏，管理单条订阅须二次确认</small></div>
-<div class="tools"><select id="fscope" aria-label="方案类型"><option value="">全部方案</option><option value="single">单标的</option><option value="portfolio">组合</option><option value="email">日期提醒</option></select>
-<select id="fphase" aria-label="状态"><option value="">全部状态</option><option value="expected">预计</option><option value="waiting">等待行情</option><option value="task">已确定发送</option><option value="retry">冷却/重试中</option><option value="queued">确认邮件排队</option><option value="paused">已暂停</option></select>
-<input id="ftext" aria-label="按脱敏邮箱或方案筛选" placeholder="筛选脱敏邮箱或方案" maxlength="60"></div>
-<div id="subs" class="scroll"></div></section></div>
-<div class="pane" data-pane="calendar" hidden><section><div class="row"><h2>未来 30 天发送日历</h2><small>按美东交易日 · 日发信额度 290</small></div><div id="calendar" class="bars line"></div>
-<p class="muted line">预计：日期未到，仅为计划日；等待行情：已到检查日，待行情信号；已确定：日期提醒或确认邮件已排入发送。预计数是上限估算，不含验证码和确认邮件占用的额度。</p></section></div>
-<div class="pane" data-pane="mail" hidden><section><div class="row"><h2>邮件记录</h2><small>近 100 条 · 保留 30 天 · 北京时间</small></div><div id="mail" class="scroll"></div>
-<p class="muted line">SMTP 已接收表示发件服务器已收下邮件，收件箱状态未知。未记录的历史投递无法追溯。</p></section></div>
-<div class="pane" data-pane="system" hidden><section><h2>系统状态</h2><div id="system" class="line"></div></section></div>
-<div class="pane" data-pane="audit" hidden><section><div class="row"><h2>操作日志</h2><small>管理员操作 · 近 100 条</small></div><div id="audit" class="scroll"></div></section></div>
-</div></div>
+<section>
+  <div class="grid" id="metrics"></div>
+  <div class="line muted" id="health"></div>
+  <details class="sys"><summary>展开系统状态详情</summary><div id="system" class="sys-grid"></div></details>
+</section>
+<div class="split">
+  <section><div class="row"><h2>近 14 天邮件趋势</h2><small>北京时间</small></div><div id="trend" class="bars line"></div></section>
+  <section><div class="row"><h2>未来 30 天发送日历</h2><small>美东交易日 · 额度 290/日</small></div><div id="calendar" class="bars line"></div>
+    <p class="muted line">预计为计划日上限估算，等待行情表示已到检查日，已确定为日期提醒。</p></section>
+</div>
+<section>
+  <div class="row">
+    <h2>订阅与管理</h2>
+    <form id="search" class="search" autocomplete="off"><input type="email" id="address" aria-label="完整邮箱地址" placeholder="输入完整邮箱查询" required maxlength="254"><button class="primary">查询</button><button type="button" id="clear" hidden>收起</button></form>
+  </div>
+  <div id="results"></div>
+  <div class="tools">
+    <select id="fscope" aria-label="方案类型"><option value="">全部方案</option><option value="single">单标的</option><option value="portfolio">组合</option><option value="email">日期提醒</option></select>
+    <select id="fphase" aria-label="状态"><option value="">全部状态</option><option value="expected">预计</option><option value="waiting">等待行情</option><option value="task">已确定发送</option><option value="retry">冷却/重试中</option><option value="queued">确认邮件排队</option><option value="paused">已暂停</option></select>
+    <input id="ftext" aria-label="按脱敏邮箱或方案筛选" placeholder="筛选脱敏邮箱或方案" maxlength="60">
+  </div>
+  <div id="subs" class="scroll" tabindex="0" role="region" aria-label="订阅列表"></div>
+</section>
+<section>
+  <div class="row">
+    <h2 id="heading">最近投递记录</h2>
+    <div id="log-tabs" class="seg"><button type="button" data-log="mail" class="on">邮件记录</button><button type="button" data-log="audit">操作日志</button></div>
+    <small>近 100 条 · 保留 30 天 · 北京时间</small>
+  </div>
+  <div id="events" class="scroll" tabindex="0" role="region" aria-label="投递与操作记录"></div>
+</section>
 <dialog id="confirm"><h2>确认操作</h2><p id="question"></p><div class="tools"><button id="cancel">返回</button><button class="primary" id="apply">确认</button></div></dialog>
 </main><script src="/app.js" defer></script></body></html>`;
 
@@ -73,25 +90,35 @@ export const client = String.raw`(() => {
   function add(parent,tag,text,cls='') {
     const e=document.createElement(tag);
     e.textContent=text;
-    e.className=cls;
+    if (cls) e.className=cls;
     parent.append(e);
     return e;
   }
-  let email='', overview, board, pending, busy=false;
+  let email='', overview, board, pending, busy=false, logTab='mail';
   function events(rows,box=$('events')) {
     box.replaceChildren();
     if (!rows.length) return add(box,'p','暂无记录','line muted');
     const t=add(box,'table','');
-    const tr=add(t,'tr','');
+    const thead=add(t,'thead','');
+    const tr=add(thead,'tr','');
     for (const h of ['时间','方案','类型','状态','详情']) add(tr,'th',h);
+    const tbody=add(t,'tbody','');
     for (const row of rows) {
-      const line=add(t,'tr','');
+      const line=add(tbody,'tr','');
       add(line,'td',date(row.at));
       add(line,'td',scope(row.scope));
       add(line,'td',names[row.kind]);
       add(line,'td',names[row.state],row.state==='failed'?'bad':'ok');
       add(line,'td',[row.kind==='confirmation'?'第 '+row.attempt+' 次':'',names[row.detail]||row.detail].filter(Boolean).join(' · ')||'—');
     }
+  }
+  function renderLogs() {
+    if (email) return;
+    $('log-tabs').hidden=false;
+    for (const b of document.querySelectorAll('#log-tabs button')) b.classList.toggle('on',b.dataset.log===logTab);
+    $('heading').textContent=logTab==='audit'?'管理员操作日志':'最近投递记录';
+    const rows=board ? (logTab==='audit'?board.audit:board.mail) : (overview?.events||[]);
+    events(rows);
   }
   function bars(box,rows) {
     box.replaceChildren();
@@ -113,12 +140,11 @@ export const client = String.raw`(() => {
     }
     bars($('trend'),[...days].map(([label,d])=>({label,total:d.a+d.f,parts:[[d.a,'a'],[d.f,'f']],note:'接收 '+d.a+' · 失败 '+d.f,warn:d.f>0})));
     bars($('calendar'),info.calendar.map(d=>({label:d.date.slice(5),total:Math.max(d.total,1),parts:[[d.task,'t'],[d.waiting,'w'],[d.expected,'e']],
-      note:d.total+' 封 · 预计 '+d.expected+' · 等待行情 '+d.waiting+' · 已确定 '+d.task+(d.warn?' · 接近额度上限':''),warn:d.warn})));
+      note:d.total+' 封 · 预计 '+d.expected+' · 等待 '+d.waiting+' · 确定 '+d.task+(d.warn?' · 接近上限':''),warn:d.warn})));
     if (!info.calendar.length) add($('calendar'),'p','未来 30 天没有计划发送','muted');
     if (info.overdue) add($('calendar'),'p','其中含 '+info.overdue+' 份检查日已过的方案，已计入今日待处理。','muted line');
     renderSubs();
-    events(info.mail,$('mail'));
-    events(info.audit,$('audit'));
+    renderLogs();
   }
   function renderSubs() {
     const box=$('subs');
@@ -129,10 +155,12 @@ export const client = String.raw`(() => {
       &&(!state||r.phase===state)&&(!text||(r.account+' '+r.title).toLowerCase().includes(text)));
     if (!rows.length) return add(box,'p','没有符合条件的订阅','line muted');
     const t=add(box,'table','');
-    const head=add(t,'tr','');
+    const thead=add(t,'thead','');
+    const head=add(thead,'tr','');
     for (const h of ['邮箱','方案','状态','下一检查日','最近提醒','']) add(head,'th',h);
+    const tbody=add(t,'tbody','');
     for (const r of rows) {
-      const line=add(t,'tr','');
+      const line=add(tbody,'tr','');
       add(line,'td',r.account);add(line,'td',r.title);
       add(line,'td',phases[r.phase],r.phase==='paused'?'muted':r.phase==='retry'?(r.scope==='email'?'bad':'muted'):'');
       add(line,'td',r.due);add(line,'td',r.last?.replace(':monthly','（仅月度）')||'暂无记录');
@@ -140,7 +168,7 @@ export const client = String.raw`(() => {
       const b=add(cell,'button','查看并管理');
       b.onclick=()=>{
         pending={reveal:r.id};
-        $('question').textContent=r.account+' · '+r.title+'：将显示完整邮箱并进入该邮箱的管理页，确认继续？';
+        $('question').textContent=r.account+' · '+r.title+'：将显示完整邮箱并展开该邮箱的管理卡片，确认继续？';
         $('confirm').showModal();
       };
     }
@@ -160,8 +188,8 @@ export const client = String.raw`(() => {
       ['确认邮件队列',info.queued+' 份 · 已尝试 '+info.processing,false],
       ['今日发信额度',info.used+' / 290 · 剩余 '+info.remaining,info.remaining<30],
       ['管理写入',info.writes?'已开启':'只读',false]]) {
-      const row=add(box,'div','','row line');
-      add(row,'span',k,'muted');add(row,'strong',v,bad?'bad':'').style.fontSize='15px';
+      const row=add(box,'div','','sys-item');
+      add(row,'span',k,'muted');add(row,'b',v,bad?'bad':'');
     }
   }
   async function api(path,body={}) {
@@ -177,7 +205,7 @@ export const client = String.raw`(() => {
     box.replaceChildren();
     for (const [title,value,note] of [
       ['订阅邮箱',info.people,info.plans+' 份方案 · 暂停 '+info.paused],
-      ['启用方案',info.active,'全部单标的 '+info.single+' · 组合 '+info.portfolio+' · 日期 '+info.calendar],
+      ['启用方案',info.active,'单标的 '+info.single+' · 组合 '+info.portfolio+' · 日期 '+info.calendar],
       ['今日发信尝试',info.used+' / 290','剩余 '+info.remaining+' · 08:00 重置'],
       ['今日发送失败',info.failed,'确认队列 '+info.queued+' · 已尝试 '+info.processing]]) {
       const cell=add(box,'div','');
@@ -188,7 +216,7 @@ export const client = String.raw`(() => {
       +(info.market?.missing?.length?'　缺少行情 '+info.market.missing.join('、'):'');
     $('health').classList.toggle('bad', !info.market?.score || info.market.error || info.market.missing?.length || !info.finished || Date.now()-info.finished>360000);
     showSystem(info);
-    if (!email) events(info.events);
+    if (!email && !board) events(info.events);
   }
   function action(parent,account,key,plan) {
     if (!overview.writes) return;
@@ -204,6 +232,7 @@ export const client = String.raw`(() => {
     const box=$('results');
     box.replaceChildren();
     $('clear').hidden=false;
+    $('log-tabs').hidden=true;
     const row=add(box,'div','','row line');
     add(row,'h3',info.account+' · '+info.plans.length+' 份方案');
     add(row,'span','申请验证码 '+info.used+'/3 · 待验证 '+info.pending.length,'muted');
@@ -218,8 +247,8 @@ export const client = String.raw`(() => {
       add(card,'p','下一检查日 '+p.due+' · 最近正式提醒 '+(p.last?.replace(':monthly','（仅月度）')||'暂无记录'),'muted');
       const job=p.confirmation;
       const last=info.events.find(e=>e.kind==='confirmation' && e.scope===p.scope);
-      if (p.retry>Date.now()) add(card,'p','正式提醒正在处理或等待重试 · 最早重新检查 '+date(p.retry),'muted');
-      add(card,'p','同类方案最近确认邮件（近 100 条记录） · '+(job?(job.attempts?'处理中或待重试 · 已尝试 '+job.attempts+' 次 · 最早重试 '+date(job.retryAt):'等待发送'):last?names[last.state]+' · '+date(last.at):'暂无记录'),'muted');
+      if (p.retry>Date.now()) add(card,'p','正式提醒冷却或等待重试 · 最早重新检查 '+date(p.retry),'muted');
+      add(card,'p','最近确认邮件 · '+(job?(job.attempts?'处理中或待重试 · 已尝试 '+job.attempts+' 次 · 最早重试 '+date(job.retryAt):'等待发送'):last?names[last.state]+' · '+date(last.at):'暂无记录'),'muted');
       const tools=add(card,'div','','tools');
       if (!job) action(tools,info.account,'resend',p);
       action(tools,info.account,p.paused?'resume':'pause',p);
@@ -247,8 +276,7 @@ export const client = String.raw`(() => {
   }
   function clear() {
     email='';$('address').value='';$('clear').hidden=true;$('results').replaceChildren();
-    $('heading').textContent='最近投递和操作';
-    if (overview) events(overview.events);
+    renderLogs();
   }
   $('search').onsubmit=e=>{
     e.preventDefault();
@@ -271,7 +299,7 @@ export const client = String.raw`(() => {
       const found=await api('/reveal',{id:data.reveal});
       const info=await api('/lookup',{email:found.email});
       $('address').value=found.email;
-      email=found.email;showPlans(info);tab('home');
+      email=found.email;showPlans(info);
     });
     run(async()=>{
       await api('/change',data);
@@ -280,11 +308,7 @@ export const client = String.raw`(() => {
       await refresh();
     });
   };
-  function tab(name) {
-    for (const b of document.querySelectorAll('#nav button')) b.classList.toggle('on',b.dataset.tab===name);
-    for (const p of document.querySelectorAll('.pane')) p.hidden=p.dataset.pane!==name;
-  }
-  for (const b of document.querySelectorAll('#nav button')) b.onclick=()=>tab(b.dataset.tab);
+  for (const b of document.querySelectorAll('#log-tabs button')) b.onclick=()=>{logTab=b.dataset.log;renderLogs();};
   for (const id of ['fscope','fphase']) $(id).onchange=renderSubs;
   $('ftext').oninput=renderSubs;
   run(refresh);
