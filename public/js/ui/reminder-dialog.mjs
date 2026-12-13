@@ -141,12 +141,15 @@ export function initReminderDialog() {
         } catch {}
         showCode(data.id);
       } else {
-        if (new URL(data.url).origin !== new URL(api).origin) throw Error();
+        const url = new URL(data.url);
+        if (url.origin !== new URL(api).origin || url.pathname !== '/manage' || !/^#[a-f0-9]{32}$/.test(url.hash)) throw Error();
         forget();
         verify.reset();
         verify.hidden = true;
-        result.replaceChildren(bi('订阅已生效。','Subscribed. '), el('a', { href:data.url, target:'_blank',
-          rel:'noopener noreferrer', text:bi('管理或取消订阅','Manage or unsubscribe') }));
+        const manage = el('form', { method:'post', action:api + '/manage', target:'_blank', rel:'noopener noreferrer' },
+          el('input', { type:'hidden', name:'key', value:url.hash.slice(1) }),
+          el('button', { type:'submit', text:bi('管理或取消订阅','Manage or unsubscribe') }));
+        result.replaceChildren(bi('订阅已生效。','Subscribed. '), manage);
       }
     } catch {
       if (request === controller) result.textContent = bi('请求失败，请稍后重试。','Request failed. Try again later.');

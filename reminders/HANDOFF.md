@@ -8,7 +8,7 @@
 
 - 分支 `codex/subscription-reminders`，先运行 `git status -sb` 保留未提交的修改。Worker 部署与 GitHub Pages 发布相互独立。
 - 专用邮箱已开启服务，`FROM_EMAIL` 见[配置示例](wrangler.example.toml)。本地 Wrangler 配置和 Worker 密钥不随 Git 同步。勿记录授权码、验证码、私人邮箱或管理链接。
-- Cron 每两分钟运行。D1 使用已有 plans、pending、limits_daily，无需迁移。验证码摘要与旧链接凭证分开，错误次数按申请独立限制。
+- Cron 每两分钟运行。升级 v3.3.2 前先执行 schema.sql 补建 confirmations 表。验证码摘要与旧链接凭证分开，错误次数按申请独立限制。
 - 在隔离副本用 Node 24 运行 `node --test test/reminders.test.mjs`。自动测试模拟投递。线上另用两条临时 D1 计划验证 12 月 11 日信号，单标的和组合均获 SMTP 接收，管理页查看、暂停、恢复、退订均通过。两条记录已删除，原日期计划保留。此次未经过网页验证码流程，Gmail 收件及渲染待确认。
 
 ## 验收

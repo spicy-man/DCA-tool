@@ -18,7 +18,7 @@ export function initialCheck(snapshot, today) {
 
 // Each strategy's due date is the first close not yet evaluated, including
 // non-monthly sessions. Only advance after every required series is available.
-export function evaluateSession(plan, feed, date, monthlySent = false) {
+function sessionStatus(plan, feed, date, { monthlySent = false, preview = false }) {
   const amounts = planAmounts(plan);
   let fear = false, score, armed;
   if (plan.items.some(i => i.fearCount)) {
@@ -42,16 +42,24 @@ export function evaluateSession(plan, feed, date, monthlySent = false) {
     const amount = amounts.has(item.symbol) ? amounts.get(item.symbol) * (monthly + extra) : null;
     return { ...item, monthly, extra, amount };
   });
-  if (!rows.some(r => r.monthly || r.extra)) return null;
+  if (!preview && !rows.some(r => r.monthly || r.extra)) return null;
   return { rows, score, armed, status: monthlyStatus(plan, feed, date), total: amounts.size ? rows.reduce((s, r) => s + r.amount, 0) : null };
+}
+
+export function evaluateSession(plan, feed, date, monthlySent = false) {
+  return sessionStatus(plan, feed, date, { monthlySent });
+}
+
+function strategyDetail(plan, result, date, en) {
+  const scope = plan.kind === 'portfolio' ? (en ? 'Portfolio status' : '组合策略状态') : plan.items[0].symbol;
+  const strategy = plan.strategy === 'kdFear' ? (en ? 'Weighted K' : '加权K定投') : (en ? 'Dip pyramid' : '月跌幅金字塔');
+  return { title: scope + ' · ' + strategy, note: (en ? 'As of ' : '行情截至 ') + date,
+    panels: statusPanels(plan, result, en, date) };
 }
 
 export function signalMail(plan, result, date, en, manage) {
   const subject = (en ? 'DCA signals · ' : '定投信号 · ') + date;
-  const scope = plan.kind === 'portfolio' ? (en ? 'Portfolio status' : '组合策略状态') : plan.items[0].symbol;
-  const strategy = plan.strategy === 'kdFear' ? (en ? 'Weighted K' : '加权K定投') : (en ? 'Dip pyramid' : '月跌幅金字塔');
-  const detail = { title: scope + ' · ' + strategy, note: (en ? 'As of ' : '行情截至 ') + date,
-    panels: statusPanels(plan, result, en, date) };
+  const detail = strategyDetail(plan, result, date, en);
   const monthly = result.rows.some(r => r.monthly), extra = result.rows.some(r => r.extra);
   const trigger = monthly && extra ? (en ? 'Monthly + fear buy' : '月度定投与恐慌加投')
     : monthly ? (en ? 'Monthly signal' : '月度定投信号') : (en ? 'Fear buy' : '恐慌加投信号');
@@ -59,6 +67,25 @@ export function signalMail(plan, result, date, en, manage) {
     + (en ? ' · Next session ' : ' · 预计执行日 ') + firstSession(nextDate(date))
     + (en ? '\nEstimates may change. No order has been placed.' : '\n下一笔月度计划为暂估，实际倍数以信号日收盘数据为准。未执行交易。');
   return { subject, body: mail(en, subject, detail, { manage, footer }) };
+}
+
+async function loadFeed(env) {
+  const response = await fetch(new URL('reminder-signals.json', env.SITE_URL.replace(/\/?$/, '/')).href,
+    { signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw Error('Signal feed unavailable');
+  const feed = await response.json();
+  if (feed.version !== 1) throw Error('Unknown signal feed');
+  return feed;
+}
+
+export async function confirmationDetail(env, plan, en, now) {
+  const feed = await loadFeed(env);
+  const closed = latestClosedSession(now);
+  const histories = plan.items.map(item => feed.assets[item.symbol]);
+  const date = Object.keys(histories[0]).sort().findLast(d => d <= closed && isTradingDay(d)
+    && histories.every(history => history[d]));
+  if (!date) throw Error('No common close');
+  return strategyDetail(plan, sessionStatus(plan, feed, date, { preview: true }), date, en);
 }
 
 export async function dispatchStrategies(env, now) {
@@ -69,11 +96,7 @@ export async function dispatchStrategies(env, now) {
     SELECT token FROM plans WHERE channel GLOB 'email:*' AND paused=0 AND due<=? AND retryAt<=?
     ORDER BY retryAt, due LIMIT 4) RETURNING *`).bind(lease, closed, now).all();
   if (!results.length) return;
-  const response = await fetch(new URL('reminder-signals.json', env.SITE_URL.replace(/\/?$/, '/')).href,
-    { signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw Error('Signal feed unavailable');
-  const feed = await response.json();
-  if (feed.version !== 1) throw Error('Unknown signal feed');
+  const feed = await loadFeed(env);
   for (const row of results) {
     try {
       const plan = reminderPlan(JSON.parse(row.symbols));

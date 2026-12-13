@@ -26,7 +26,7 @@ export const EN_MESSAGES = Object.freeze({
   'reminder.portfolio': 'Subscribe to portfolio',
   'reminder.amount': 'Save base amount and include amounts in emails',
   'reminder.address': 'Email address',
-  'reminder.privacy': 'By default, only your address, language and strategy settings are sent. Amounts stay on this device. Emails are sent only on signals after close data is available.',
+  'reminder.privacy': 'By default, only your address, language and strategy settings are sent. Amounts stay on this device. You’ll receive a confirmation email when you subscribe or update your plan. Reminders follow only when closing data confirms a signal.',
   'reminder.close': 'Close',
   'reminder.code': 'Email verification code',
   'reminder.validity': 'Valid for 30 minutes. Up to 5 attempts. Keep this code private.',

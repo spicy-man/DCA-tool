@@ -479,3 +479,90 @@ integration('指数晚到不阻塞月度计划，补齐后只发额外加投且�
   assert.equal(plan().lastSent,date);
   assert.equal(plan().due,'2026-12-16');
 });
+
+import { deliverConfirmations } from '../reminders/confirmations.mjs';
+import { runInNewContext } from 'node:vm';
+
+integration('管理落地页只自动提交完整凭证，缺失时保留订阅并提示复制链接', async ({env,account,subscribe,post,messages}) => {
+  const {id} = await (await subscribe({plan:portfolio})).json();
+  const {url} = await (await post('/verify',{id,code:mailCode(messages[0])})).json();
+  const html = await (await worker.fetch(new Request(env.API_URL + '/manage'), env)).text();
+  const script = html.match(/<script>([\s\S]+?)<\/script>/)[1];
+  for (const hash of ['', '#bad', new URL(url).hash]) {
+    let submitted, error;
+    const form = { elements:{key:{}}, submit(){submitted = this.elements.key.value;}, replaceWith(msg){error = msg;} };
+    runInNewContext(script,{location:{hash},document:{getElementById:id=>id==='access' && form}});
+    if (hash.length === 33) assert.match(await (await account(submitted,'')).text(),/已启用/);
+    else {
+      assert.equal(submitted,undefined);
+      assert.match(error,/链接不完整/);
+    }
+  }
+});
+
+integration('无信号日立即发一封组合确认邮件，使用共同收盘日，不触发交易或改变进度', async ({env,subscribe,messages,plan,post,db}) => {
+  const day = {k:75,drawdown:0,days:[11]};
+  const history = {'2025-11-25':{...day,days:[25]},'2025-12-11':day};
+  globalThis.fetch.mock.mockImplementation(async()=>Response.json({version:1, scores:[],
+    assets:{QQQ:{...history,'2025-12-12':day},SPY:history}}));
+  const {id}=await (await subscribe({plan:{...portfolio,buyDay:25}})).json();
+  const payload={id,code:mailCode(messages[0])};
+  const tasks=[];
+  const response=await worker.fetch(new Request(env.API_URL+'/verify',{
+    method:'POST',headers:{Origin:'https://site.test','Content-Type':'application/json'},body:JSON.stringify(payload)
+  }),env,{waitUntil:task=>tasks.push(task)});
+  const {url}=await response.json();
+  const before=plan();
+  assert.equal(tasks.length,1);
+  await Promise.all([...tasks,deliverConfirmations(env,Date.now())]);
+  assert.equal((await post('/verify',payload)).status,410);
+  assert.equal(messages.length,2);
+  const m=messages[1];
+  assert.equal(m.subject,'DCA 订阅成功');
+  assert.equal(m.html.match(/class="status-cell"/g).length,3);
+  assert.ok(m.html.includes(url));
+  assert.match(m.textContent,/行情截至 2025-12-11[\s\S]*QQQ 2.3N · 13,800.00[\s\S]*仅确认订阅/);
+  assert.doesNotMatch(m.textContent,/预计执行日|恐慌加投信号|计划合计/);
+  assert.deepEqual(plan(),before);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM confirmations').get().n,0);
+});
+
+integration('确认邮件失败可重试，重订替换任务，行情不可用时只发参数，退订清队列', async ({env,subscribe,post,plan,account,messages,db})=>{
+  const activate=async()=>{
+    const {id}=await (await subscribe({plan:single,lang:'en'})).json();
+    assert.equal((await post('/verify',{id,code:mailCode(messages.at(-1))})).status,200);
+    return plan().token;
+  };
+  globalThis.fetch.mock.mockImplementation(async()=>new Response(null,{status:503}));
+  const old=await activate();
+  const now=Date.now();
+  env.connectSMTP.mock.mockImplementationOnce(()=>smtpSocket(messages,'554 denied'));
+  await deliverConfirmations(env,now);
+  assert.equal(plan().token,old);
+  await deliverConfirmations(env,now+100);
+  assert.equal(messages.length,1);
+  const fresh=await activate();
+  assert.notEqual(fresh,old);
+  await deliverConfirmations(env,now+200);
+  await deliverConfirmations(env,now+600000);
+  assert.equal(messages.length,3);
+  assert.ok(messages[2].html.includes(fresh));
+  assert.doesNotMatch(messages[2].textContent,/Planned total|1N ·|10,000.00/);
+  assert.match(messages[2].textContent,/Market data is unavailable/);
+  await account(await activate(),'delete');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM confirmations').get().n,0);
+});
+
+integration('暂停正式提醒仍能收到确认回执并恢复订阅', async ({env,subscribe,post,plan,account,messages})=>{
+  const {id}=await (await subscribe()).json();
+  const {url}=await (await post('/verify',{id,code:mailCode(messages[0])})).json();
+  const key=new URL(url).hash.slice(1);
+  await account(key,'pause');
+  await deliverConfirmations(env,Date.now());
+  assert.equal(plan().paused,1);
+  assert.equal(messages.length,2);
+  assert.ok(messages[1].html.includes(url));
+  assert.match(messages[1].textContent,/每月日期提醒已保存/);
+  await account(key,'resume');
+  assert.equal(plan().paused,0);
+});

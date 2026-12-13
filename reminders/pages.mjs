@@ -28,9 +28,18 @@ export function page(content, lang = 'zh') {
 
 // Fragments keep bearer credentials out of request URLs and access logs.
 export function landing() {
-  return page(`<form method="post"><input type="hidden" name="key">
+  return page(`<form id="access" method="post"><input type="hidden" name="key">
     <button>查看订阅 / View subscription</button></form>
-    <script>document.querySelector('input').value=location.hash.slice(1);document.forms[0].submit()</script>`);
+    <script>
+      const form = document.getElementById('access');
+      const key = location.hash.slice(1);
+      if (/^[a-f0-9]{32}$/.test(key)) {
+        form.elements.key.value = key;
+        form.submit();
+      } else {
+        form.replaceWith('链接不完整，请从最新邮件复制完整链接并在浏览器打开。 / Incomplete link. Copy the full link from the latest email into your browser.');
+      }
+    </script>`);
 }
 
 export function planPage(plan, confirm = false, saved = false) {
@@ -89,7 +98,9 @@ export function reminderPage() {
       <button>确认订阅</button> <a id="restart" href="/reminders">重新申请</a>
     </form>
     <div id="status" role="status"></div>
-    <a id="manage" hidden>管理或取消订阅</a>
+    <form id="manage" method="post" action="/manage" hidden>
+      <input type="hidden" name="key"><button>管理或取消订阅</button>
+    </form>
     <script>
       const plan = document.getElementById('plan'), verify = document.getElementById('verify');
       const statusBox = document.getElementById('status'), manage = document.getElementById('manage');
@@ -139,9 +150,9 @@ export function reminderPage() {
           } else {
             forget();
             verify.reset();
-            manage.href = result.url;
+            manage.elements.key.value = new URL(result.url).hash.slice(1);
             manage.hidden = false;
-            statusBox.textContent = '订阅成功，请保存下方私密管理链接。';
+            statusBox.textContent = '订阅成功，请保管好确认邮件中的私密管理链接。';
           }
         } catch { statusBox.textContent = '请求失败，请检查网络后重试。'; }
         finally { button.disabled = form === verify && !id; }

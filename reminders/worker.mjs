@@ -1,4 +1,5 @@
 import { reminderPlan } from '../public/js/domain/reminder-plan.mjs';
+import { deliverConfirmations } from './confirmations.mjs';
 import { initialCheck } from './strategy-delivery.mjs';
 import { mail, summary } from './mail.mjs';
 import { validMailbox } from './smtp.mjs';
@@ -64,12 +65,13 @@ async function subscribe(req, env, now) {
   return Response.json({ ok: true, id });
 }
 
-async function verify(req, env, now) {
+async function verify(req, env, now, ctx) {
   const { id, code } = await req.json() ?? {};
   const { status, pending } = await checkCode(env, id, code, now);
   if (!pending) return reject(status);
   const plan = await activate(env, pending, pending.target, now);
   if (!plan) return reject(410);
+  ctx?.waitUntil(deliverConfirmations(env, now, plan.token).catch(() => console.warn('Confirmation deferred')));
   return Response.json({ ok: true, url: manageUrl(env, plan.token) });
 }
 
@@ -85,7 +87,10 @@ async function activate(env, challenge, target, now) {
       .bind(key, target, due, challenge.token, now),
     env.DB.prepare(`DELETE FROM pending WHERE (token=? OR (channel=? AND target=?))
       AND EXISTS (SELECT 1 FROM plans WHERE token=?)`)
-      .bind(challenge.token, challenge.channel, target, key)
+      .bind(challenge.token, challenge.channel, target, key),
+    env.DB.prepare(`INSERT INTO confirmations(token)
+      SELECT token FROM plans WHERE token=? AND (channel='email' OR channel GLOB 'email:*')
+      ON CONFLICT(token) DO UPDATE SET retryAt=0,attempts=0`).bind(key)
   ]);
   return result.results[0];
 }
@@ -168,7 +173,7 @@ async function account(req, env, confirm, now) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const path = new URL(req.url).pathname;
     if (req.method === 'POST' && Number(req.headers.get('Content-Length')) > 65536) return reject(413);
     const site = new URL(env.SITE_URL).origin;
@@ -182,7 +187,7 @@ export default {
         if (req.headers.get('Origin') !== origin) return reject(403);
         if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
         if (req.method !== 'POST' || !req.headers.get('Content-Type')?.startsWith('application/json')) return reject(400);
-        const response = await (path === '/subscribe' ? subscribe : verify)(req, env, now);
+        const response = await (path === '/subscribe' ? subscribe(req, env, now) : verify(req, env, now, ctx));
         return new Response(response.body, { status: response.status, headers: { ...cors, 'Content-Type': 'application/json' } });
       }
       if (path === '/telegram' && req.method === 'POST') return await telegram(req, env, now);
@@ -198,6 +203,7 @@ export default {
   async scheduled(event, env) {
     const now = event.scheduledTime;
     await dispatch(env, now);
+    await deliverConfirmations(env, now).catch(() => console.warn('Confirmation queue unavailable'));
     if (new Date(now).getUTCMinutes() === 0) {
       await env.DB.batch(['pending','limits_daily'].map(table =>
         env.DB.prepare('DELETE FROM ' + table + ' WHERE expires<=?').bind(now)));
