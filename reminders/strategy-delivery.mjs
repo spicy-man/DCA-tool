@@ -124,7 +124,7 @@ export async function dispatchStrategies(env, now) {
       const sending = signal && row.lastSent !== date;
       if (sending) {
         const { subject, body } = signalMail(plan, signal, date, row.lang === 'en', manageUrl(env, row.token));
-        await send(env, 'email', row.target, subject, body, now);
+        await send(env, 'email', row.target, subject, body, now, {scope: row.channel, kind:'signal'});
       }
       if (waiting) {
         if (sending) await env.DB.prepare('UPDATE plans SET lastSent=? WHERE channel=? AND target=? AND retryAt=?')

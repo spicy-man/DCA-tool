@@ -1,3 +1,4 @@
+import { digest, heartbeat } from './history.mjs';
 import { reminderPlan } from '../public/js/domain/reminder-plan.mjs';
 import { deliverConfirmations } from './confirmations.mjs';
 import { initialCheck } from './strategy-delivery.mjs';
@@ -19,10 +20,6 @@ const reject = status => new Response(null, { status });
 function validPlan(symbols, day) {
   return Number.isInteger(day) && day >= 1 && day <= 31 && Array.isArray(symbols)
     && symbols.length > 0 && new Set(symbols).size === symbols.length && symbols.every(s => SYMBOLS.includes(s));
-}
-
-async function digest(value) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))).join('.');
 }
 
 async function subscribe(req, env, now) {
@@ -57,7 +54,7 @@ async function subscribe(req, env, now) {
     { code, footer: en ? 'Enter this code within 30 minutes on the subscription page. Never share it. Ignore unsolicited requests.'
       : '请在 30 分钟内回到订阅页面输入验证码。请勿转发，若非本人操作请忽略。' });
   try {
-    await send(env, channel, target, subject, body, now);
+    await send(env, channel, target, subject, body, now, {scope, kind:'verification'});
   } catch (error) {
     await env.DB.prepare('DELETE FROM pending WHERE token=?').bind(key).run();
     throw error;
@@ -202,11 +199,25 @@ export default {
   },
   async scheduled(event, env) {
     const now = event.scheduledTime;
-    await dispatch(env, now);
-    await deliverConfirmations(env, now).catch(() => console.warn('Confirmation queue unavailable'));
+    await heartbeat(env, 'started', now);
+    // Keep the scheduled run within the D1 request budget even when all queues are full.
+    const run = Object.assign(Object.create(env), {eventBatch:[]});
+    try {
+      await dispatch(run, now);
+      await deliverConfirmations(run, now).catch(() => console.warn('Confirmation queue unavailable'));
+    } finally {
+      if (run.eventBatch.length) {
+        try { await env.DB.batch(run.eventBatch); }
+        catch { console.warn('Reminder history unavailable'); }
+      }
+    }
+    await heartbeat(env, 'finished', now);
     if (new Date(now).getUTCMinutes() === 0) {
       await env.DB.batch(['pending','limits_daily'].map(table =>
         env.DB.prepare('DELETE FROM ' + table + ' WHERE expires<=?').bind(now)));
+      try {
+        await env.DB.prepare('DELETE FROM reminder_events WHERE at<?').bind(now - 30 * 86400000).run();
+      } catch { console.warn('Reminder history cleanup unavailable'); }
     }
   }
 };

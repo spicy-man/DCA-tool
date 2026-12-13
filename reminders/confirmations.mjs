@@ -30,14 +30,14 @@ export async function deliverConfirmations(env, now, key = null) {
   const lease = now + 5 * 60000;
   const { results } = await env.DB.prepare(`UPDATE confirmations SET retryAt=?,attempts=attempts+1
     WHERE token IN (SELECT token FROM confirmations WHERE retryAt<=? AND (? IS NULL OR token=?)
-    ORDER BY retryAt LIMIT 4) RETURNING token,attempts`).bind(lease, now, key, key).all();
+    ORDER BY retryAt LIMIT 2) RETURNING token,attempts`).bind(lease, now, key, key).all();
   await Promise.all(results.map(async ({token, attempts}) => {
     const row = await env.DB.prepare('SELECT * FROM plans WHERE token=?').bind(token).first();
     if (row) {
       try {
         const { subject, body } = await receipt(env, row, now);
         const current = await env.DB.prepare('SELECT 1 FROM plans WHERE token=?').bind(token).first();
-        if (current) await send(env, 'email', row.target, subject, body, now);
+        if (current) await send(env, 'email', row.target, subject, body, now, {scope: row.channel, kind:'confirmation', attempt: attempts});
       } catch {
         console.warn('Confirmation delivery failed', attempts);
         if (attempts < 3) return;
