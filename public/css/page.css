@@ -32,7 +32,8 @@ html.i18n-loading body { visibility: hidden; }
 .reminder-amount input { accent-color: var(--navy); margin: 0; }
 #reminder-form .primary { width: 100%; margin-top: 4px; height: 40px; }
 #reminder-result:not(:empty) { margin-top: 14px; padding: 12px; background: #edf4fa; border-radius: 6px; }
-#reminder-result a { color: #106376; font-weight: 600; }
+#reminder-result form { display: inline; }
+#reminder-result button { background: transparent; border: 0; padding: 0 4px; height: auto; font: inherit; color: #106376; font-weight: 600; }
 @media(max-width: 600px) {
   .signal-title { flex-wrap: wrap; gap: 6px; }
   #allocation-dialog .symbol-dialog-actions { flex-wrap: wrap; gap: 6px; }
