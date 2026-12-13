@@ -75,7 +75,9 @@ export async function buildSite(){
  await versionAssets(output,version);
  const rawCommit=process.env.DEPLOY_COMMIT_SHA?.trim()||'';
  const commit=/^[0-9a-f]{40}$/i.test(rawCommit)?rawCommit.toLowerCase():'';
- const deployment={mode:'static',version,...(commit?{commit}:{})};
+ const rawDataUrl=(process.env.DATA_BASE_URL?.trim()||'').replace(/\/+$/,'');
+ const dataBaseUrl=/^https?:\/\/[^/\s]+/i.test(rawDataUrl)?rawDataUrl:'';
+ const deployment={mode:'static',version,...(commit?{commit}:{}),...(dataBaseUrl?{dataBaseUrl}:{})};
  await writeFile(path.join(output,'deployment.json'),JSON.stringify(deployment)+'\n');
  await writeFile(path.join(output,'.nojekyll'),'');
  return output;

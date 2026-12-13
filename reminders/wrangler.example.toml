@@ -5,6 +5,7 @@ workers_dev = true
 
 [vars]
 SITE_URL = "https://YOUR-NAME.github.io/DCA-tool/"
+DATA_URL = "https://dca-data.YOUR-ACCOUNT.workers.dev"
 API_URL = "https://dca-reminders.YOUR-ACCOUNT.workers.dev"
 BOT_NAME = "YOUR_BOT"
 FROM_EMAIL = "dcatool@163.com"

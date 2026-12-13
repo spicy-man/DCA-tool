@@ -6,6 +6,7 @@ preview_urls = false
 
 [vars]
 ADMIN_ORIGIN = "https://dca-private-admin.YOUR-ACCOUNT.workers.dev"
+DATA_URL = "https://dca-data.YOUR-ACCOUNT.workers.dev"
 ACCESS_ISSUER = "https://YOUR-TEAM.cloudflareaccess.com"
 ACCESS_AUD = "REPLACE_WITH_ADMIN_ACCESS_APPLICATION_AUD"
 ADMIN_WRITES = "off"

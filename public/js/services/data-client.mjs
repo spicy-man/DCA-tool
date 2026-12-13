@@ -3,9 +3,25 @@ import { filterMarketHistory } from '../domain/market.mjs';
 import { getFundGroup } from '../domain/funds.mjs';
 import { bi } from '../i18n/index.mjs';
 
+let cachedDataBaseUrl = null;
+
+function normalizeDataBaseUrl(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim().replace(/\/+$/, '');
+  return /^https?:\/\/[^/\s]+/i.test(trimmed) ? trimmed : null;
+}
+
+export function setDataBaseUrl(url) {
+  cachedDataBaseUrl = normalizeDataBaseUrl(url);
+}
+
+function dataUrl(file) {
+  return cachedDataBaseUrl ? `${cachedDataBaseUrl}/data/${file}` : `./data/${file}`;
+}
+
 export async function loadFundSnapshot(groupId = 'nasdaq100') {
   const group = getFundGroup(groupId);
-  const res = await fetch('./data/' + group.snapshotFile, { cache: 'no-store' });
+  const res = await fetch(dataUrl(group.snapshotFile), { cache: 'no-store' });
   if (!res.ok) throw Error(bi('暂无基金快照，请运行每日基金更新', 'No fund snapshot available'));
   const value = await res.json();
   if (value.version !== 1 || !Array.isArray(value.rows) || (value.groupId && value.groupId !== group.id)) {
@@ -15,13 +31,13 @@ export async function loadFundSnapshot(groupId = 'nasdaq100') {
 }
 
 export async function loadSentimentRows() {
-  const res = await fetch('./data/fear-greed.csv', { cache: 'no-store' });
+  const res = await fetch(dataUrl('fear-greed.csv'), { cache: 'no-store' });
   if (!res.ok) throw Error(bi('无法读取本地数据', 'Unable to load local F&G data'));
   return parseCSV(await res.text());
 }
 
 export async function loadMarketSnapshot(symbol) {
-  const res = await fetch('./data/' + symbol.toLowerCase() + '.json', { cache: 'no-store' });
+  const res = await fetch(dataUrl(symbol.toLowerCase() + '.json'), { cache: 'no-store' });
   if (!res.ok) throw Error(bi('本地行情尚未就绪，请点击“更新数据”', 'Market data not ready yet; click Refresh Data'));
   const data = await res.json();
   if (data.symbol !== symbol || !data.rows?.length) throw Error(bi('行情文件格式无效', 'Invalid market data format'));
@@ -33,15 +49,24 @@ export async function loadMarketSnapshot(symbol) {
 export async function getDeploymentInfo() {
   try {
     const res = await fetch('./deployment.json', { cache: 'no-store' });
-    if (!res.ok) return { mode: 'static', version: null };
+    if (!res.ok) {
+      cachedDataBaseUrl = null;
+      return { mode: 'static', version: null };
+    }
     const payload = await res.json();
+    const mode = payload?.mode === 'local' ? 'local' : 'static';
     const version = typeof payload?.version === 'string' && payload.version.trim() ? payload.version.trim() : null;
-    return { mode: payload?.mode === 'local' ? 'local' : 'static', version };
-  } catch { return { mode: 'static', version: null }; }
+    const dataBaseUrl = mode === 'local' ? null : normalizeDataBaseUrl(payload?.dataBaseUrl);
+    cachedDataBaseUrl = dataBaseUrl;
+    return { mode, version, ...(dataBaseUrl ? { dataBaseUrl } : {}) };
+  } catch {
+    cachedDataBaseUrl = null;
+    return { mode: 'static', version: null };
+  }
 }
 
 export async function loadSourceHealth() {
-  const res = await fetch('./data/status.json', { cache: 'no-store' });
+  const res = await fetch(dataUrl('status.json'), { cache: 'no-store' });
   return res.ok ? res.json() : null;
 }
 
