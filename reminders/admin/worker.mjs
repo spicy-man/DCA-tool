@@ -1,6 +1,6 @@
 import { SYMBOLS } from '../../public/js/domain/market.mjs';
 import { authorized } from './access.mjs';
-import { overview, lookup, change } from './store.mjs';
+import { overview, lookup, change, dashboard, reveal } from './store.mjs';
 import { page, client } from './view.mjs';
 
 function reply(body, status = 200, type = 'text/plain') {
@@ -38,7 +38,7 @@ export default {
         if (pathname==='/') return reply(page,200,'text/html');
         if (pathname==='/app.js') return reply(client,200,'text/javascript');
       }
-      if (req.method!=='POST' || !['/summary','/lookup','/change'].includes(pathname)) return reply('Not found',404);
+      if (req.method!=='POST' || !['/summary','/dashboard','/reveal','/lookup','/change'].includes(pathname)) return reply('Not found',404);
       if (req.headers.get('Origin')!==env.ADMIN_ORIGIN || req.headers.get('X-DCA-Admin')!=='1' ||
           req.headers.get('Content-Type')!=='application/json') return reply('Forbidden',403);
       if (!req.headers.has('Content-Length') || Number(req.headers.get('Content-Length'))>2048) return reply('Invalid request',413);
@@ -49,6 +49,8 @@ export default {
         const [info,market] = await Promise.all([overview(env.DB,now),prices()]);
         return json({...info,market,writes:env.ADMIN_WRITES==='on'});
       }
+      if (pathname==='/dashboard') return json(await dashboard(env.DB,now));
+      if (pathname==='/reveal') return json(await reveal(env.DB,data.id));
       if (pathname==='/lookup') return json(await lookup(env.DB,data.email,now));
       if (env.ADMIN_WRITES!=='on' || data.confirmed!==true) return reply('Forbidden',403);
       return await change(env.DB,data,now) ? json({ok:true}) : reply('Not changed',409);

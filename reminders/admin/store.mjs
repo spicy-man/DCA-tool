@@ -30,6 +30,56 @@ export async function overview(db, now) {
   return { ...counts, ...volumes, events, remaining: Math.max(0,290-volumes.used) };
 }
 
+const PHASE_LIMIT = 232;
+async function readable(db, limit = -1) {
+  return query(db, `SELECT p.channel,p.token,p.target,p.paused,p.buyDay,p.symbols,p.due,p.lastSent,p.retryAt,
+    EXISTS(SELECT 1 FROM confirmations c WHERE c.token=p.token) AS queued
+    FROM plans p WHERE ${mailOnly.replaceAll('channel','p.channel')} ORDER BY p.due,p.target LIMIT ?`, limit);
+}
+
+function phase(row, today, now) {
+  if (row.paused) return 'paused';
+  if (row.queued) return 'queued';
+  if (row.due > today) return 'expected';
+  if (row.retryAt > now) return 'retry';
+  return row.channel === 'email' ? 'task' : 'waiting';
+}
+
+export async function dashboard(db, now) {
+  const today = nyDate(now), last = nyDate(now + 30 * DAY);
+  const found = await readable(db, 1001), rows = found.slice(0, 1000);
+  const subscribers = await Promise.all(rows.map(async row => {
+    const strategy = row.channel !== 'email';
+    return { id: await ref(row), account: mask(row.target), scope: row.channel, paused: !!row.paused,
+      phase: phase(row, today, now), due: row.due, last: row.lastSent, retry: row.retryAt,
+      title: strategy ? planTitle(JSON.parse(row.symbols), false) : '日期提醒' };
+  }));
+  const grouped = await query(db, `SELECT due, channel='email' AS dated, count(*) AS n FROM plans
+    WHERE ${mailOnly} AND paused=0 AND due>=? AND due<=? GROUP BY due, dated ORDER BY due`, today, last);
+  const days = new Map();
+  for (const row of grouped) {
+    const day = days.get(row.due) || { date: row.due, expected: 0, waiting: 0, task: 0 };
+    day[row.due > today ? 'expected' : row.dated ? 'task' : 'waiting'] += row.n;
+    days.set(row.due, day);
+  }
+  const overdue = (await db.prepare(`SELECT count(*) AS n FROM plans WHERE ${mailOnly} AND paused=0 AND due<?`).bind(today).first()).n;
+  const calendar = [...days.values()].map(day => ({ ...day, total: day.expected + day.waiting + day.task,
+    warn: day.expected + day.waiting + day.task > PHASE_LIMIT }));
+  const trend = await query(db, `SELECT (at+28800000)/${DAY} AS day, state, count(*) AS n FROM reminder_events
+    WHERE at>=? AND kind!='admin' AND state IN ('accepted','failed') GROUP BY day,state ORDER BY day`, now - 14 * DAY);
+  const mail = await query(db, `SELECT at,scope,kind,state,detail,attempt FROM reminder_events
+    WHERE at>=? AND kind!='admin' ORDER BY at DESC,id DESC LIMIT 100`, now - 30 * DAY);
+  const audit = await query(db, `SELECT at,scope,kind,state,detail,attempt FROM reminder_events
+    WHERE at>=? AND kind='admin' ORDER BY at DESC,id DESC LIMIT 100`, now - 30 * DAY);
+  return { today, subscribers, truncated: found.length > 1000, calendar, overdue, limit: PHASE_LIMIT, trend, mail, audit };
+}
+
+export async function reveal(db, id) {
+  if (typeof id !== 'string' || id.length > 128) reject();
+  for (const row of await readable(db)) if (await ref(row) === id) return { email: row.target };
+  return reject();
+}
+
 function address(value) {
   if (typeof value !== 'string' || !validMailbox(value.trim())) reject();
   return value.trim().toLowerCase();

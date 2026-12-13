@@ -146,3 +146,50 @@ test('行情获取失败时返回具体原因',async t=>{
   assert.equal((await run(()=>{throw new TypeError('fail');})).error,'网络失败');
   assert.equal((await run(()=>{throw new DOMException('t','TimeoutError');})).error,'请求超时');
 });
+
+test('总览数据默认脱敏，区分预计、等待行情和已确定任务，完整邮箱仅按单条引用返回',async t=>{
+  const {db,config}=fixture(t);
+  const day=Date.now();
+  db.prepare("UPDATE plans SET due='2000-01-01' WHERE channel='email:QQQ'").run();
+  db.prepare("UPDATE plans SET due='2000-01-01' WHERE channel='email'").run();
+  db.prepare('INSERT INTO confirmations(token) VALUES(?)').run('a'.repeat(32));
+  await deliveryEvent(config,day,email,{scope:'email:QQQ',kind:'confirmation'},'accepted');
+  await deliveryEvent(config,day,email,{scope:'email:QQQ',kind:'confirmation'},'failed');
+  const board=await (await post('/dashboard',{},config)).json();
+  const text=JSON.stringify(board);
+  for (const secret of [token,email,'other@example.org','12345']) assert.ok(!text.includes(secret));
+  const by=scope=>board.subscribers.find(r=>r.scope===scope);
+  assert.equal(by('email:QQQ').phase,'waiting');
+  assert.equal(by('email').phase,'task');
+  assert.equal(by('email:portfolio').phase,'queued');
+  assert.match(by('email').account,/^o\*\*\*@example\.org$/);
+  assert.equal(board.trend.reduce((n,r)=>n+r.n,0),2);
+  assert.equal(board.mail.length,2);
+  db.prepare("UPDATE plans SET due='2999-01-01' WHERE channel='email:QQQ'").run();
+  assert.equal((await (await post('/dashboard',{},config)).json()).subscribers.find(r=>r.scope==='email:QQQ').phase,'expected');
+  const id=by('email:QQQ').id;
+  assert.deepEqual(await (await post('/reveal',{id},config)).json(),{email});
+  assert.equal((await post('/reveal',{id:'nope'},config)).status,400);
+  assert.equal((await post('/reveal',{},config)).status,400);
+  assert.equal((await post('/reveal',{id},{...config,ADMIN_WRITES:'off'})).status,200);
+});
+
+test('发送日历按检查日统计，排队和重试不虚增，暂停和过期单独处理',async t=>{
+  const {db,config}=fixture(t);
+  const {nyDate}=await import('../../public/js/domain/trading-calendar.mjs');
+  const now=Date.now(),today=nyDate(now),later=nyDate(now+5*86400000),far=nyDate(now+40*86400000);
+  db.prepare("UPDATE plans SET due=? WHERE channel='email:QQQ'").run(later);
+  db.prepare("UPDATE plans SET due=?,retryAt=? WHERE channel='email:portfolio'").run(today,now+60000);
+  db.prepare("UPDATE plans SET due='2000-01-01' WHERE channel='email'").run();
+  db.prepare('INSERT INTO confirmations(token) VALUES(?)').run(token);
+  let board=await (await post('/dashboard',{},config)).json();
+  assert.deepEqual(board.calendar.map(d=>[d.date,d.expected,d.waiting,d.task]),[[today,0,1,0],[later,1,0,0]]);
+  assert.equal(board.overdue,1);
+  assert.equal(board.subscribers.find(r=>r.scope==='email:portfolio').phase,'retry');
+  db.prepare("UPDATE plans SET paused=1 WHERE channel='email:QQQ'").run();
+  db.prepare("UPDATE plans SET due=? WHERE channel='email:portfolio'").run(far);
+  board=await (await post('/dashboard',{},config)).json();
+  assert.deepEqual(board.calendar,[]);
+  assert.equal(board.subscribers.find(r=>r.scope==='email:QQQ').phase,'paused');
+  assert.equal(board.truncated,false);
+});
