@@ -25,9 +25,11 @@ async function receipt(env, row, now) {
   return { subject, body: mail(en, subject, detail, { manage, footer }) };
 }
 
+const BACKOFF_MIN = [5, 15, 60, 180, 360, 720];
+
 // Verification and Cron can race. Claim only the current key, independently of signal receipts.
 export async function deliverConfirmations(env, now, key = null) {
-  const lease = now + 5 * 60000;
+  const lease = now + BACKOFF_MIN[0] * 60000;
   const { results } = await env.DB.prepare(`UPDATE confirmations SET retryAt=?,attempts=attempts+1
     WHERE token IN (SELECT token FROM confirmations WHERE retryAt<=? AND (? IS NULL OR token=?)
     ORDER BY retryAt LIMIT 2) RETURNING token,attempts`).bind(lease, now, key, key).all();
@@ -40,7 +42,14 @@ export async function deliverConfirmations(env, now, key = null) {
         if (current) await send(env, 'email', row.target, subject, body, now, {scope: row.channel, kind:'confirmation', attempt: attempts});
       } catch {
         console.warn('Confirmation delivery failed', attempts);
-        if (attempts < 3) return;
+        if (attempts <= BACKOFF_MIN.length) {
+          const nextRetry = now + BACKOFF_MIN[attempts - 1] * 60000;
+          if (nextRetry !== lease) {
+            await env.DB.prepare('UPDATE confirmations SET retryAt=? WHERE token=? AND retryAt=?')
+              .bind(nextRetry, token, lease).run();
+          }
+          return;
+        }
       }
     }
     await env.DB.prepare('DELETE FROM confirmations WHERE token=? AND retryAt=?').bind(token, lease).run();

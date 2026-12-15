@@ -42,7 +42,7 @@ dialog::backdrop{background:#19374a66}dialog p{margin:14px 0}
 @media(max-width:860px){.split{grid-template-columns:1fr}.sys-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){main{padding:0 12px 24px}section{padding:14px}.grid{grid-template-columns:1fr 1fr}.grid div:nth-child(3){padding:0;border:0}.sys-grid{grid-template-columns:1fr}.push{margin-left:0}.search,.search input{width:100%;flex:1 1 auto}strong{font-size:21px}.bars{grid-template-columns:46px 1fr}.bars span:nth-of-type(2n){grid-column:1/-1}.bars span:nth-of-type(2n):not(.bad){color:#607487}}
 </style></head><body><main>
-<header><span class="logo">DCA</span><h1>订阅管理</h1><small id="access" class="push">正在验证</small><button id="refresh">刷新</button></header>
+<header><span class="logo">DCA</span><h1>订阅管理</h1><small id="access" class="push">正在验证</small><button id="retry-all" hidden>重试全部待发</button><button id="refresh">刷新</button></header>
 <div id="notice" role="status"></div>
 <section>
   <div class="grid" id="metrics"></div>
@@ -50,7 +50,7 @@ dialog::backdrop{background:#19374a66}dialog p{margin:14px 0}
   <details class="sys"><summary>展开系统状态详情</summary><div id="system" class="sys-grid"></div></details>
 </section>
 <div class="split">
-  <section><div class="row"><h2>近 14 天邮件趋势</h2><small>北京时间</small></div><div id="trend" class="bars line"></div></section>
+  <section><div class="row"><h2>近 14 天邮件趋势</h2><small>纽约时间</small></div><div id="trend" class="bars line"></div></section>
   <section><div class="row"><h2>未来 30 天发送日历</h2><small>美东交易日 · 额度 290/日</small></div><div id="calendar" class="bars line"></div>
     <p class="muted line">预计为计划日上限估算，等待行情表示已到检查日，已确定为日期提醒。</p></section>
 </div>
@@ -71,7 +71,7 @@ dialog::backdrop{background:#19374a66}dialog p{margin:14px 0}
   <div class="row">
     <h2 id="heading">最近投递记录</h2>
     <div id="log-tabs" class="seg"><button type="button" data-log="mail" class="on">邮件记录</button><button type="button" data-log="audit">操作日志</button></div>
-    <small>近 100 条 · 保留 30 天 · 北京时间</small>
+    <small>近 100 条 · 保留 30 天 · 纽约时间</small>
   </div>
   <div id="events" class="scroll" tabindex="0" role="region" aria-label="投递与操作记录"></div>
 </section>
@@ -82,10 +82,23 @@ export const client = String.raw`(() => {
   'use strict';
   const $ = id=>document.getElementById(id);
   const scope = name=>name==='email'?'日期提醒':name==='email:portfolio'?'组合定投':name.replace(/^email:/,'');
-  const date = value=>value ? new Date(value).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}) : '暂无记录';
+  const nyFmt = new Intl.DateTimeFormat('en-US',{
+    timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'
+  });
+  const nyParts = value=>Object.fromEntries(nyFmt.formatToParts(value).map(p=>[p.type,p.value]));
+  const date = value=>{
+    if (!value) return '暂无记录';
+    const p=nyParts(value);
+    return p.year+'-'+p.month+'-'+p.day+' '+p.hour+':'+p.minute+':'+p.second+' '+p.timeZoneName;
+  };
+  const resetTime = ()=>{
+    const p=nyParts((Math.floor(Date.now()/86400000)+1)*86400000);
+    return p.hour+':'+p.minute+' '+p.timeZoneName;
+  };
   const phases = {expected:'预计',waiting:'等待行情',task:'已确定发送',retry:'冷却/重试中',queued:'确认邮件排队',paused:'已暂停'};
   const names = {verification:'验证码',confirmation:'确认邮件',signal:'策略信号',calendar:'日期提醒',admin:'管理操作',
-    resend:'补发确认邮件',pause:'暂停',resume:'恢复',delete:'取消订阅',reset:'重置验证码申请额度',
+    resend:'补发确认邮件',retry:'立即重试',retry_all:'一键重试全部',pause:'暂停',resume:'恢复',delete:'取消订阅',reset:'重置验证码申请额度',
     accepted:'SMTP 已接收',failed:'发送失败',applied:'已执行',quota:'发信额度已用完'};
   function add(parent,tag,text,cls='') {
     const e=document.createElement(tag);
@@ -135,7 +148,7 @@ export const client = String.raw`(() => {
     board=info;
     const days=new Map();
     for (const r of info.trend) {
-      const key=new Date(r.day*86400000).toISOString().slice(5,10);
+      const key=typeof r.day==='string'?r.day.slice(5):new Date(r.day*86400000).toISOString().slice(5,10);
       const d=days.get(key)||{a:0,f:0};d[r.state==='failed'?'f':'a']+=r.n;days.set(key,d);
     }
     bars($('trend'),[...days].map(([label,d])=>({label,total:d.a+d.f,parts:[[d.a,'a'],[d.f,'f']],note:'接收 '+d.a+' · 失败 '+d.f,warn:d.f>0})));
@@ -203,11 +216,17 @@ export const client = String.raw`(() => {
     $('access').textContent=info.writes?'管理员 · 可操作':'管理员 · 只读';
     const box=$('metrics');
     box.replaceChildren();
+    const waiting=(info.processing||0)+(info.cooling||0);
+    const retryAll=$('retry-all');
+    if (retryAll) {
+      retryAll.hidden=!info.writes || !waiting;
+      retryAll.textContent='重试全部待发（'+waiting+'）';
+    }
     for (const [title,value,note] of [
       ['订阅邮箱',info.people,info.plans+' 份方案 · 暂停 '+info.paused],
       ['启用方案',info.active,'单标的 '+info.single+' · 组合 '+info.portfolio+' · 日期 '+info.calendar],
-      ['今日发信尝试',info.used+' / 290','剩余 '+info.remaining+' · 08:00 重置'],
-      ['今日发送失败',info.failed,'确认队列 '+info.queued+' · 已尝试 '+info.processing]]) {
+      ['今日发信尝试',info.used+' / 290','剩余 '+info.remaining+' · '+resetTime()+' 重置'],
+      ['今日发送失败',info.failed,'确认队列 '+info.queued+' · 待重试 '+waiting]]) {
       const cell=add(box,'div','');
       add(cell,'small',title);add(cell,'strong',value);add(cell,'small',note);
     }
@@ -250,7 +269,8 @@ export const client = String.raw`(() => {
       if (p.retry>Date.now()) add(card,'p','正式提醒冷却或等待重试 · 最早重新检查 '+date(p.retry),'muted');
       add(card,'p','最近确认邮件 · '+(job?(job.attempts?'处理中或待重试 · 已尝试 '+job.attempts+' 次 · 最早重试 '+date(job.retryAt):'等待发送'):last?names[last.state]+' · '+date(last.at):'暂无记录'),'muted');
       const tools=add(card,'div','','tools');
-      if (!job) action(tools,info.account,'resend',p);
+      if (!job || job.attempts>0) action(tools,info.account,'resend',p);
+      if (p.retry>Date.now()) action(tools,info.account,'retry',p);
       action(tools,info.account,p.paused?'resume':'pause',p);
       action(tools,info.account,'delete',p);
     }
@@ -290,6 +310,12 @@ export const client = String.raw`(() => {
   };
   $('clear').onclick=clear;
   $('refresh').onclick=()=>run(refresh);
+  if ($('retry-all')) $('retry-all').onclick=()=>{
+    const waiting=(overview?.processing||0)+(overview?.cooling||0);
+    pending={action:'retry_all',confirmed:true};
+    $('question').textContent='将清除当前 '+waiting+' 项待重试邮件的冷却时间，交由下一次定时调度立即重发，确认继续？';
+    $('confirm').showModal();
+  };
   $('cancel').onclick=()=>$('confirm').close();
   $('confirm').onclose=()=>{pending=null;};
   $('apply').onclick=()=>{
@@ -304,7 +330,8 @@ export const client = String.raw`(() => {
     run(async()=>{
       await api('/change',data);
       $('notice').className='ok';
-      $('notice').textContent=data.action==='resend'?'确认邮件已加入队列。':'操作已完成。';
+      $('notice').textContent=data.action==='resend'?'确认邮件已加入队列。':
+        data.action==='retry'||data.action==='retry_all'?'已清除冷却，将在下一次调度时立即重发。':'操作已完成。';
       await refresh();
     });
   };

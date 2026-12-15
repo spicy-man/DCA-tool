@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 import worker from './worker.mjs';
-import { client } from './view.mjs';
+import { page, client } from './view.mjs';
 import { digest, deliveryEvent } from '../history.mjs';
 
 const issuer='https://demo.cloudflareaccess.com', audience='1'.repeat(64), origin='https://admin.example.org';
@@ -135,6 +135,42 @@ test('额度重置只影响目标邮箱当天的申请计数',async t=>{
   assert.equal(db.prepare('SELECT * FROM limits_daily WHERE bucket=?').get(key),undefined);
 });
 
+test('失败冷却中的确认邮件和正式提醒支持单条与一键立即重试',async t=>{
+  const {db,config}=fixture(t);
+  const now=Date.now();
+  const port='a'.repeat(32), cal='b'.repeat(32);
+  db.prepare('INSERT INTO confirmations(token,retryAt,attempts) VALUES (?,?,2)').run(token,now+900000);
+  db.prepare('INSERT INTO confirmations(token,retryAt,attempts) VALUES (?,?,0)').run(port,0);
+  db.prepare('UPDATE plans SET retryAt=? WHERE token=?').run(now+1800000,token);
+  db.prepare('UPDATE plans SET retryAt=?,paused=1 WHERE token=?').run(now+1800000,cal);
+
+  const info=await (await post('/summary',{},config)).json();
+  assert.equal(info.processing,1);
+  assert.equal(info.cooling,1);
+
+  const hit=await (await post('/lookup',{email},config)).json();
+  const qqqId=hit.plans.find(p=>p.scope==='email:QQQ').id;
+  const portId=hit.plans.find(p=>p.scope==='email:portfolio').id;
+
+  assert.equal((await post('/change',{email,action:'resend',id:portId,confirmed:true},config)).status,409);
+  assert.equal((await post('/change',{email,action:'resend',id:qqqId,confirmed:true},config)).status,200);
+  assert.deepEqual({...db.prepare('SELECT retryAt,attempts FROM confirmations WHERE token=?').get(token)},{retryAt:0,attempts:0});
+  assert.equal((await post('/change',{email,action:'resend',id:qqqId,confirmed:true},config)).status,409);
+
+  assert.equal((await post('/change',{email,action:'retry',id:portId,confirmed:true},config)).status,409);
+  assert.equal((await post('/change',{email,action:'retry',id:qqqId,confirmed:true},config)).status,200);
+  assert.equal(db.prepare('SELECT retryAt FROM plans WHERE token=?').get(token).retryAt,0);
+  assert.equal((await post('/change',{email,action:'retry',id:qqqId,confirmed:true},config)).status,409);
+
+  db.prepare('UPDATE confirmations SET retryAt=?,attempts=3 WHERE token=?').run(now+3600000,token);
+  db.prepare('UPDATE plans SET retryAt=? WHERE token=?').run(now+1800000,port);
+  assert.equal((await post('/change',{action:'retry_all',confirmed:true},config)).status,200);
+  assert.deepEqual({...db.prepare('SELECT retryAt,attempts FROM confirmations WHERE token=?').get(token)},{retryAt:0,attempts:0});
+  assert.equal(db.prepare('SELECT retryAt FROM plans WHERE token=?').get(port).retryAt,0);
+  assert.ok(db.prepare('SELECT retryAt FROM plans WHERE token=?').get(cal).retryAt>now);
+  assert.equal((await post('/change',{action:'retry_all',confirmed:true},config)).status,409);
+});
+
 test('行情获取失败时返回具体原因',async t=>{
   const {config}=fixture(t);
   const original=globalThis.fetch;
@@ -181,6 +217,8 @@ test('总览数据默认脱敏，区分预计、等待行情和已确定任务�
   assert.equal(by('email:portfolio').phase,'queued');
   assert.match(by('email').account,/^o\*\*\*@example\.org$/);
   assert.equal(board.trend.reduce((n,r)=>n+r.n,0),2);
+  assert.match(board.trend[0].day,/^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(!page.includes('北京时间') && !client.includes('Asia/Shanghai'));
   assert.equal(board.mail.length,2);
   db.prepare("UPDATE plans SET due='2999-01-01' WHERE channel='email:QQQ'").run();
   assert.equal((await (await post('/dashboard',{},config)).json()).subscribers.find(r=>r.scope==='email:QQQ').phase,'expected');
@@ -261,14 +299,15 @@ test('前端单页筛选、日志切换与就地查看并管理流程（失败�
     const b=mk('button');b.dataset.log=name;if(name==='mail')b.className='on';logTabs.append(b);
   }
   root.append(logTabs);
-  for (const id of ['access','refresh','notice','metrics','health','trend','clear','search','address','results',
+  for (const id of ['access','retry-all','refresh','notice','metrics','health','trend','clear','search','address','results',
     'heading','events','fscope','fphase','ftext','subs','calendar','system','confirm','question','cancel','apply']) {
-    root.append(mk(id==='confirm'?'dialog':'div',id));
+    root.append(mk(id==='confirm'?'dialog':id==='retry-all'?'button':'div',id));
   }
   let failLookup=false;
-  const fetchMock=async path=>{
+  const changes=[];
+  const fetchMock=async (path,init={})=>{
     if (path==='/summary') return {ok:true,status:200,json:async()=>({people:2,plans:3,active:2,paused:1,single:1,portfolio:1,calendar:1,
-      used:1,remaining:289,queued:0,processing:0,failed:0,started:Date.now(),finished:Date.now(),events:[],writes:true,
+      used:1,remaining:289,queued:1,processing:1,cooling:1,failed:1,started:Date.now(),finished:Date.now(),events:[],writes:true,
       market:{price:'2026-12-11',score:'2026-12-11',missing:[]}})};
     if (path==='/dashboard') return {ok:true,status:200,json:async()=>({today:'2026-12-13',truncated:false,overdue:1,limit:232,
       trend:[],calendar:[{date:'2026-12-13',expected:0,waiting:1,task:1,total:2,warn:false}],
@@ -283,8 +322,12 @@ test('前端单页筛选、日志切换与就地查看并管理流程（失败�
     if (path==='/lookup') {
       if (failLookup) return {ok:false,status:503,json:async()=>({})};
       return {ok:true,status:200,json:async()=>({account:'a***@example.org',used:0,pending:[],events:[],plans:[
-        {id:'ref-qqq',scope:'email:QQQ',paused:false,due:'2026-12-13',last:null,retry:0,title:'QQQ 恐慌加投',settings:'每25日',items:[{symbol:'QQQ',weight:100,fear:1}],confirmation:null}
+        {id:'ref-qqq',scope:'email:QQQ',paused:false,due:'2026-12-13',last:null,retry:Date.now()+600000,title:'QQQ 恐慌加投',settings:'每25日',items:[{symbol:'QQQ',weight:100,fear:1}],confirmation:{attempts:1,retryAt:Date.now()+300000}}
       ]})};
+    }
+    if (path==='/change') {
+      changes.push(JSON.parse(init.body));
+      return {ok:true,status:200,json:async()=>({ok:true})};
     }
     return {ok:false,status:404,json:async()=>({})};
   };
@@ -300,6 +343,8 @@ test('前端单页筛选、日志切换与就地查看并管理流程（失败�
   vm.runInNewContext(client,{document,fetch:fetchMock,Date,Math,Map,Set,Array,Object,Promise,Error,JSON});
   await new Promise(r=>setTimeout(r,10));
   assert.equal(byId.get('heading').textContent,'最近投递记录');
+  assert.match(byId.get('health').textContent,/E[SD]T/);
+  assert.match(byId.get('metrics').all(e=>e.tag==='small').map(e=>e.textContent).join(' '),/(19|20):00 E[SD]T 重置/);
   logTabs.children[1].onclick();
   assert.equal(byId.get('heading').textContent,'管理员操作日志');
   logTabs.children[0].onclick();
@@ -331,6 +376,16 @@ test('前端单页筛选、日志切换与就地查看并管理流程（失败�
   assert.equal(byId.get('address').value,'alice@example.org');
   assert.equal(byId.get('log-tabs').hidden,true);
   assert.equal(byId.get('results').all(e=>e.tag==='article').length,1);
+  const cardButtons=byId.get('results').all(e=>e.tag==='button').map(b=>b.textContent);
+  assert.ok(cardButtons.includes('补发确认邮件'));
+  assert.ok(cardButtons.includes('立即重试'));
+  assert.equal(byId.get('retry-all').hidden,false);
+  assert.equal(byId.get('retry-all').textContent,'重试全部待发（2）');
+  byId.get('retry-all').onclick();
+  assert.equal(byId.get('confirm').open,true);
+  byId.get('apply').onclick();
+  await new Promise(r=>setTimeout(r,10));
+  assert.deepEqual(changes.at(-1),{action:'retry_all',confirmed:true});
   byId.get('clear').onclick();
   assert.equal(byId.get('address').value,'');
   assert.equal(byId.get('log-tabs').hidden,false);
