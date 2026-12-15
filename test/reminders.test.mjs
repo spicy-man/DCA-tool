@@ -553,6 +553,27 @@ integration('确认邮件失败可重试，重订替换任务，行情不可用�
   assert.equal(db.prepare('SELECT count(*) AS n FROM confirmations').get().n,0);
 });
 
+integration('确认邮件失败按阶梯退避重试，覆盖超过 22 小时后再放弃', async ({env,subscribe,post,plan,messages,db})=>{
+  const {id}=await (await subscribe({plan:single,lang:'zh'})).json();
+  assert.equal((await post('/verify',{id,code:mailCode(messages[0])})).status,200);
+  const key=plan().token;
+  const delays=[5,15,60,180,360,720];
+  let now=Date.now();
+  for (let i=0;i<delays.length;i++) {
+    env.connectSMTP.mock.mockImplementationOnce(()=>smtpSocket(messages,'535 auth'));
+    await deliverConfirmations(env,now);
+    const job=db.prepare('SELECT attempts,retryAt FROM confirmations WHERE token=?').get(key);
+    assert.equal(job.attempts,i+1);
+    assert.equal(job.retryAt,now+delays[i]*60000);
+    await deliverConfirmations(env,job.retryAt-1);
+    assert.equal(db.prepare('SELECT attempts FROM confirmations WHERE token=?').get(key).attempts,i+1);
+    now=job.retryAt;
+  }
+  env.connectSMTP.mock.mockImplementationOnce(()=>smtpSocket(messages,'535 auth'));
+  await deliverConfirmations(env,now);
+  assert.equal(db.prepare('SELECT * FROM confirmations WHERE token=?').get(key),undefined);
+});
+
 integration('暂停正式提醒仍能收到确认回执并恢复订阅', async ({env,subscribe,post,plan,account,messages})=>{
   const {id}=await (await subscribe()).json();
   const {url}=await (await post('/verify',{id,code:mailCode(messages[0])})).json();

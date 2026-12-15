@@ -22,10 +22,11 @@ export async function overview(db, now) {
     coalesce((SELECT used FROM limits_daily WHERE bucket=?),0) AS used,
     (SELECT count(*) FROM confirmations) AS queued,
     (SELECT count(*) FROM confirmations WHERE attempts>0) AS processing,
+    (SELECT count(*) FROM plans WHERE ${mailOnly} AND paused=0 AND retryAt>?) AS cooling,
     (SELECT count(*) FROM reminder_events WHERE at>=? AND state='failed') AS failed,
     (SELECT at FROM reminder_health WHERE name='started') AS started,
     (SELECT at FROM reminder_health WHERE name='finished') AS finished`)
-    .bind('mail:' + dayBucket(now), dayBucket(now)*DAY).first();
+    .bind('mail:' + dayBucket(now), now, dayBucket(now)*DAY).first();
   const events = await query(db, 'SELECT at,scope,kind,state,detail,attempt FROM reminder_events WHERE at>=? ORDER BY at DESC,id DESC LIMIT 30', now-30*DAY);
   return { ...counts, ...volumes, events, remaining: Math.max(0,290-volumes.used) };
 }
@@ -69,8 +70,16 @@ export async function dashboard(db, now) {
   const overdue = (await db.prepare(`SELECT count(*) AS n FROM plans WHERE ${mailOnly} AND paused=0 AND due<?`).bind(today).first()).n;
   const calendar = [...days.values()].map(day => ({ ...day, total: day.expected + day.waiting + day.task,
     warn: day.expected + day.waiting + day.task > PHASE_LIMIT }));
-  const trend = await query(db, `SELECT (at+28800000)/${DAY} AS day, state, count(*) AS n FROM reminder_events
-    WHERE at>=? AND kind!='admin' AND state IN ('accepted','failed') GROUP BY day,state ORDER BY day`, now - 14 * DAY);
+  const trendRows = await query(db, `SELECT at, state FROM reminder_events
+    WHERE at>=? AND kind!='admin' AND state IN ('accepted','failed') ORDER BY at`, now - 14 * DAY);
+  const trendMap = new Map();
+  for (const row of trendRows) {
+    const day = nyDate(row.at), key = day + ':' + row.state;
+    const item = trendMap.get(key) || { day, state: row.state, n: 0 };
+    item.n++;
+    trendMap.set(key, item);
+  }
+  const trend = [...trendMap.values()];
   const mail = await query(db, `SELECT at,scope,kind,state,detail,attempt FROM reminder_events
     WHERE at>=? AND kind!='admin' ORDER BY at DESC,id DESC LIMIT 100`, now - 30 * DAY);
   const audit = await query(db, `SELECT at,scope,kind,state,detail,attempt FROM reminder_events
@@ -119,6 +128,19 @@ export async function lookup(db, value, now) {
 // Only one exact address and one current plan can be targeted. The browser never receives the bearer key.
 export async function change(db, input, now) {
   const {action,id} = input;
+  if (action === 'retry_all') {
+    const guard = `NOT EXISTS(SELECT 1 FROM reminder_events WHERE kind='admin' AND detail='retry_all' AND state='applied' AND at>?)`;
+    const [confirmRes, planRes] = await db.batch([
+      db.prepare(`UPDATE confirmations SET retryAt=0,attempts=0 WHERE attempts>0 AND ${guard}`).bind(now - 60000),
+      db.prepare(`UPDATE plans SET retryAt=0 WHERE ${mailOnly} AND paused=0 AND retryAt>? AND ${guard}`).bind(now, now - 60000)
+    ]);
+    const changed = confirmRes.meta.changes + planRes.meta.changes;
+    if (changed > 0) {
+      await db.prepare(`INSERT INTO reminder_events(at,recipient,scope,kind,state,detail,attempt)
+        VALUES (?,'all','email','admin','applied','retry_all',?)`).bind(now, changed).run();
+    }
+    return changed > 0;
+  }
   const email = address(input.email);
   const recipient = await digest(email);
   let stmt, scope = 'email';
@@ -135,7 +157,10 @@ export async function change(db, input, now) {
     if (action === 'resend') {
       stmt = db.prepare(`INSERT INTO confirmations(token) SELECT token FROM plans WHERE ${match}
         AND NOT EXISTS(SELECT 1 FROM reminder_events WHERE recipient=? AND scope=? AND kind='admin'
-          AND detail='resend' AND state='applied' AND at>?) ON CONFLICT(token) DO NOTHING`).bind(...params,recipient,scope,now-60000);
+          AND detail='resend' AND state='applied' AND at>?)
+        ON CONFLICT(token) DO UPDATE SET retryAt=0,attempts=0 WHERE attempts>0`).bind(...params,recipient,scope,now-60000);
+    } else if (action === 'retry') {
+      stmt = db.prepare(`UPDATE plans SET retryAt=0 WHERE ${match} AND retryAt>?`).bind(...params,now);
     } else if (action === 'delete') {
       stmt = db.prepare('DELETE FROM plans WHERE '+match).bind(...params);
     } else if ((action==='pause' && !row.paused) || (action==='resume' && row.paused)) {
