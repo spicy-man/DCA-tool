@@ -10,6 +10,8 @@ DATA_URL = "https://dca-data.YOUR-ACCOUNT.workers.dev"
 ACCESS_ISSUER = "https://YOUR-TEAM.cloudflareaccess.com"
 ACCESS_AUD = "REPLACE_WITH_ADMIN_ACCESS_APPLICATION_AUD"
 ADMIN_WRITES = "off"
+# Optional HTTPS link to your sending mailbox webmail or provider console.
+# MAILBOX_URL = "https://mail.163.com/"
 # Set ADMIN_EMAIL via wrangler secret put. Never bind the SMTP credential here.
 
 [[d1_databases]]

@@ -12,6 +12,13 @@ function reply(body, status = 200, type = 'text/plain') {
   }});
 }
 const json = value => reply(JSON.stringify(value),200,'application/json');
+function safeUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
 
 async function prices(env) {
   try {
@@ -49,7 +56,7 @@ export default {
       const now = Date.now();
       if (pathname==='/summary') {
         const [info,market] = await Promise.all([overview(env.DB,now),prices(env)]);
-        return json({...info,market,writes:env.ADMIN_WRITES==='on'});
+        return json({...info,market,writes:env.ADMIN_WRITES==='on',mailbox:safeUrl(env.MAILBOX_URL)});
       }
       if (pathname==='/dashboard') return json(await dashboard(env.DB,now));
       if (pathname==='/reveal') return json(await reveal(env.DB,data.id));
