@@ -521,7 +521,9 @@ integration('无信号日立即发一封组合确认邮件，使用共同收盘�
   assert.equal(m.subject,'DCA 订阅成功');
   assert.equal(m.html.match(/class="status-cell"/g).length,3);
   assert.ok(m.html.includes(url));
-  assert.match(m.textContent,/行情截至 2025-12-11[\s\S]*QQQ 2.3N · 13,800.00[\s\S]*仅确认订阅/);
+  assert.match(m.textContent,/行情截至 2025-12-11[\s\S]*QQQ 2.3N · 13,800.00[\s\S]*订阅已确认。以上是最近收盘时的方案预览/);
+  assert.match(m.html,/<strong[^>]*>订阅已确认。<\/strong>以上是最近收盘时的方案预览/);
+  assert.doesNotMatch(m.textContent,/本邮件仅确认订阅|未执行交易/);
   assert.doesNotMatch(m.textContent,/预计执行日|恐慌加投信号|计划合计/);
   assert.deepEqual(plan(),before);
   assert.equal(db.prepare('SELECT count(*) AS n FROM confirmations').get().n,0);

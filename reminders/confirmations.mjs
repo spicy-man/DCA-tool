@@ -7,22 +7,23 @@ async function receipt(env, row, now) {
   const subject = en ? 'DCA subscription confirmed' : 'DCA 订阅成功';
   const manage = manageUrl(env, row.token);
   const plan = JSON.parse(row.symbols);
-  let detail, footer;
+  let detail, footerLead, footer;
   if (row.channel === 'email') {
     detail = { title: plan.join(', '), note: en ? 'Day ' + row.buyDay : '每月 ' + row.buyDay + ' 日' };
     footer = en ? 'Your calendar reminder has been saved.' : '每月日期提醒已保存。';
   } else {
+    footerLead = en ? 'Subscription confirmed.' : '订阅已确认。';
     try {
       detail = await confirmationDetail(env, plan, en, now);
-      footer = en ? 'Subscription confirmed. This snapshot is not a new trading signal. No order has been placed.'
-        : '订阅已确认。以上是最近收盘时的方案预览，下一笔计划为暂估。本邮件仅确认订阅，未执行交易。';
+      footer = en ? 'This snapshot is not a new trading signal.'
+        : '以上是最近收盘时的方案预览，下一笔计划为暂估。';
     } catch {
       detail = summary(plan, en);
-      footer = en ? 'Subscription confirmed. Market data is unavailable. Only your settings are shown.'
-        : '订阅已确认。行情暂不可用，以上仅显示订阅参数。';
+      footer = en ? 'Market data is unavailable. Only your settings are shown.'
+        : '行情暂不可用，以上仅显示订阅参数。';
     }
   }
-  return { subject, body: mail(en, subject, detail, { manage, footer }) };
+  return { subject, body: mail(en, subject, detail, { manage, footerLead, footer }) };
 }
 
 const BACKOFF_MIN = [5, 15, 60, 180, 360, 720];
