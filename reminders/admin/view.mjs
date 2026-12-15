@@ -19,9 +19,9 @@ article{background:#fbfcfe;margin:12px 0 0;padding:14px}
 .split section{margin:0}
 strong{display:block;font-size:25px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
 .row{justify-content:space-between}.line{border-top:1px solid #e3e9ee;margin-top:14px;padding-top:12px}
-input,button,select{font:inherit;border:1px solid #cedae3;border-radius:6px;background:white;padding:6px 11px;color:#19374a}
-input{flex:1;min-width:160px;font-size:14px}button{cursor:pointer;font-size:13px;font-weight:550}
-button:disabled{opacity:.48;cursor:default}button:hover{border-color:#106376}
+input,button,select,.btn{font:inherit;border:1px solid #cedae3;border-radius:6px;background:white;padding:6px 11px;color:#19374a}
+input{flex:1;min-width:160px;font-size:14px}button,.btn{cursor:pointer;font-size:13px;font-weight:550;text-decoration:none}
+button:disabled{opacity:.48;cursor:default}button:hover,.btn:hover{border-color:#106376}
 .primary,.seg button.on{background:#19374a;color:white;border-color:#19374a}.danger,.bad{color:#a1392c}.ok{color:#116c5e}
 .seg{gap:4px}.seg button{padding:4px 10px;font-size:12px}
 .tools{margin-top:12px;gap:8px}.search{gap:6px;margin:0}
@@ -42,7 +42,7 @@ dialog::backdrop{background:#19374a66}dialog p{margin:14px 0}
 @media(max-width:860px){.split{grid-template-columns:1fr}.sys-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){main{padding:0 12px 24px}section{padding:14px}.grid{grid-template-columns:1fr 1fr}.grid div:nth-child(3){padding:0;border:0}.sys-grid{grid-template-columns:1fr}.push{margin-left:0}.search,.search input{width:100%;flex:1 1 auto}strong{font-size:21px}.bars{grid-template-columns:46px 1fr}.bars span:nth-of-type(2n){grid-column:1/-1}.bars span:nth-of-type(2n):not(.bad){color:#607487}}
 </style></head><body><main>
-<header><span class="logo">DCA</span><h1>订阅管理</h1><small id="access" class="push">正在验证</small><button id="retry-all" hidden>重试全部待发</button><button id="refresh">刷新</button></header>
+<header><span class="logo">DCA</span><h1>订阅管理</h1><small id="access" class="push">正在验证</small><a id="mailbox" class="btn" target="_blank" rel="noopener noreferrer" hidden>发信邮箱</a><button id="retry-all" hidden>重试全部待发</button><button id="refresh">刷新</button></header>
 <div id="notice" role="status"></div>
 <section>
   <div class="grid" id="metrics"></div>
@@ -216,6 +216,11 @@ export const client = String.raw`(() => {
     $('access').textContent=info.writes?'管理员 · 可操作':'管理员 · 只读';
     const box=$('metrics');
     box.replaceChildren();
+    const boxLink=$('mailbox');
+    if (boxLink) {
+      boxLink.hidden=!info.mailbox;
+      if (info.mailbox) boxLink.href=info.mailbox;
+    }
     const waiting=(info.processing||0)+(info.cooling||0);
     const retryAll=$('retry-all');
     if (retryAll) {

@@ -198,6 +198,10 @@ test('行情获取失败时返回具体原因',async t=>{
   assert.deepEqual(bound,['https://dca-data/reminder-signals.json']);
   assert.equal(res.market.price,'2026-12-12');
   assert.equal(res.market.score,'2026-12-12');
+  assert.equal(res.mailbox,null);
+  assert.equal((await (await post('/summary',{},{...config,MAILBOX_URL:'javascript:alert(1)'})).json()).mailbox,null);
+  assert.equal((await (await post('/summary',{},{...config,MAILBOX_URL:'http://mail.example.com/'})).json()).mailbox,null);
+  assert.equal((await (await post('/summary',{},{...config,MAILBOX_URL:'https://mail.example.com/'})).json()).mailbox,'https://mail.example.com/');
 });
 
 test('总览数据默认脱敏，区分预计、等待行情和已确定任务，完整邮箱仅按单条引用返回',async t=>{
@@ -299,16 +303,16 @@ test('前端单页筛选、日志切换与就地查看并管理流程（失败�
     const b=mk('button');b.dataset.log=name;if(name==='mail')b.className='on';logTabs.append(b);
   }
   root.append(logTabs);
-  for (const id of ['access','retry-all','refresh','notice','metrics','health','trend','clear','search','address','results',
+  for (const id of ['access','mailbox','retry-all','refresh','notice','metrics','health','trend','clear','search','address','results',
     'heading','events','fscope','fphase','ftext','subs','calendar','system','confirm','question','cancel','apply']) {
-    root.append(mk(id==='confirm'?'dialog':id==='retry-all'?'button':'div',id));
+    root.append(mk(id==='confirm'?'dialog':id==='retry-all'?'button':id==='mailbox'?'a':'div',id));
   }
   let failLookup=false;
   const changes=[];
   const fetchMock=async (path,init={})=>{
     if (path==='/summary') return {ok:true,status:200,json:async()=>({people:2,plans:3,active:2,paused:1,single:1,portfolio:1,calendar:1,
       used:1,remaining:289,queued:1,processing:1,cooling:1,failed:1,started:Date.now(),finished:Date.now(),events:[],writes:true,
-      market:{price:'2026-12-11',score:'2026-12-11',missing:[]}})};
+      mailbox:'https://mail.example.com/',market:{price:'2026-12-11',score:'2026-12-11',missing:[]}})};
     if (path==='/dashboard') return {ok:true,status:200,json:async()=>({today:'2026-12-13',truncated:false,overdue:1,limit:232,
       trend:[],calendar:[{date:'2026-12-13',expected:0,waiting:1,task:1,total:2,warn:false}],
       mail:[{at:Date.now(),scope:'email:QQQ',kind:'signal',state:'accepted',detail:'',attempt:1}],
@@ -343,12 +347,16 @@ test('前端单页筛选、日志切换与就地查看并管理流程（失败�
   vm.runInNewContext(client,{document,fetch:fetchMock,Date,Math,Map,Set,Array,Object,Promise,Error,JSON});
   await new Promise(r=>setTimeout(r,10));
   assert.equal(byId.get('heading').textContent,'最近投递记录');
+  assert.equal(byId.get('mailbox').hidden,false);
+  assert.equal(byId.get('mailbox').href,'https://mail.example.com/');
   assert.match(byId.get('health').textContent,/E[SD]T/);
   assert.match(byId.get('metrics').all(e=>e.tag==='small').map(e=>e.textContent).join(' '),/(19|20):00 E[SD]T 重置/);
   logTabs.children[1].onclick();
   assert.equal(byId.get('heading').textContent,'管理员操作日志');
   logTabs.children[0].onclick();
   assert.equal(byId.get('heading').textContent,'最近投递记录');
+  assert.equal(byId.get('mailbox').hidden,false);
+  assert.equal(byId.get('mailbox').href,'https://mail.example.com/');
 
   const subRows=()=>byId.get('subs').all(e=>e.tag==='tr').slice(1);
   assert.equal(subRows().length,3);
