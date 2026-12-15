@@ -36,15 +36,16 @@ function strategyBlock(title, note, panels) {
     </table>`;
 }
 
-export function mail(en, subject, detail, { code, manage, footer } = {}) {
+export function mail(en, subject, detail, { code, manage, footerLead, footer } = {}) {
   const { title, note, columns, rows, panels } = detail;
   const action = en ? 'Manage or unsubscribe' : '管理或取消订阅';
   const label = en ? 'Disclaimer' : '免责声明';
   const disclaimer = en
     ? 'This tool and the DCA strategies shown are for education, research and reference only. They do not constitute investment advice or guarantee returns. Past signals do not predict future returns. Losses may persist, and buying more during declines may require additional funds. Data may be delayed, missing or inaccurate. Signals exclude trading fees, taxes, slippage and exchange rate effects. Make your own decisions based on your finances and risk tolerance. You bear the investment risk.'
     : '本工具及所示定投策略仅供学习、研究与参考，不构成投资建议或收益承诺。历史信号不代表未来收益，策略可能持续亏损，下跌加投也可能增加资金需求。数据可能延迟、缺失或有误，信号计算未计入交易费用、税费、滑点及汇率影响。请结合自身财务状况与风险承受能力独立判断，并自行承担投资风险。';
+  const footerText = [footerLead, footer].filter(Boolean).join(en ? ' ' : '');
   const text = [code ? (en ? 'Your DCA verification code is ' + code + '.' : 'DCA 订阅验证码：' + code) : subject,
-    title, note, ...(panels || []).map(p => [p.label, p.value, ...p.lines].join('\n')), columns?.join(' · '), ...((rows || []).map(r => r.join(' · '))), footer,
+    title, note, ...(panels || []).map(p => [p.label, p.value, ...p.lines].join('\n')), columns?.join(' · '), ...((rows || []).map(r => r.join(' · '))), footerText,
     manage && action + '\n' + manage, '\n' + label + ' ' + disclaimer].filter(Boolean).join('\n');
   const html = `<!doctype html><html lang="${en?'en':'zh'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   ${panels ? `<style>@media only screen and (max-width:760px){
@@ -65,7 +66,7 @@ export function mail(en, subject, detail, { code, manage, footer } = {}) {
       ${code ? `<div style="background:#edf6f5;color:#106376;border-radius:6px;padding:14px;margin-bottom:18px;font-weight:bold;font-size:29px;letter-spacing:6px;text-align:center">${escapeHtml(code)}</div>` : ''}
       <strong>${escapeHtml(title)}</strong><div style="font-size:13px;color:#506271">${escapeHtml(note)}</div>
       ${rows ? table(columns,rows) : ''}`}
-      <p style="font-size:13px;color:#506271;${panels ? 'border-top:1px solid #dfe5eb;padding-top:14px;margin:18px 0 0' : ''}">${escapeHtml(footer).replaceAll('\n','<br>')}</p>
+      <p style="font-size:13px;color:#506271;${panels ? 'border-top:1px solid #dfe5eb;padding-top:14px;margin:18px 0 0' : ''}">${footerLead ? `<strong style="color:#19374a">${escapeHtml(footerLead)}</strong>${en ? ' ' : ''}` : ''}${escapeHtml(footer).replaceAll('\n','<br>')}</p>
     </div>
     <p style="margin:16px 4px 0;padding-top:12px;border-top:1px solid #dfe5eb;color:#7d8994;font-size:10px;line-height:1.8"><strong style="margin-right:6px;font-weight:600;color:#607487">${label}</strong> ${escapeHtml(disclaimer)}</p>
   </div></body></html>`;
