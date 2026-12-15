@@ -1,7 +1,17 @@
 name = "dca-data"
+main = "scripts/cf-data-worker.mjs"
 compatibility_date = "2026-01-01"
 workers_dev = true
 preview_urls = false
 
 [assets]
 directory = "./dist-data"
+binding = "ASSETS"
+
+[vars]
+GITHUB_REPO = "spicy-man/DCA-tool"
+GITHUB_WORKFLOW = "update-data.yml"
+GITHUB_REF = "main"
+
+[triggers]
+crons = ["11,13,17,19,23,29,37 * * * *"]

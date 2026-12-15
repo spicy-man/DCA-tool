@@ -32,6 +32,10 @@ on:
         description: Refresh all sources even if already current
         type: boolean
         default: true
+      schedule:
+        description: Optional scheduled cron slot (used by Cloudflare Cron trigger)
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -55,16 +59,16 @@ jobs:
         with:
           node-version: '24'
       - name: Seed latest remote status for schedule gate
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.schedule != ''
         env:
           DATA_BASE_URL: ${{ vars.DATA_BASE_URL || 'https://dca-data.ggstar.workers.dev' }}
         run: node scripts/seed-remote-data.mjs
       - name: Select sources for this scheduled slot
         id: gate
         env:
-          REFRESH_SCHEDULE: ${{ github.event.schedule }}
+          REFRESH_SCHEDULE: ${{ github.event.schedule || inputs.schedule }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+          if [ -n "$REFRESH_SCHEDULE" ]; then
             node scripts/refresh-schedule.mjs >> "$GITHUB_OUTPUT"
           else
             echo 'sources=Fear & Greed,SPY,QQQ,VGT,SMH,BRK-B' >> "$GITHUB_OUTPUT"
@@ -94,14 +98,15 @@ jobs:
         env:
           FEAR_GREED_SOURCE: ${{ vars.FEAR_GREED_SOURCE || 'auto' }}
           CNN_FETCH_USER_AGENT: ${{ vars.CNN_FETCH_USER_AGENT }}
-          FORCE_REFRESH: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.force) }}
+          FORCE_REFRESH: ${{ github.event_name == 'schedule' || inputs.schedule != '' || (github.event_name == 'workflow_dispatch' && inputs.force) }}
+          IS_SCHEDULED_SLOT: ${{ github.event_name == 'schedule' || inputs.schedule != '' }}
           REFRESH_SOURCES: ${{ needs.schedule.outputs.sources }}
         run: |
           ARGS=""
           if [ "$FORCE_REFRESH" != "true" ]; then
             ARGS="$ARGS --scheduled"
           fi
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+          if [ "$IS_SCHEDULED_SLOT" = "true" ]; then
             ARGS="$ARGS --catch-up"
           fi
           BEFORE_STAT=$(stat -c '%.Y:%i' public/data/status.json 2>/dev/null || echo '')
