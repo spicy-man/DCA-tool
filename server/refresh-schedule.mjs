@@ -3,14 +3,13 @@ import { SYMBOLS } from '../public/js/domain/market.mjs';
 import { isSourceHealthy } from '../public/js/domain/data-health.mjs';
 
 export const FUND_SCHEDULES = Object.freeze([
-  '11 9 * * 2-6',
-  '17 15 * * 1-6',
-  '23 21 * * 1-6'
+  '45 10 * * 1-5',
+  '15 15 * * 1-5'
 ]);
 
 const FUND_SCHEDULE_SET = new Set(FUND_SCHEDULES);
-const ALLOWED_NY_HOURS = new Set([4, 10, 13, 14, 16, 17, 18, 22]);
-const FNG_HOURS = new Set([4, 10, 16, 22]);
+const ALLOWED_NY_HOURS = new Set([4, 13, 16, 17]);
+const FNG_HOURS = new Set([4, 16]);
 
 function appendStaleSources(sources, now, { status, customSymbols = [] }) {
   const expectedDate = latestClosedSession(now);
@@ -42,7 +41,7 @@ function parseRangeSpec(spec, min, max, mapValue = v => v) {
 
 /**
  * Resolve scheduled US sources and domestic ETF flag for a workflow cron entry.
- * Keep FUND_SCHEDULES and ALLOWED_NY_HOURS in sync with .github/workflows/pages.yml.
+ * Keep FUND_SCHEDULES and ALLOWED_NY_HOURS in sync with scripts/cf-data-worker.mjs.
  */
 export function scheduledPlan(cron, now = Date.now(), options = {}) {
   if (typeof cron !== 'string') throw Error('未知数据更新时间');

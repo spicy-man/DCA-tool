@@ -1,31 +1,5 @@
 name: Update market data to Cloudflare
 on:
-  schedule:
-    # Domestic Nasdaq-100 and S&P 500 ETFs (Beijing time): off-peak minutes; also catch up stale US sources.
-    - cron: '11 9 * * 2-6'
-      timezone: Asia/Shanghai
-    - cron: '17 15 * * 1-6'
-      timezone: Asia/Shanghai
-    - cron: '23 21 * * 1-6'
-      timezone: Asia/Shanghai
-    # F&G Mon-Fri every six hours plus Tue-Sat 04:29 NY overnight/weekend catch-up.
-    # US ETFs refresh at close +13/+79 min (including Jul/Nov/Dec early closes) plus 18:37 NY catch-up guardrail.
-    - cron: '29 4 * * 2-6'
-      timezone: America/New_York
-    - cron: '17 10 * * 1-5'
-      timezone: America/New_York
-    - cron: '13 13 * 7,11,12 1-5'
-      timezone: America/New_York
-    - cron: '19 14 * 7,11,12 1-5'
-      timezone: America/New_York
-    - cron: '13 16 * * 1-5'
-      timezone: America/New_York
-    - cron: '19 17 * * 1-5'
-      timezone: America/New_York
-    - cron: '37 18 * * 1-5'
-      timezone: America/New_York
-    - cron: '23 22 * * 1-5'
-      timezone: America/New_York
   workflow_dispatch:
     inputs:
       force:
@@ -59,14 +33,14 @@ jobs:
         with:
           node-version: '24'
       - name: Seed latest remote status for schedule gate
-        if: github.event_name == 'schedule' || inputs.schedule != ''
+        if: inputs.schedule != ''
         env:
           DATA_BASE_URL: ${{ vars.DATA_BASE_URL || 'https://dca-data.ggstar.workers.dev' }}
         run: node scripts/seed-remote-data.mjs
       - name: Select sources for this scheduled slot
         id: gate
         env:
-          REFRESH_SCHEDULE: ${{ github.event.schedule || inputs.schedule }}
+          REFRESH_SCHEDULE: ${{ inputs.schedule }}
         run: |
           if [ -n "$REFRESH_SCHEDULE" ]; then
             node scripts/refresh-schedule.mjs >> "$GITHUB_OUTPUT"
@@ -98,8 +72,8 @@ jobs:
         env:
           FEAR_GREED_SOURCE: ${{ vars.FEAR_GREED_SOURCE || 'auto' }}
           CNN_FETCH_USER_AGENT: ${{ vars.CNN_FETCH_USER_AGENT }}
-          FORCE_REFRESH: ${{ github.event_name == 'schedule' || inputs.schedule != '' || (github.event_name == 'workflow_dispatch' && inputs.force) }}
-          IS_SCHEDULED_SLOT: ${{ github.event_name == 'schedule' || inputs.schedule != '' }}
+          FORCE_REFRESH: ${{ inputs.schedule != '' || inputs.force }}
+          IS_SCHEDULED_SLOT: ${{ inputs.schedule != '' }}
           REFRESH_SOURCES: ${{ needs.schedule.outputs.sources }}
         run: |
           ARGS=""

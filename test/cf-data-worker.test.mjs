@@ -7,53 +7,53 @@ import worker, {
   matchRefreshSlot
 } from '../scripts/cf-data-worker.mjs';
 
-test('DATA_REFRESH_SLOTS 与 update-data.yml 及 wrangler.data.toml 单 cron 触发器保持一致', () => {
-  const workflow = readFileSync(new URL('../.github/workflows/update-data.yml', import.meta.url), 'utf8');
-  const scheduleSection = workflow.replaceAll('\r\n', '\n').split('\n  schedule:\n')[1]?.split('\n  workflow_dispatch:\n')[0] || '';
-  const workflowSlots = [...scheduleSection.matchAll(/-\s*cron:\s*'([^']+)'\s*\n\s*timezone:\s*(\S+)/g)]
-    .map(([, cron, timeZone]) => ({ cron, timeZone }));
+test('DATA_REFRESH_SLOTS 与 wrangler.data.toml 单 cron 触发器一致，且 update-data.yml 已停用原生 schedule', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/update-data.yml', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const onSection = workflow.split('\npermissions:\n')[0];
+  assert.doesNotMatch(onSection, /\n  schedule:\n/, 'update-data.yml should not duplicate schedule triggers');
+  assert.match(onSection, /\n  workflow_dispatch:\n/, 'update-data.yml must keep workflow_dispatch');
 
-  assert.deepEqual(
-    DATA_REFRESH_SLOTS.map(({ cron, timeZone }) => ({ cron, timeZone })),
-    workflowSlots
-  );
+  assert.equal(DATA_REFRESH_SLOTS.length, 6);
+  assert.equal(new Set(DATA_REFRESH_SLOTS.map(slot => slot.cron)).size, DATA_REFRESH_SLOTS.length);
 
   const wrangler = readFileSync(new URL('../wrangler.data.toml', import.meta.url), 'utf8');
   const cronMatch = /crons\s*=\s*\[\s*"([^"]+)"\s*\]/.exec(wrangler);
   assert.ok(cronMatch, 'wrangler.data.toml must declare exactly one cron trigger');
   const triggerMinutes = new Set(cronMatch[1].split(' ')[0].split(',').map(Number));
-  for (const slot of DATA_REFRESH_SLOTS) {
-    assert.ok(triggerMinutes.has(slot.minute), `wrangler.data.toml cron missing minute ${slot.minute}`);
-  }
+  const slotMinutes = new Set(DATA_REFRESH_SLOTS.map(slot => slot.minute));
+  assert.deepEqual(triggerMinutes, slotMinutes);
 });
 
 test('matchRefreshSlot 正确处理夏令时、冬令时、北京时区与提前收盘月份', () => {
-  assert.equal(matchRefreshSlot(Date.parse('2026-12-15T01:11:00Z'))?.cron, '11 9 * * 2-6');
-  assert.equal(matchRefreshSlot(Date.parse('2026-12-14T01:11:00Z')), null);
-  assert.equal(matchRefreshSlot(Date.parse('2026-12-14T07:17:00Z'))?.cron, '17 15 * * 1-6');
-  assert.equal(matchRefreshSlot(Date.parse('2026-12-14T13:23:00Z'))?.cron, '23 21 * * 1-6');
+  // 北京时间周一至周五 10:45 = 02:45Z，15:15 = 07:15Z
+  assert.equal(matchRefreshSlot(Date.parse('2026-12-14T02:45:00Z'))?.cron, '45 10 * * 1-5');
+  assert.equal(matchRefreshSlot(Date.parse('2026-12-14T07:15:00Z'))?.cron, '15 15 * * 1-5');
+  // 周六北京时间不抓国内 ETF
+  assert.equal(matchRefreshSlot(Date.parse('2026-12-12T02:45:00Z')), null);
+  assert.equal(matchRefreshSlot(Date.parse('2026-12-12T07:15:00Z')), null);
 
-  // 美东冬令时（EST = UTC-5）：2026-12-14 16:13 EST = 21:13Z
-  assert.equal(matchRefreshSlot(Date.parse('2026-12-14T21:13:00Z'))?.cron, '13 16 * * 1-5');
-  // 美东夏令时（EDT = UTC-4）：2026-07-06 16:13 EDT = 20:13Z
-  assert.equal(matchRefreshSlot(Date.parse('2026-07-06T20:13:00Z'))?.cron, '13 16 * * 1-5');
+  // 美东冬令时（EST = UTC-5）：2026-12-14 16:15 EST = 21:15Z，17:15 EST = 22:15Z
+  assert.equal(matchRefreshSlot(Date.parse('2026-12-14T21:15:00Z'))?.cron, '15 16 * * 1-5');
+  assert.equal(matchRefreshSlot(Date.parse('2026-12-14T22:15:00Z'))?.cron, '15 17 * * 1-5');
+  // 美东夏令时（EDT = UTC-4）：2026-07-06 16:15 EDT = 20:15Z
+  assert.equal(matchRefreshSlot(Date.parse('2026-07-06T20:15:00Z'))?.cron, '15 16 * * 1-5');
 
   // 提前收盘槽位仅匹配 7/11/12 月
-  assert.equal(matchRefreshSlot(Date.parse('2026-12-24T18:13:00Z'))?.cron, '13 13 * 7,11,12 1-5');
-  assert.equal(matchRefreshSlot(Date.parse('2026-10-15T17:13:00Z')), null);
+  assert.equal(matchRefreshSlot(Date.parse('2026-12-24T18:15:00Z'))?.cron, '15 13 * 7,11,12 1-5');
+  assert.equal(matchRefreshSlot(Date.parse('2026-10-15T17:15:00Z')), null);
 
-  // 周六美东 04:29 EST = 09:29Z
-  assert.equal(matchRefreshSlot(Date.parse('2026-12-12T09:29:00Z'))?.cron, '29 4 * * 2-6');
+  // 周六美东 04:15 EST = 09:15Z（恐贪凌晨修正）
+  assert.equal(matchRefreshSlot(Date.parse('2026-12-12T09:15:00Z'))?.cron, '15 4 * * 2-6');
   // 周日不匹配
-  assert.equal(matchRefreshSlot(Date.parse('2026-12-13T09:29:00Z')), null);
+  assert.equal(matchRefreshSlot(Date.parse('2026-12-13T09:15:00Z')), null);
 });
 
 test('dispatchRefreshWorkflow 在缺令牌时跳过，配置令牌时发送 workflow_dispatch 并在失败时抛错', async () => {
-  const slot = DATA_REFRESH_SLOTS.find(item => item.cron === '13 16 * * 1-5');
+  const slot = DATA_REFRESH_SLOTS.find(item => item.cron === '15 16 * * 1-5');
   const skipped = await dispatchRefreshWorkflow({}, slot, () => {
     throw Error('should not fetch without token');
   });
-  assert.deepEqual(skipped, { dispatched: false, reason: 'missing_token', cron: '13 16 * * 1-5' });
+  assert.deepEqual(skipped, { dispatched: false, reason: 'missing_token', cron: '15 16 * * 1-5' });
 
   const calls = [];
   const okResult = await dispatchRefreshWorkflow(
@@ -69,14 +69,14 @@ test('dispatchRefreshWorkflow 在缺令牌时跳过，配置令牌时发送 work
       return new Response(null, { status: 204 });
     }
   );
-  assert.deepEqual(okResult, { dispatched: true, cron: '13 16 * * 1-5', status: 204 });
+  assert.deepEqual(okResult, { dispatched: true, cron: '15 16 * * 1-5', status: 204 });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, 'https://api.github.com/repos/spicy-man/DCA-tool/actions/workflows/update-data.yml/dispatches');
   assert.equal(calls[0].init.method, 'POST');
   assert.equal(calls[0].init.headers.Authorization, 'Bearer ghp_test_token');
   assert.deepEqual(JSON.parse(calls[0].init.body), {
     ref: 'main',
-    inputs: { force: 'false', schedule: '13 16 * * 1-5' }
+    inputs: { force: 'false', schedule: '15 16 * * 1-5' }
   });
 
   await assert.rejects(

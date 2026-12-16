@@ -9,17 +9,12 @@ const WEEKDAY_INDEX = Object.freeze({
 });
 
 const SLOT_SPECS = Object.freeze([
-  ['11 9 * * 2-6', 'Asia/Shanghai', 11, 9, null, [2, 3, 4, 5, 6]],
-  ['17 15 * * 1-6', 'Asia/Shanghai', 17, 15, null, [1, 2, 3, 4, 5, 6]],
-  ['23 21 * * 1-6', 'Asia/Shanghai', 23, 21, null, [1, 2, 3, 4, 5, 6]],
-  ['29 4 * * 2-6', 'America/New_York', 29, 4, null, [2, 3, 4, 5, 6]],
-  ['17 10 * * 1-5', 'America/New_York', 17, 10, null, [1, 2, 3, 4, 5]],
-  ['13 13 * 7,11,12 1-5', 'America/New_York', 13, 13, [7, 11, 12], [1, 2, 3, 4, 5]],
-  ['19 14 * 7,11,12 1-5', 'America/New_York', 19, 14, [7, 11, 12], [1, 2, 3, 4, 5]],
-  ['13 16 * * 1-5', 'America/New_York', 13, 16, null, [1, 2, 3, 4, 5]],
-  ['19 17 * * 1-5', 'America/New_York', 19, 17, null, [1, 2, 3, 4, 5]],
-  ['37 18 * * 1-5', 'America/New_York', 37, 18, null, [1, 2, 3, 4, 5]],
-  ['23 22 * * 1-5', 'America/New_York', 23, 22, null, [1, 2, 3, 4, 5]]
+  ['45 10 * * 1-5', 'Asia/Shanghai', 45, 10, null, [1, 2, 3, 4, 5]],
+  ['15 15 * * 1-5', 'Asia/Shanghai', 15, 15, null, [1, 2, 3, 4, 5]],
+  ['15 4 * * 2-6', 'America/New_York', 15, 4, null, [2, 3, 4, 5, 6]],
+  ['15 13 * 7,11,12 1-5', 'America/New_York', 15, 13, [7, 11, 12], [1, 2, 3, 4, 5]],
+  ['15 16 * * 1-5', 'America/New_York', 15, 16, null, [1, 2, 3, 4, 5]],
+  ['15 17 * * 1-5', 'America/New_York', 15, 17, null, [1, 2, 3, 4, 5]]
 ]);
 
 export const DATA_REFRESH_SLOTS = Object.freeze(
