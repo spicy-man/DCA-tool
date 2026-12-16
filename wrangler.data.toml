@@ -14,4 +14,4 @@ GITHUB_WORKFLOW = "update-data.yml"
 GITHUB_REF = "main"
 
 [triggers]
-crons = ["11,13,17,19,23,29,37 * * * *"]
+crons = ["15,45 * * * *"]
